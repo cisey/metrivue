@@ -10,9 +10,15 @@ Metrivue, bağımsız SiteHealth ve GMetrics Desk projelerinin Python sürümler
 başlatılan, geliştirme aşamasındaki masaüstü uygulamasıdır. İnternet sitelerinin
 teknik durumunu ve Google performans/gelir raporlarını aynı pencerede gösterir.
 
-### Başlat
+### İndir ve başlat
 
-Python 3.9+ (Tkinter dahil) gerekir. Windows'ta `baslat.bat` (hata mesajını
+**[Windows x64 ZIP indir — Python gerekmez](https://github.com/cisey/metrivue/releases/download/pilot-windows-fdfeab1/Metrivue-Windows-x64.zip)** · [Releases](https://github.com/cisey/metrivue/releases)
+
+ZIP'in tamamını ayrı bir klasöre çıkarıp `Metrivue.exe` dosyasına çift tıklayın.
+GitHub hesabı veya Python kurulumu gerekmez. `_internal` klasörü EXE'nin yanında kalmalıdır.
+Bu, henüz gerçek kullanıcı kabulü tamamlanmamış bir pilot ön sürümdür.
+
+**Kaynak koddan çalıştırma:** Python 3.9+ (Tkinter dahil) gerekir. Windows'ta `baslat.bat` (hata mesajını
 gösterir) veya `metrivue.pyw` dosyasına çift tıklayın.
 [Gerçek Windows / site pilotu adımları](docs/PILOT.md).
 Alternatif olarak proje dizininde:
@@ -27,8 +33,10 @@ Google raporları için:
 
 1. Kendi Google Cloud projenizde Analytics Data, Analytics Admin, Search Console ve
    AdSense Management API'lerini etkinleştirin.
-2. Masaüstü OAuth istemci JSON dosyanızı bu dizine `client_secret.json` olarak koyun.
-3. `python -m pip install -r requirements.txt` (veya Windows'ta `kur.bat`) çalıştırın.
+2. Masaüstü OAuth istemci JSON dosyanızı EXE'nin veya kaynak kodun yanına
+   `client_secret.json` olarak koyun.
+3. Yalnız kaynak sürümde `python -m pip install -r requirements.txt`
+   (veya Windows'ta `kur.bat`) çalıştırın. EXE paketinde gerekmez.
 4. Uygulamadan **Google'a Bağlan** düğmesine basın.
 
 Oturum ve ayarlar yerel dosyalarda tutulur. Eski uygulamanızdaki kayıtları silmez,
@@ -265,11 +273,16 @@ Rust sürümleri bu projeye alınmamıştır.
 ## English
 
 Metrivue is an early desktop integration of the Python main versions of
-SiteHealth and GMetrics Desk. Start with `python metrivue.py` or double-click
-`metrivue.pyw` on Windows (Python 3.9+ with Tkinter). Website checks work without
-Google credentials or external Python packages. Google metrics are optional:
+SiteHealth and GMetrics Desk.
+
+**[Download Windows x64 portable pilot ZIP](https://github.com/cisey/metrivue/releases/download/pilot-windows-fdfeab1/Metrivue-Windows-x64.zip)** — no Python installation or GitHub sign-in required.
+Extract the entire ZIP and launch `Metrivue.exe`; keep the `_internal` folder.
+For the source version, run `python metrivue.py` or `metrivue.pyw` (Python 3.9+ with Tkinter).
+Website checks work without Google credentials. For optional Google metrics,
 enable the four Google APIs listed above, save your own desktop OAuth client as
-`client_secret.json`, install `requirements.txt`, then click Google'a Bağlan.
+`client_secret.json` next to the EXE or source launcher, and click Google'a Bağlan.
+Install `requirements.txt` only if running from source. The portable release is a prerelease;
+real user and Google account acceptance are pending.
 
 The original SiteHealth CLI and all 33 existing metrics report definitions are
 retained. The initial interface mixes the original English SiteHealth labels

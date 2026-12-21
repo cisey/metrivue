@@ -1,17 +1,17 @@
 # Windows / gerçek site pilotu
 
 Bu belge kabul planıdır; aşağıdaki gerçek adımlar henüz tamamlanmadı.
-Python sürümü kullanılmalıdır. Rust dalları ve main değiştirilmeyecek.
+Python kaynak sürümü veya Windows taşınabilir EXE kullanılabilir. Rust dalları ve main değiştirilmeyecek.
 
 ## 1. Google hesabı olmadan (ilk açılış)
 
-1. Python yoksa [Windows portable pilot Actions](https://github.com/cisey/metrivue/actions/workflows/windows-portable.yml)
-   sayfasındaki başarılı pilot derlemesinden `Metrivue-Windows-x64` ZIP'ini
+1. Python yoksa [Releases — Windows x64 pilot](https://github.com/cisey/metrivue/releases/tag/pilot-windows-fdfeab1)
+   sayfasındaki `Metrivue-Windows-x64.zip` dosyasını (GitHub girişi gerektirmez)
    indirin, tamamını özel bir klasöre çıkarın ve `Metrivue.exe` açın.
    `_internal` klasörü gereklidir; Python/pip kurulumu yoktur.
    Kaynak sürüm için GitHub'da `pilot-onceligi` dalını seçin; Code → Download ZIP ile indirin.
    ZIP'i ayrı bir klasöre çıkarın (eski uygulamanın üzerine yazmayın).
-2. Python 3.9+ ve Tkinter kuruluysa `baslat.bat` dosyasına çift tıklayın.
+2. Yalnız kaynak sürüm kullanıyorsanız Python 3.9+ ve Tkinter ile `baslat.bat` dosyasına çift tıklayın.
    Alternatif: `metrivue.pyw`. İlk açılış Google oturumu gerektirmemeli.
 3. Açık/koyu tema ve TR/EN kontrol dilini değiştirin, yeniden açtığınızda
    tercihlerin hatırlandığını kontrol edin. EN çeviri önizlemesidir; bazı
