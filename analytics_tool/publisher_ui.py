@@ -1,0 +1,123 @@
+"""AdSense center; all network work is explicitly requested."""
+from datetime import date, timedelta
+import queue
+import threading
+import tkinter as tk
+from tkinter import ttk
+
+from .page_analysis import period
+from .publisher import collect, demo, NOTICE
+from .site_profiles import resolve_resources
+
+
+class PublisherTab(ttk.Frame):
+    def __init__(self, parent, app):
+        super().__init__(parent, padding=10)
+        self.app = app
+        self.messages = queue.Queue()
+        today = date.today()
+        self.start = tk.StringVar(value=(today - timedelta(days=10)).isoformat())
+        self.end = tk.StringVar(value=(today - timedelta(days=4)).isoformat())
+        self.status = tk.StringVar(value="AdSense eşleştirilmiş site seçin veya temsili örneği açın.")
+        self.summary = tk.StringVar()
+        ttk.Label(self, text="AdSense Merkezi", font=("Segoe UI", 17, "bold")).pack(anchor="w")
+        bar = ttk.Frame(self)
+        bar.pack(fill="x", pady=6)
+        for label, var in (("Başlangıç", self.start), ("Bitiş", self.end)):
+            ttk.Label(bar, text=label).pack(side="left")
+            ttk.Entry(bar, textvariable=var, width=12).pack(side="left", padx=4)
+        self.load_button = ttk.Button(bar, text="Raporları getir", command=self.load)
+        self.load_button.pack(side="left", padx=6)
+        self.demo_button = ttk.Button(bar, text="Temsili örnek", command=self.example)
+        self.demo_button.pack(side="left")
+        ttk.Label(self, textvariable=self.summary, wraplength=1100, font=("Segoe UI", 12, "bold")).pack(fill="x", pady=5)
+        ttk.Label(self, text=NOTICE, wraplength=1100).pack(fill="x", pady=4)
+        ttk.Label(self, textvariable=self.status, wraplength=1100).pack(fill="x", pady=4)
+        notebook = ttk.Notebook(self)
+        notebook.pack(fill="both", expand=True)
+        self.policy = self.table(notebook, "Resmî politika kayıtları",
+                                 ("Adres", "Kapsam", "İşlem", "Konu", "İlk tespit", "Son tespit", "Uyarı tarihi", "Etkilenen istek"),
+                                 (260, 115, 210, 350, 110, 110, 110, 120))
+        self.breakdown = self.table(notebook, "Gelir kırılımları",
+                                    ("Kırılım", "Grup", "Tahmini gelir"), (220, 400, 240))
+        self.after(100, self.poll)
+
+    def table(self, notebook, title, labels, widths):
+        frame = ttk.Frame(notebook)
+        notebook.add(frame, text=title)
+        tree = ttk.Treeview(frame, columns=labels, show="headings")
+        for label, width in zip(labels, widths):
+            tree.heading(label, text=label)
+            tree.column(label, width=width, stretch=False)
+        vs = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
+        hs = ttk.Scrollbar(frame, orient="horizontal", command=tree.xview)
+        tree.configure(yscrollcommand=vs.set, xscrollcommand=hs.set)
+        tree.grid(row=0, column=0, sticky="nsew")
+        vs.grid(row=0, column=1, sticky="ns")
+        hs.grid(row=1, column=0, sticky="ew")
+        frame.rowconfigure(0, weight=1)
+        frame.columnconfigure(0, weight=1)
+        return tree
+
+    def reset(self):
+        for tree in (self.policy, self.breakdown):
+            tree.delete(*tree.get_children())
+        self.summary.set("")
+        self.status.set("Site değişti; raporları yeniden getirin.")
+
+    def render(self, data):
+        self.reset()
+        self.summary.set(data["comparison"])
+        self.status.set(data["caption"] + "\nPolitika sorgusu UTC: " + data["fetched"] + "\n" +
+                        " | ".join(f"{k}: {v}" for k, v in data["statuses"].items()))
+        for tree, key in ((self.policy, "policy"), (self.breakdown, "breakdown")):
+            for row in data[key]:
+                tree.insert("", "end", values=row)
+
+    def example(self):
+        if not self.app.busy:
+            self.render(demo())
+
+    def load(self):
+        if self.app.busy:
+            return
+        profile = self.app.active_profile()
+        if not profile or not self.app.connected:
+            self.status.set("Site profili seçin ve Metrikler ve Gelir sekmesinden Google'a bağlanın.")
+            return
+        access = resolve_resources(profile, self.app.props, self.app.sites, self.app.accts, self.app.ad_sites)
+        if not access[2] or not access[3]:
+            self.status.set("Seçili site için AdSense hesabı ve alan adı eşleştirilmeli.")
+            return
+        try:
+            start, end = period(self.start.get(), self.end.get())
+        except ValueError as exc:
+            self.status.set(str(exc))
+            return
+        self.reset()
+        self.status.set("Raporlar getiriliyor...")
+        self.app._set_busy(True)
+        for button in (self.load_button, self.demo_button):
+            button.config(state="disabled")
+
+        def worker():
+            try:
+                self.messages.put((True, collect(self.app.client, profile, access, start, end)))
+            except Exception as exc:
+                self.messages.put((False, f"Rapor alınamadı ({type(exc).__name__})."))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def poll(self):
+        try:
+            ok, result = self.messages.get_nowait()
+        except queue.Empty:
+            pass
+        else:
+            self.app._set_busy(False)
+            for button in (self.load_button, self.demo_button):
+                button.config(state="normal")
+            if ok:
+                self.render(result)
+            else:
+                self.status.set(result)
+        self.after(100, self.poll)

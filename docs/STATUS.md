@@ -112,3 +112,30 @@ Resmi kaynaklar: [GA4 API şeması](https://developers.google.com/analytics/devg
 
 Sonraki adım: AdSense resmi politika sorunları ve genişletilmiş yayıncı raporları;
 gerçek Blogger kabulü ayrıca bekliyor.
+
+## 2026-12-21 — AdSense Merkezi
+
+- Yeni sekme, seçili siteye ait resmî politika kayıtlarını (Google işlemi,
+  konu, ilk/son tespit, uyarı tarihi ve etkilenen istekler) yerel SiteHealth
+  risk değerlendirmesinden ayrı gösterir. Hesap düzeyindeki liste yalnız
+  başlangıç hostu veya AdSense alan adı tam eşleşen kayıtlara süzülür;
+  en fazla 10 sayfa okunur. Boş liste güvence değildir.
+- Trafik kaynağı, tarayıcı ve işletim sistemi için tahmini gelir raporları;
+  tüm sorgularda seçili site filtresi. Her kaynak ayrı hata durumuna sahiptir.
+  Mevcut 33 rapor değiştirilmedi.
+- Önceki eşit uzunluktaki dönem ile doğrudan gelir toplamı karşılaştırması;
+  en az %30 düşüşte ekranda uyarı. Farklı/eksik para birimi, eksik veri veya
+  API uyarısı varsa karşılaştırma güvenilir kabul edilmez. Sıfır önceki değer
+  yüzde değişim üretmez. Otomatik bildirim veya nedensellik iddiası yok.
+- Temsili çıktı: [adsense_merkezi_TEMSILI.txt](../examples/adsense_merkezi_TEMSILI.txt).
+  Odaklı test 5/5; iki teslim paketi birer kez (17/17 ve 44/44), toplam 61/61.
+- Gerçek Google hesabı, rapor boyutu uyumluluğu, politika erişimi, Windows GUI,
+  gerçek Blogger vakası ve teknik geçmiş kabulü henüz yapılmadı.
+  CI çalıştırılmadı; yeni GUI ortamı kurulmadı.
+
+Resmî kaynaklar: [Politika listesi](https://developers.google.com/adsense/management/reference/rest/v2/accounts.policyIssues/list),
+[politika şeması](https://developers.google.com/adsense/management/reference/rest/v2/accounts.policyIssues),
+[rapor boyutları](https://developers.google.com/adsense/management/reference/rest/v2/Dimension).
+
+Sonraki geliştirme: sitemap ve teknik SEO önceliklendirme, kırık bağlantı ve
+yönlendirme kontrolü; gerçek hesap kabulünden bağımsız olarak ilerlenebilir.

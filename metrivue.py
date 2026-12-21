@@ -11,6 +11,10 @@ def main(argv=None):
         from analytics_tool.page_analysis import demo_output
         print(demo_output())
         return 0
+    if argv[1:] == ["--adsense-demo"]:
+        from analytics_tool.publisher import demo_output
+        print(demo_output())
+        return 0
     if len(argv) > 1:
         from SiteHealth import cli
         return cli(argv)

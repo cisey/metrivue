@@ -1,0 +1,13 @@
+TEMSİLİ · pilot.example | 2026-11-08–14 / 2026-11-01–07
+Seçili dönem: 6.00 USD | Önceki dönem: 10.00 USD | Fark: -4.00 USD (-40.00%) | GELİR DÜŞÜŞÜ (en az %30)
+Gelir tahminidir; dönemler hesap saat dilimindedir. Kırılımlar birbirine eklenmez. Resmî politika kayıtları seçili gelir döneminden bağımsızdır; boş liste güvence değildir. Gelir düşüşü tek başına neden veya politika ihlali göstermez.
+Politika | Kapsam | İşlem | Konu | İlk | Son | Uyarı sonu | Reklam isteği
+pilot.example/ornek | PAGE | WARNED | ads-obscuring-content (POLICY) | 2026-11-10 | 2026-11-14 | 2026-11-21 | 12
+Kırılım | Grup | Tahmini gelir
+Trafik kaynağı | Organic | 4.00 USD
+Trafik kaynağı | Other | 2.00 USD
+Tarayıcı | Chrome | 5.00 USD
+Tarayıcı | Safari | 1.00 USD
+İşletim sistemi | Android | 4.50 USD
+İşletim sistemi | Windows | 1.50 USD
+TEMSİLİ; Google isteği yok

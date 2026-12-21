@@ -65,6 +65,30 @@ python metrivue.py --page-demo
 [Temsili uygulama çıktısı](examples/sayfa_analizi_TEMSILI.txt); gerçek Google hesabı,
 gerçek gelir veya canlı teknik tarama içermez.
 
+### AdSense Merkezi
+
+AdSense hesabı ve alan adı eşleştirilmiş siteyi seçin, Google'a bağlanın ve
+**AdSense Merkezi** sekmesinden tarih aralığı için raporları getirin.
+Trafik kaynağı, tarayıcı ve işletim sistemi tahmini gelirleri ayrı ayrı gösterilir.
+Seçili dönem önceki eşit uzunluktaki dönemle karşılaştırılır; %30 veya üzeri
+düşüşte uyarı gösterilir. Eksik veri, farklı para birimi veya API uyarısı varsa
+güvenilir yüzde değişim hesaplanmaz. Uyarı otomatik arka plan bildirimi değildir.
+
+Resmî politika kayıtları gelir döneminden bağımsız olarak sorgulanır; yalnız
+profilin başlangıç hostu veya eşleştirilmiş AdSense alan adı birebir uyuşursa
+gösterilir. Hesap listesi ilk 10 sayfayla sınırlıdır. Boş liste uygunluk garantisi
+değildir; Site Sağlığı sezgisel kontrolleri resmî politika kararı yerine geçmez.
+Her gelir sorgusu seçili site filtresiyle yapılır; bir rapor desteklenmiyorsa
+diğerleri bağımsız çalışır.
+
+Google bağlantısı olmadan **Temsili örnek** veya:
+
+```sh
+python metrivue.py --adsense-demo
+```
+
+[Temsili AdSense çıktısı](examples/adsense_merkezi_TEMSILI.txt).
+
 ### Trafik kaybını incele (pilot dalı)
 
 Uygulama açıldığında **Trafik kaybını incele** sekmesi görünür. İki eşit,
