@@ -215,7 +215,7 @@ class TestGoogleClientAndParsing(unittest.TestCase):
             "accounts/pub-1",
             (dt.date(2026, 12, 1), dt.date(2026, 12, 1)),
             ad_site="example.com",
-            cache=cache,
+            cache=cache, comparable_scope=True,
         )
         data.properties.assert_not_called()
         ads.accounts.assert_not_called()
@@ -268,7 +268,7 @@ class TestExporters(unittest.TestCase):
         }
         md = build_markdown_report(tables, ["GA · Sayfalar"], last_info, row_limit=200)
         self.assertIn("- AdSense sitesi: example.com", md)
-        self.assertIn("/p-0/x", md)
+        self.assertIn(r"/p-0\|x", md)
         self.assertIn("Toplam 250 satır, ilk 200'ü gösterildi", md)
         self.assertNotIn("Claude", md)
 

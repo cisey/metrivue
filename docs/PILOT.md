@@ -62,3 +62,20 @@ Sadece şu bilgileri paylaşmak yeterli: hangi adım geçti/kaldı, hata mesajı
 uygulama ekranı (kimlik, gelir ve kişisel URL sorgu bilgileri gizlenmiş).
 Gerçek veriler ile `client_secret.json` / `token.json` depoya yüklenmemelidir.
 Windows, gerçek Google ve gerçek geçmiş kabulünden önce main'e birleştirmeyin.
+
+### Son denetim sonrası gerçek kabul
+
+- Özel, bulutla senkronlanmayan bir klasörde çalıştır; token, rapor ve
+  geçmiş dosyalarını paylaşma. AI'ya rapor vermeden önce içeriği incele.
+- Windows'ta baslat.bat, site yönetimi, tema/dil ve temsili Genel Bakış.
+  Arka arkaya iki Markdown raporunun ayrı dosyalar olduğunu doğrula.
+- Google hesabı bağlanınca tek Blogger profili (mckahveci.blogspot.com):
+  kapanmış, verili yedi günlük dönem seç (AdSense bitişi en az üç gün
+  önce; GSC en az dört gün önce). Bir tam URL'nin GSC tıklaması, GA4
+  görüntülemesi ve AdSense site toplamını aynı filtreli Google
+  ekranlarıyla karşılaştır. Yetki yok veya eksik veri sıfır değildir.
+- Gerçek CSV varsa trafik kaybı → aynı tam URL teknik kontrolü →
+  Genel Bakış raporu. Önceden tarama yoksa eski teknik durum bilinmez.
+- AD+GA gelir/oturum oranı doğrulanmış kapsam ve saat dilimi olmadan
+  gösterilmez. İlk pilot kabul ölçütü değildir. Yeni özellikler ve
+  ana dala birleşim bu gerçek kabulden önce yapılmaz.

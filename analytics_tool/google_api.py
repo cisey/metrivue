@@ -16,7 +16,7 @@ from .config import (
     SECRET,
     TOKEN,
 )
-from .formatting import compose, delta, fix_dim, fmt, short_err, sc_safe_range
+from .formatting import compose, delta, fix_dim, fmt, short_err, sc_safe_range, ReportRows, report_notes, restricted_metrics, incomplete_report
 
 os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
 
@@ -67,26 +67,49 @@ def get_creds(secret_path=SECRET, token_path=TOKEN):
     return creds
 
 
-def parse_ga_response(resp, dims, dual=False):
+def parse_ga_response(resp, dims, dual=False, metric_names=None):
     """GA4 runReport yanıtını tek veya çift tarih aralığı sözlüklerine ayrıştırır."""
+    meta = resp.get("metadata") or {}
+    restricted = {item["metricName"] for item in
+                  meta.get("schemaRestrictionResponse", {}).get("activeMetricRestrictions", [])
+                  if item.get("metricName")}
+    names = [h.get("name") for h in resp.get("metricHeaders", [])] or (metric_names or [])
+    notes = []
+    if restricted:
+        notes.append("Yetki yok: " + ", ".join(MS.get(m, (m,))[0] for m in sorted(restricted)))
+    if meta.get("subjectToThresholding"):
+        notes.append("GA4 eşikleme uygulayabilir; veri eksik olabilir.")
+    if meta.get("dataLossFromOtherRow"):
+        notes.append("GA4 satır gruplaması nedeniyle veri kaybı bildiriyor.")
+    if meta.get("samplingMetadatas"):
+        notes.append("GA4 örneklenmiş veri döndürdü.")
+    if int(resp.get("rowCount", 0)) > len(resp.get("rows", [])):
+        notes.append("GA4 satır sınırı: sonuçlar eksik.")
+    incomplete = len(notes) > int(bool(restricted))
+    def result():
+        return ReportRows(notes, restricted, incomplete)
+    def metrics(row):
+        return [None if i < len(names) and names[i] in restricted
+                else GoogleClient.tofloat(v.get("value"))
+                for i, v in enumerate(row.get("metricValues", []))]
     if not dual:
-        out = {}
+        out = result()
         for r in resp.get("rows", []):
             dim_vals = r.get("dimensionValues", [])
             key = tuple(fix_dim(d, v["value"]) for d, v in zip(dims, dim_vals))
-            out[key] = [GoogleClient.tofloat(v.get("value")) for v in r.get("metricValues", [])]
+            out[key] = metrics(r)
         return out
 
     headers = [h.get("name") for h in resp.get("dimensionHeaders", [])]
     dr_idx = headers.index("dateRange") if "dateRange" in headers else len(dims)
 
-    cur, prev = {}, {}
+    cur, prev = result(), result()
     for r in resp.get("rows", []):
         raw_vals = [v.get("value", "") for v in r.get("dimensionValues", [])]
         dr_val = raw_vals[dr_idx] if dr_idx < len(raw_vals) else "cur"
         rem_vals = [val for idx, val in enumerate(raw_vals) if idx != dr_idx]
         key = tuple(fix_dim(d, v) for d, v in zip(dims, rem_vals))
-        mets = [GoogleClient.tofloat(v.get("value")) for v in r.get("metricValues", [])]
+        mets = metrics(r)
         if dr_val in ("prev", "date_range_1"):
             prev[key] = mets
         else:
@@ -235,7 +258,7 @@ class GoogleClient:
                 body["orderBys"] = [{"metric": {"metricName": mets[0]}, "desc": True}]
 
         resp = self.data.properties().runReport(property=prop, body=body).execute()
-        parsed = parse_ga_response(resp, dims, dual=dual)
+        parsed = parse_ga_response(resp, dims, dual=dual, metric_names=mets)
         return parsed if dual else (parsed, None)
 
     def make_ga(self, rep, prop, rng, prev, mode=0, excluded_channels=None, cache=None):
@@ -257,6 +280,8 @@ class GoogleClient:
         cl_cur, cl_prev = self.ga_rows(prop, rep, rng, prev=prev, mode=1, excluded_channels=excluded_channels)
         bot_cur, _ = self.ga_rows(prop, rep, rng, mode=2, excluded_channels=excluded_channels)
 
+        sources = (all_cur, cl_cur, cl_prev, bot_cur)
+        restricted = restricted_metrics(*sources)
         allr = all_cur.get((), z)
         cl = cl_cur.get((), z)
         bot = bot_cur.get((), z)
@@ -274,12 +299,12 @@ class GoogleClient:
         rows = []
         row_invert = []
         for i, (lab, kind) in enumerate(specs):
-            row = [lab, fmt(kind, cl[i]), fmt(kind, bot[i]), fmt(kind, allr[i])]
+            row = [lab + " (Yetki yok)" if rep["mets"][i] in restricted else lab, fmt(kind, cl[i]), fmt(kind, bot[i]), fmt(kind, allr[i])]
             if pcl is not None:
-                row += [fmt(kind, pcl[i]), delta(cl[i], pcl[i])]
+                row += [fmt(kind, pcl[i]), None if incomplete_report(*sources) else delta(cl[i], pcl[i])]
             rows.append(row)
             row_invert.append(lab in LOWER_IS_BETTER_LABELS)
-        return {"cols": cols, "rows": rows, "summary": True, "row_invert": row_invert}
+        return {"cols": cols, "rows": rows, "summary": True, "row_invert": row_invert, "notes": report_notes(*sources)}
 
     def ga_split_daily(self, prop, rng, excluded_channels=None, cache=None):
         """Günlük temiz ve şüpheli oturum tablosunu üretir."""
@@ -300,7 +325,7 @@ class GoogleClient:
             ("Şüpheli oturum", "int"),
             ("Şüpheli etkileşimli", "int"),
         ]
-        return {"cols": cols, "rows": rows}
+        return {"cols": cols, "rows": rows, "notes": report_notes(cl, bot)}
 
     def sc_rows(self, site, rep, s, e):
         """Search Console verisini çeker."""
@@ -346,7 +371,15 @@ class GoogleClient:
             kw["dimensions"] = rep["dims"]
             kw["orderBy"] = ["+" + rep["dims"][0]] if rep.get("order_dim") else ["-ESTIMATED_EARNINGS"]
         resp = self.ads.accounts().reports().generate(**kw).execute()
-        out = {}
+        notes = []
+        if resp.get("warnings"):
+            notes.append("AdSense API uyarısı; veri eksik olabilir.")
+        if int(resp.get("totalMatchedRows", 0)) > len(resp.get("rows", [])):
+            notes.append("AdSense satır sınırı: sonuçlar eksik.")
+        from .publisher import recent_period
+        if recent_period(e):
+            notes.append("AdSense dönemi henüz tamamlanmamış olabilir; değişim gösterilmez.")
+        out = ReportRows(notes, incomplete=bool(notes))
         nd = len(rep["dims"])
         if not nd:
             src = resp.get("totals", {}).get("cells") or (resp.get("rows") or [{}])[0].get("cells", [])
@@ -370,14 +403,13 @@ class GoogleClient:
         pv = self.ad_rows(acct, rep, *prev, ad_site=ad_site) if prev else None
         return compose(rep, labels, specs, cur, pv)
 
-    def make_combo(self, prop, acct, rng, ad_site=None, excluded_channels=None, cache=None):
+    def make_combo(self, prop, acct, rng, ad_site=None, excluded_channels=None, cache=None, comparable_scope=False):
         """GA4 günlük oturumları ile AdSense günlük kazancını birleştirir (önbellekten yararlanır)."""
         if not ad_site or ad_site == ALL_SITES:
             return {"cols": [("Hata", "text")], "rows": [["Bu birleşik rapor için AdSense site filtresi gerekli; tüm hesap geliri site trafiğine bölünmez."]], "error": True}
         if cache and "ga_split_daily" in cache:
             cl_full, bot_full = cache["ga_split_daily"]
-            cl = {k: [v[0]] for k, v in cl_full.items()}
-            bot = {k: [v[0]] for k, v in bot_full.items()}
+            cl, bot = cl_full, bot_full
         else:
             rep = {"dims": ["date"], "mets": ["sessions"], "order_dim": True}
             cl, _ = self.ga_rows(prop, rep, rng, mode=1, excluded_channels=excluded_channels)
@@ -394,7 +426,7 @@ class GoogleClient:
             b = bot.get(k, [None])[0]
             a = ad.get(k, [None] * len(AD_METS))
             earn, pv = a[0], a[1]
-            rows.append([k[0], c, b, pv, earn, (earn / c * 1000) if c and earn is not None and ad_site and ad_site != ALL_SITES else None])
+            rows.append([k[0], c, b, pv, earn, (earn / c * 1000) if comparable_scope and not incomplete_report(cl, bot, ad) and c and earn is not None else None])
         cols = [
             ("Tarih", "text"),
             ("Temiz oturum (GA)", "int"),
@@ -403,4 +435,4 @@ class GoogleClient:
             ("Kazanç (AdSense)", "money"),
             ("1000 temiz oturum başına kazanç", "money"),
         ]
-        return {"cols": cols, "rows": rows}
+        return {"cols": cols, "rows": rows, "notes": report_notes(cl, bot, ad) + ([] if comparable_scope else ["Site kapsamı ve saat dilimi doğrulanmadı; gelir/oturum oranı gösterilmez."])}

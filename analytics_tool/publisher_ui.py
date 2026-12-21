@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from .page_analysis import period
-from .publisher import collect, demo, NOTICE
+from .publisher import collect, demo, NOTICE, validate_closed_period
 from .site_profiles import resolve_resources
 
 
@@ -97,6 +97,7 @@ class PublisherTab(ttk.Frame):
             return
         try:
             start, end = period(self.start.get(), self.end.get())
+            validate_closed_period(end)
         except ValueError as exc:
             self.status.set(str(exc))
             return

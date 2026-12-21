@@ -129,10 +129,37 @@ def short_err(ex):
     return str(msg).replace("\n", " ")[:400]
 
 
+class ReportRows(dict):
+    """Numeric values plus API provenance; compatible with existing row mappings."""
+    def __init__(self, notes=(), restricted=(), incomplete=False):
+        super().__init__()
+        self.notes = tuple(notes)
+        self.restricted = frozenset(restricted)
+        self.incomplete = incomplete
+
+
+def report_notes(*sources):
+    return list(dict.fromkeys(note for source in sources
+                              for note in getattr(source, "notes", ())))
+
+
+def restricted_metrics(*sources):
+    return set().union(*(getattr(source, "restricted", ()) for source in sources))
+
+
+def incomplete_report(*sources):
+    return any(getattr(source, "incomplete", False) for source in sources)
+
+
 def compose(rep, labels, specs, cur, prev):
     """Rapor sözlüklerinden arayüz ve dışa aktarma için tablo yapısı üretir."""
     compare = prev is not None
     n = len(specs)
+    restricted = restricted_metrics(cur, prev)
+    notes = report_notes(cur, prev)
+    incomplete = incomplete_report(cur, prev)
+    display = [(lab + " (Yetki yok)" if metric in restricted else lab, kind)
+               for metric, (lab, kind) in zip(rep.get("mets", [None] * n), specs)]
     if not rep["dims"]:
         c = cur.get((), [None] * n)
         p = prev.get((), [None] * n) if compare else None
@@ -142,12 +169,12 @@ def compose(rep, labels, specs, cur, prev):
         rows = []
         row_invert = []
         for i, (lab, kind) in enumerate(specs):
-            row = [lab, fmt(kind, c[i])]
+            row = [display[i][0], fmt(kind, c[i])]
             if compare:
-                row += [fmt(kind, p[i]), delta(c[i], p[i])]
+                row += [fmt(kind, p[i]), None if incomplete else delta(c[i], p[i])]
             rows.append(row)
             row_invert.append(lab in LOWER_IS_BETTER_LABELS)
-        return {"cols": cols, "rows": rows, "summary": True, "row_invert": row_invert}
+        return {"cols": cols, "rows": rows, "summary": True, "row_invert": row_invert, "notes": notes}
 
     nd = len(rep["dims"])
     keys = set(cur) | set(prev or {})
@@ -157,19 +184,20 @@ def compose(rep, labels, specs, cur, prev):
         row = list(k) + list(c)
         if compare:
             pv = prev.get(k, [None] * n)[0]
-            row += [pv, delta(c[0], pv)]
+            row += [pv, None if incomplete else delta(c[0], pv)]
         rows.append(row)
     if rep.get("order_dim"):
         rows.sort(key=lambda r: r[:nd])
     else:
         rows.sort(key=lambda r: (r[nd] is not None, r[nd] or 0, (r[-2] or 0) if compare else 0, tuple(str(v) for v in r[:nd])), reverse=True)
-    cols = [(l, "text") for l in labels] + list(specs)
+    cols = [(l, "text") for l in labels] + display
     if compare:
-        cols += [("Önceki " + specs[0][0], specs[0][1]), ("Değişim " + specs[0][0], "delta")]
+        cols += [("Önceki " + display[0][0], specs[0][1]), ("Değişim " + display[0][0], "delta")]
     return {
         "cols": cols,
         "rows": rows,
         "invert_delta": specs[0][0] in LOWER_IS_BETTER_LABELS,
+        "notes": notes,
     }
 
 

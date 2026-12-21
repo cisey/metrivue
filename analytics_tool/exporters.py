@@ -3,6 +3,8 @@
 
 import csv
 import os
+from html import escape
+import re
 
 from .config import ALL_SITES, MODES, MODE_SLUGS, NONE, OUT
 from .formatting import fmt, sanitize_filename
@@ -27,9 +29,10 @@ def export_table_csv(table, path):
         os.makedirs(parent, exist_ok=True)
     with open(path, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f, delimiter=";")
-        w.writerow([c[0] for c in table["cols"]])
+        notes = "; ".join(table.get("notes", []))
+        w.writerow([c[0] for c in table["cols"]] + (["Veri durumu"] if notes else []))
         for r in table["rows"]:
-            w.writerow([cell(k, v) for (_, k), v in zip(table["cols"], r)])
+            w.writerow([cell(k, v) for (_, k), v in zip(table["cols"], r)] + ([cell("text", notes)] if notes else []))
 
 
 def choose_report_basename(last_info):
@@ -48,6 +51,11 @@ def choose_report_basename(last_info):
     return f"rapor_{safe}_{last_info['s']}_{last_info['e']}{mode_suffix}.md"
 
 
+def esc(x):
+    return re.sub(r"([\\`*_[\]{}|!#])", r"\\\1",
+                  escape(str(x), quote=False).replace("\r", " ").replace("\n", " "))
+
+
 def build_markdown_report(tables, names, last_info, row_limit=200):
     """Tüm çekilmiş tabloları tek bir Markdown metnine dönüştürür."""
     mode_idx = last_info.get("mode", 0)
@@ -55,28 +63,27 @@ def build_markdown_report(tables, names, last_info, row_limit=200):
     lines = [
         "# Analytics + Search Console raporu",
         "",
-        f"- Analytics sitesi: {last_info.get('prop', NONE)}",
-        f"- Search Console sitesi: {last_info.get('site', NONE)}",
-        f"- AdSense hesabı: {last_info.get('ad', NONE)}",
+        f"- Analytics sitesi: {esc(last_info.get('prop', NONE))}",
+        f"- Search Console sitesi: {esc(last_info.get('site', NONE))}",
+        f"- AdSense hesabı: {esc(last_info.get('ad', NONE))}",
     ]
     if last_info.get("ad", NONE) not in ("", NONE):
-        lines.append(f"- AdSense sitesi: {last_info.get('ad_site', ALL_SITES)}")
+        lines.append(f"- AdSense sitesi: {esc(last_info.get('ad_site', ALL_SITES))}")
     lines += [
-        f"- Analytics trafik filtresi: {mode_label}",
-        f"- Dönem: {last_info['s']} → {last_info['e']}",
+        f"- Analytics trafik filtresi: {esc(mode_label)}",
+        f"- Dönem: {esc(last_info['s'])} → {esc(last_info['e'])}",
     ]
     if last_info.get("compare"):
-        lines.append(f"- Karşılaştırma dönemi: {last_info['ps']} → {last_info['pe']}")
+        lines.append(f"- Karşılaştırma dönemi: {esc(last_info['ps'])} → {esc(last_info['pe'])}")
     lines += [f"- Not: Her tabloda en fazla ilk {row_limit} satır var. Boş değer bilinmiyor; sıfır değildir.", ""]
-
-    def esc(x):
-        return str(x).replace("|", "/").replace("\n", " ")
 
     for name in names:
         t = tables.get(name)
         if not t:
             continue
-        lines += ["", f"## {name}", ""]
+        lines += ["", f"## {esc(name)}", ""]
+        for note in t.get("notes", []):
+            lines.append("- " + esc(note))
         if t.get("error"):
             lines.append("Hata: " + esc(t["rows"][0][0]))
             continue
@@ -95,6 +102,13 @@ def export_markdown_report(tables, names, last_info, out_dir=OUT, row_limit=200)
     filename = choose_report_basename(last_info)
     path = os.path.join(out_dir, filename)
     content = build_markdown_report(tables, names, last_info, row_limit=row_limit)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(content)
-    return path
+    stem, ext = os.path.splitext(filename)
+    index = 1
+    while True:
+        try:
+            with open(path, "x", encoding="utf-8") as f:
+                f.write(content)
+            return path
+        except FileExistsError:
+            index += 1
+            path = os.path.join(out_dir, f"{stem}_{index}{ext}")

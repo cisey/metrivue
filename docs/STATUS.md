@@ -300,3 +300,38 @@ Resmî GSC sorgu şeması:
 https://developers.google.com/webmaster-tools/v1/searchanalytics/query
 OAuth callback zaman aşımı:
 https://googleapis.dev/python/google-auth-oauthlib/latest/reference/google_auth_oauthlib.flow.html
+
+## 2026-12-21 — Dot son denetimi sonrası pilot engelleri
+
+Dot, 41a8465 üzerinde çekirdek birleşim amacını doğruladı; gerçek
+Windows/Google kabulü henüz yapılmadı. Claude aynı commit'i Linux
+1366×768 sanal ekranda açtı; site yönetimi, TR/EN, açık/koyu tema ve
+yeniden açılış başarılıydı. Bu yeni sürüm için görsel kabul iddiası yok.
+
+- MV-01: GA4 kısıtlı metrikleri bilinmiyor olarak işaretler, yetki notunu
+  gösterir, yapay sıfır ve buna dayalı yüzde üretmez. GA4 örnekleme,
+  eşikleme ve satır kaybı ile AdSense API uyarıları/satır sınırı
+  ekranda, Markdown ve notlu CSV'de belirtilir; eksik karşılaştırma
+  yüzdesi bastırılır.
+- MV-02/MV-07: Eski Markdown raporu çakışmada başka dosya oluşturur,
+  dış metni HTML/Markdown kaçışlar; önceki raporu ezmez.
+- MV-03: AdSense Merkezi bitiş tarihini UTC gününden en az üç gün
+  önce ister; yakın günlerde sahte düşüş ve geçmiş kaydı oluşmaz.
+  Bu güvenlik payı verinin kesinleştiğine dair garanti değildir.
+  Eski AdSense raporlarında yakın dönem değerleri notlu, değişim boş.
+- MV-04: AD+GA günlük ham metrikler korunur; doğrulanmış kapsam ve
+  saat dilimi olmadan gelir/oturum oranı gösterilmez.
+- MV-05/MV-06: Pilot dosyalarını özel, senkronlanmayan klasörde tut;
+  sekme düzeni ve geçmiş kapsamı bir gerçek pilot sonrası değerlendirilecek.
+
+Odaklı sentetik testler 6/6 geçti. Mevcut iki test paketi teslimde birer
+kez: SiteHealth 17/17, diğer 77 başarılı + 1 gerçek Tk testi ekransız
+ortamda atlandı; toplam 94 başarılı. Yeni CI veya tekrar denetim yok.
+Gerçek Windows, OAuth/Google izinleri, canlı Blogger ve gerçek tarama
+geçmişi doğrulanmadı. Sıradaki iş yalnız kullanıcının kendi Blogger
+profilinde gerçek pilot kabulü; dış pilot ve main bekler.
+
+Resmî kaynaklar:
+https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/ResponseMetaData
+https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/MetricMetadata
+https://support.google.com/adsense/answer/88182?hl=tr

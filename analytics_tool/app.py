@@ -556,7 +556,8 @@ class App(tk.Tk):
                     positive = not positive
                 tag = ("up",) if positive else ("down",)
             self.tree.insert("", "end", values=vals, tags=tag)
-        self.var_count.set(f"{len(t['rows'])} satır · Boş değer bilinmiyor (sıfır değil)")
+        self.var_count.set(f"{len(t['rows'])} satır · Boş değer bilinmiyor (sıfır değil)"
+                           + ("\n" + "\n".join(t["notes"]) if t.get("notes") else ""))
         localize(self.tree, self.ui_preferences["language"])
 
     def sort_by(self, idx):
@@ -870,7 +871,11 @@ class App(tk.Tk):
         if not self.tables:
             messagebox.showinfo("Veri yok", "Önce 'Getir'e bas.")
             return
-        path = export_markdown_report(self.tables, self.names, self.last_info, out_dir=OUT)
+        try:
+            path = export_markdown_report(self.tables, self.names, self.last_info, out_dir=OUT)
+        except OSError as ex:
+            messagebox.showerror("Markdown kaydedilemedi", str(ex))
+            return
         messagebox.showinfo(
             "Kaydedildi",
             "Rapor şuraya kaydedildi:\n"

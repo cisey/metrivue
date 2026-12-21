@@ -110,7 +110,19 @@ def comparison(current, previous):
     return text + f" ({percent:+.2f}%)" + (" | GELİR DÜŞÜŞÜ (en az %30)" if percent <= -30 else "")
 
 
+def recent_period(end, today=None):
+    # Conservative buffer for account time zones and reporting delays.
+    today = today or datetime.now(timezone.utc).date()
+    return end > today - timedelta(days=3)
+
+
+def validate_closed_period(end):
+    if recent_period(end):
+        raise ValueError("AdSense karşılaştırması için bitiş tarihi en az 3 gün önce olmalı (UTC).")
+
+
 def collect(client, profile, access, start, end):
+    validate_closed_period(end)
     if not (profile.get("ad_account") and profile.get("ad_domain") and access[2] and access[3] == profile["ad_domain"]):
         raise ValueError("Seçili site için doğrulanmış AdSense eşleştirmesi gerekli.")
     earlier_start, earlier_end = previous_period(start, end)
