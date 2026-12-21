@@ -12,8 +12,10 @@ teknik durumunu ve Google performans/gelir raporlarını aynı pencerede göster
 
 ### Başlat
 
-Python 3.9+ (Tkinter dahil) gerekir. Windows'ta `metrivue.pyw` dosyasına çift
-tıklayın veya proje dizininde:
+Python 3.9+ (Tkinter dahil) gerekir. Windows'ta `baslat.bat` (hata mesajını
+gösterir) veya `metrivue.pyw` dosyasına çift tıklayın.
+[Gerçek Windows / site pilotu adımları](docs/PILOT.md).
+Alternatif olarak proje dizininde:
 
 ```sh
 python metrivue.py
@@ -88,6 +90,36 @@ python metrivue.py --adsense-demo
 ```
 
 [Temsili AdSense çıktısı](examples/adsense_merkezi_TEMSILI.txt).
+
+### Genel Bakış ve rapor kütüphanesi
+
+Önce bir site profili seçin ve istediğiniz kaynak sekmelerinde sonuçları yükleyin.
+**Genel Bakış → Sonuçları birleştir** yeni ağ isteği yapmadan mevcut gerçek
+sonuçları toplar. Google zorunlu değildir; CSV ve teknik bulgular tek başına
+kullanılabilir. Temsili örnek gerçek sonuçlardan tamamen ayrıdır.
+
+Eylem listesi resmî AdSense kayıtlarını, gelir düşüşünü, Search Console
+tıklama kaybını, teknik bulguları ve düşük CTR fırsatlarını kaynak/dönem
+bilgileriyle gösterir. Tıklama kaybı olan tam URL'nin teknik bulgusu varsa
+ayrı tarama zamanı ile gösterilir; kesin neden olarak değerlendirilmez.
+CTR fırsatının başlangıç eşikleri: en az 100 gösterim, en çok %2 CTR,
+ortalama sıra 4–20. Bunlar öneri eşiğidir, Google kuralı değildir.
+Öncelik filtresi, URL/bulgu araması ve kaynak sekmesine geçiş vardır.
+
+**Markdown + HTML kaydet** tüm eylemleri ve kullanılan kaynak tablolarını
+yerel `ciktilar/analiz/` klasörüne benzersiz dosya adlarıyla kaydeder.
+**Rapor kütüphanesi** kayıtlı dosyaları listeler; rapor klasörü açılabilir.
+**AI analiz sorusunu kopyala** raporla birlikte kullanılabilecek soruyu
+panoya kopyalar, hiçbir veri otomatik olarak çevrimiçi gönderilmez.
+Mevcut 33 raporun kendi dışa aktarımı korunur; genel bakış bunların tüm
+tablolarının yerine geçmez.
+
+```sh
+python metrivue.py --overview-demo
+```
+
+[Temsili Markdown](examples/genel_bakis_TEMSILI.md) ·
+[Temsili HTML](examples/genel_bakis_TEMSILI.html).
 
 ### Teknik SEO
 

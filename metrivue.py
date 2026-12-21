@@ -19,6 +19,10 @@ def main(argv=None):
         from analytics_tool.technical import demo_output
         print(demo_output())
         return 0
+    if argv[1:] == ["--overview-demo"]:
+        from analytics_tool.overview import demo, markdown
+        print(markdown(demo()), end="")
+        return 0
     if len(argv) > 1:
         from SiteHealth import cli
         return cli(argv)

@@ -19,6 +19,7 @@ class TrafficLossTab(ttk.Frame):
         super().__init__(parent, padding=12)
         self.rows = []
         self.first = None
+        self.loaded_scope = None
         self.sample = False
         self.profile_name = None
         self.busy = False
@@ -113,6 +114,7 @@ class TrafficLossTab(ttk.Frame):
         self.confirmed.set(False)
         self.rows = []
         self.first = None
+        self.loaded_scope = None
         self.sample = False
         self.tree.delete(*self.tree.get_children())
         self.scan_button.config(state="disabled")
@@ -137,6 +139,7 @@ class TrafficLossTab(ttk.Frame):
             return
         self.tree.delete(*self.tree.get_children())
         self.first = None
+        self.loaded_scope = None
         self.rows = []
         self.scan_button.config(state="disabled")
         self.set_detail("Teknik denetim henüz yapılmadı.")
@@ -156,6 +159,7 @@ class TrafficLossTab(ttk.Frame):
                 raise ValueError("Temsili ve gerçek verileri karıştırmayın; örnek düğmesini kullanın.")
             self.rows = load_comparison(*paths, prop, dates)
             self.sample = is_sample
+            self.loaded_scope = (prop, dates)
         except (OSError, ValueError, csv.Error) as exc:
             self.status.set("Karşılaştırılamadı: " + str(exc))
             return

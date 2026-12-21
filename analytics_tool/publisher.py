@@ -88,6 +88,14 @@ def money(value, currency):
     return "Bilinmiyor" if value is None else f"{value:.2f} {currency or '(para birimi bilinmiyor)'}"
 
 
+def income_change(current, previous):
+    now, cur, incomplete_now = current
+    before, prev, incomplete_prev = previous
+    if incomplete_now or incomplete_prev or now is None or before is None or not cur or cur != prev or before <= 0:
+        return None
+    return (now - before) * 100 / before
+
+
 def comparison(current, previous):
     now, cur, incomplete_now = current
     before, prev, incomplete_prev = previous
@@ -124,19 +132,19 @@ def collect(client, profile, access, start, end):
     current = load("Seçili gelir", lambda: report(client, profile, start, end), unknown)
     previous = load("Önceki gelir", lambda: report(client, profile, earlier_start, earlier_end), unknown)
     caption = f"{profile['name']} · {profile['ad_domain']} | {start}–{end} / {earlier_start}–{earlier_end}"
-    return dict(caption=caption, comparison=comparison(current, previous), policy=policy, breakdown=breakdown,
-                statuses=statuses, fetched=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    return dict(site=profile["ad_domain"], account=profile["ad_account"], caption=caption, comparison=comparison(current, previous), policy=policy, breakdown=breakdown,
+                statuses=statuses, change=income_change(current, previous), fetched=datetime.now(timezone.utc).isoformat(timespec="seconds"))
 
 
 def demo():
-    return dict(caption="TEMSİLİ · pilot.example | 2026-11-08–14 / 2026-11-01–07",
+    return dict(site="pilot.example", account="accounts/pub-123", caption="TEMSİLİ · pilot.example | 2026-11-08–14 / 2026-11-01–07",
                 comparison=comparison((Decimal("6"), "USD", False), (Decimal("10"), "USD", False)),
                 policy=[("pilot.example/ornek", "PAGE", "WARNED", "ads-obscuring-content (POLICY)",
                          "2026-11-10", "2026-11-14", "2026-11-21", "12")],
                 breakdown=[("Trafik kaynağı", "Organic", "4.00 USD"), ("Trafik kaynağı", "Other", "2.00 USD"),
                            ("Tarayıcı", "Chrome", "5.00 USD"), ("Tarayıcı", "Safari", "1.00 USD"),
                            ("İşletim sistemi", "Android", "4.50 USD"), ("İşletim sistemi", "Windows", "1.50 USD")],
-                statuses={"Politika": "TEMSİLİ", "Gelir": "TEMSİLİ"}, fetched="TEMSİLİ; Google isteği yok")
+                statuses={"Politika": "TEMSİLİ", "Gelir": "TEMSİLİ"}, change=Decimal("-40"), fetched="TEMSİLİ; Google isteği yok")
 
 
 def demo_output():

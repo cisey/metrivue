@@ -1,0 +1,49 @@
+# Windows / gerçek site pilotu
+
+Bu belge kabul planıdır; aşağıdaki gerçek adımlar henüz tamamlanmadı.
+Python sürümü kullanılmalıdır. Rust dalları ve main değiştirilmeyecek.
+
+## 1. Google hesabı olmadan (ilk açılış)
+
+1. GitHub'da `pilot-onceligi` dalını seçin; Code → Download ZIP ile indirin.
+   ZIP'i ayrı bir klasöre çıkarın (eski uygulamanın üzerine yazmayın).
+2. Python 3.9+ ve Tkinter kuruluysa `baslat.bat` dosyasına çift tıklayın.
+   Alternatif: `metrivue.pyw`. İlk açılış Google oturumu gerektirmemeli.
+3. Trafik kaybı ve Genel Bakış sekmelerinde temsili örneği açın.
+   Temsili trafik farkı, politika kaydı ve gelir düşüşü görünmeli.
+4. Genel Bakış → Markdown + HTML kaydet. Rapor kütüphanesinde iki dosya
+   görünmeli; HTML tarayıcıda yerel olarak açılmalı, Markdown okunabilmeli.
+5. Kendi Blogger sitenizin URL'sini Teknik SEO'ya girin; sitemap keşfi
+   yapın ve önce yalnız birkaç URL seçin. Varsayılan istek bütçesini gerekirse
+   azaltın. Tarama sonuçlarından bir HTTP durumu, canonical ve bağlantıyı
+   elle kontrol edin. Gerçek siteye ait geçmiş yoksa önce/sonra iddiası yok.
+
+## 2. Kendi Google hesabınızla (birincil pilot)
+
+1. Google API paketi gerekiyorsa `kur.bat` çalıştırın.
+   README'deki OAuth masaüstü istemci kurulumunu kullanın. Secret/token
+   dosyaları yalnız kendi bilgisayarınızda kalmalı.
+2. Metrikler ve Gelir → Google'a Bağlan. Siteleri yönet'de Blogger
+   sitenizi seçin, Google'ın döndürdüğü GA4 mülkü, Search Console URL/mülkü
+   ve AdSense hesabı/alan adını açıkça eşleştirin. Olmayan kaynak boş kalır.
+3. Sayfa Analizi ve AdSense Merkezi'nde güncel olmayan ama verisi tamamlanmış
+   7 günlük bir dönem seçin. Bir sayfanın GSC tıklamasını ve önceki dönem
+   AdSense gelirini aynı filtre ve tarih ile resmî panellerde karşılaştırın.
+   Resmî politika kaydı yoksa bunun garanti olmadığını kontrol edin.
+4. İki gerçek Search Console sayfa CSV'siyle trafik kaybı incelemesini
+   çalıştırın. En büyük kayıp yaşayan URL'yi teknik denetleyin. Eksik
+   satırların sıfır sayılmadığını ve teknik tarihin ayrı olduğunu kontrol edin.
+5. Genel Bakış → Sonuçları birleştir → kaydet. Farklı tarihlerin ayrı
+   etiketlendiğini, temsili kaydın karışmadığını, filtrelerin çalıştığını
+   doğrulayın. İkinci site profiline geçin; önceki ekran verisinin
+   temizlendiğini, yerel raporların silinmediğini kontrol edin.
+
+Trafiksiz site yalnız teknik kapsam, eksik veri ve sıfır ayrımı için uygundur;
+gelir/performans kabulü mevcut gerçek ziyaretçili ve eşleştirilmiş sitede yapılır.
+
+## 3. Sonuç kaydı
+
+Sadece şu bilgileri paylaşmak yeterli: hangi adım geçti/kaldı, hata mesajı,
+uygulama ekranı (kimlik, gelir ve kişisel URL sorgu bilgileri gizlenmiş).
+Gerçek veriler ile `client_secret.json` / `token.json` depoya yüklenmemelidir.
+Windows, gerçek Google ve gerçek geçmiş kabulünden önce main'e birleştirmeyin.

@@ -132,10 +132,10 @@ class TechnicalTab(ttk.Frame):
 
     def metric_snapshot(self):
         page = self.app.page_tab
-        if self.app.active_profile() and not page.sample and page.rows:
+        if self.app.active_profile() and not page.sample and page.loaded_caption and page.rows:
             self.metrics = {row["url"]: row for row in page.rows if scoped(self.base, row["url"])}
             self.currency = page.currency
-            self.metric_caption = " | Metrik kaynağı: " + page.status.get().split(" | ")[0]
+            self.metric_caption = " | Metrik kaynağı: " + page.loaded_caption.split(" | ")[0]
 
     def insert(self, url, row=None):
         level = max((n for n, _ in row["issues"]), default=0) if row else None

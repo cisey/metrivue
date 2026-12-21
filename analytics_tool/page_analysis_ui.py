@@ -22,6 +22,7 @@ class PageAnalysisTab(ttk.Frame):
         self.sample = False
         self.rows = []
         self.currency = None
+        self.loaded_caption = None
         self.messages = queue.Queue()
         today = date.today()
         self.start = tk.StringVar(value=(today - timedelta(days=10)).isoformat())
@@ -83,6 +84,7 @@ class PageAnalysisTab(ttk.Frame):
         self.rows = []
         self.sample = False
         self.currency = None
+        self.loaded_caption = None
         self.tree.delete(*self.tree.get_children())
         self.scan_button.config(state="disabled")
         self.detail_text("")
@@ -177,6 +179,7 @@ class PageAnalysisTab(ttk.Frame):
             self.set_busy(False)
             if result[0] == "data":
                 _, self.rows, self.currency, status = result
+                self.loaded_caption = status
                 self.status.set(status)
                 self.render()
             elif result[0] == "scan":

@@ -37,6 +37,7 @@ from .site_profiles_ui import manage_profiles
 from .page_analysis_ui import PageAnalysisTab
 from .publisher_ui import PublisherTab
 from .technical_ui import TechnicalTab
+from .overview_ui import OverviewTab
 
 
 def _open_folder(path):
@@ -110,6 +111,8 @@ class App(tk.Tk):
         self.tabs.add(self.publisher_tab, text="AdSense Merkezi")
         self.technical_tab = TechnicalTab(self.tabs, self)
         self.tabs.add(self.technical_tab, text="Teknik SEO")
+        self.overview_tab = OverviewTab(self.tabs, self, _open_folder)
+        self.tabs.insert(0, self.overview_tab, text="Genel Bakış")
         self.tabs.pack(fill="both", expand=True)
         self.set_health_url = build_health_gui(self.health_tab, on_result=self.on_health_result)
         self.build_ui()
@@ -165,6 +168,7 @@ class App(tk.Tk):
         self.page_tab.reset()
         self.publisher_tab.reset()
         self.technical_tab.reset(profile)
+        self.overview_tab.reset()
         self.tables = {}
         self.last_info = {}
         self.health_snapshot = None
@@ -212,6 +216,9 @@ class App(tk.Tk):
         if self.busy:
             return
         self.connected = False
+        self.page_tab.reset()
+        self.publisher_tab.reset()
+        self.overview_tab.reset()
         self.update_profile_status()
         self.props, self.sites, self.accts, self.ad_sites = {}, {}, {}, {}
         for cb in (self.cb_prop, self.cb_site, self.cb_ad):

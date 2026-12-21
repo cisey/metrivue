@@ -164,3 +164,35 @@ yönlendirme kontrolü; gerçek hesap kabulünden bağımsız olarak ilerlenebil
 
 Sonraki geliştirme: teknik bulgular, trafik ve gelir değişimlerini birleştiren
 genel bakış ve paylaşılabilir yerel raporlama. Otomatik zamanlama ayrı adım.
+
+## 2026-12-21 — Genel Bakış, iyileştirme fırsatları ve rapor kütüphanesi
+
+- Seçili profilin yüklenmiş gerçek CSV, sayfa, AdSense, Teknik SEO ve
+  SiteHealth sonuçları tek yerel görünümde. Ek ağ isteği yok; profil
+  değişiminde temizlenir, temsili sonuçlar gerçek görünümün dışında tutulur.
+  CSV kapsam/tarih ve sayfa dönemi yükleme anında saklanır, giriş alanlarının
+  sonraki değişimi eski verinin dönemini değiştirmez.
+- Öncelikli eylemler: resmî AdSense kayıtları, güvenilir en az %30 gelir
+  düşüşü, tıklama kaybı, teknik sorunlar, düşük CTR fırsatları
+  (>=100 gösterim, <=%2 CTR, ortalama sıra 4–20; sezgisel).
+  Tam URL'deki mevcut teknik kanıt tarama zamanı ile gösterilir,
+  kesin nedensellik kurulmaz. Öncelik/URL/bulgu filtresi ve kaynak sekmesine
+  geçiş. İlk 300 filtre sonucu ekranda; tüm eylemler raporda.
+- Yerel Markdown + bağımsız HTML dışa aktarımı, benzersiz dosya isimleri,
+  kaynak dönemleri, mevcut satırlar ve eylem listesi; güvenilmeyen metinler
+  HTML/Markdown için kaçışlanır. Rapor kütüphanesi klasörü ve AI analiz
+  sorusunu panoya kopyalama. Otomatik gönderim veya ücretli servis yok.
+  Eski 33 raporun ayrı dışa aktarımı korunur.
+- Temsili [Markdown](../examples/genel_bakis_TEMSILI.md) ve
+  [HTML](../examples/genel_bakis_TEMSILI.html). Odaklı 5/5; iki teslim
+  paketi birer kez: SiteHealth 17/17, diğer 54/54, toplam 71/71.
+- Windows GUI, gerçek Google hesabı, canlı Blogger ve gerçek teknik
+  geçmiş kabulü yapılmadı. CI açılmadı.
+
+- Windows için `baslat.bat` Python/Tkinter ön kontrolü ve hata mesajlı
+  başlatma; `kur.bat` artık isteğe bağlı Google kurulum hatasında başarılı
+  mesajı vermez. [Pilot adımları](PILOT.md) hazır. BAT dosyaları gerçek
+  Windows'ta çalıştırılmadı; bu son değişiklik yalnız başlatıcı ve belge.
+
+Sonraki adım: yerel zamanlama ve tarihsel rapor karşılaştırması;
+gerçek Windows/Google kabulü kullanıcı bilgisayara geçtiğinde.

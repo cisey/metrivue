@@ -14,6 +14,8 @@ class PublisherTab(ttk.Frame):
     def __init__(self, parent, app):
         super().__init__(parent, padding=10)
         self.app = app
+        self.data = None
+        self.sample = False
         self.messages = queue.Queue()
         today = date.today()
         self.start = tk.StringVar(value=(today - timedelta(days=10)).isoformat())
@@ -60,13 +62,17 @@ class PublisherTab(ttk.Frame):
         return tree
 
     def reset(self):
+        self.data = None
+        self.sample = False
         for tree in (self.policy, self.breakdown):
             tree.delete(*tree.get_children())
         self.summary.set("")
         self.status.set("Site değişti; raporları yeniden getirin.")
 
-    def render(self, data):
+    def render(self, data, sample=False):
         self.reset()
+        self.data = data
+        self.sample = sample
         self.summary.set(data["comparison"])
         self.status.set(data["caption"] + "\nPolitika sorgusu UTC: " + data["fetched"] + "\n" +
                         " | ".join(f"{k}: {v}" for k, v in data["statuses"].items()))
@@ -76,7 +82,7 @@ class PublisherTab(ttk.Frame):
 
     def example(self):
         if not self.app.busy:
-            self.render(demo())
+            self.render(demo(), sample=True)
 
     def load(self):
         if self.app.busy:

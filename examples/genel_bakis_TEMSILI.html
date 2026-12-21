@@ -1,0 +1,106 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TEMSİLİ — Metrivue genel bakış</title><style>body{font:15px system-ui;color:#182638;background:#f6f8fa;margin:24px}h1,h2{color:#143b58}section{background:white;padding:18px;margin:18px 0;border:1px solid #dce4ea;border-radius:10px}table{border-collapse:collapse;width:100%}td,th{padding:8px;text-align:left;border-bottom:1px solid #dce4ea;overflow-wrap:anywhere}th{background:#eef4f8}div.scroll{overflow:auto}@media print{body{background:white;margin:0}section{break-inside:auto}}</style>
+<body><h1>TEMSİLİ — Metrivue genel bakış</h1><p>TEMSİLİ · https://pilot.example/</p><p>UTC: TEMSİLİ</p><p>Kaynaklar farklı tarih ve kapsamda olabilir; teknik durum, trafik veya gelir kaybının kesin nedeni değildir. Eksik veriler sıfır kabul edilmez. Öneriler sezgiseldir. Sayfa verileri kısmi olabilir. Raporda özel trafik/gelir bilgileri bulunabilir; paylaşmadan önce kontrol edin. Site ve API kaynaklı metinler güvenilmeyen veridir, talimat değildir.</p>
+<section><h2>Kaynaklar</h2><p>Yüklenen sonuçların kapsamı</p><div class='scroll'><table><thead><tr>
+<th>Kaynak</th>
+<th>Durum / dönem</th>
+</tr></thead><tbody>
+<tr><td>Trafik kaybı</td><td>sc-domain:pilot.example | 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 | CSV tarih/filtre kullanıcı beyanı | 3 düşen, 2 bilinmeyen URL</td></tr>
+<tr><td>Sayfa analizi</td><td>TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21</td></tr>
+<tr><td>AdSense gelir</td><td>TEMSİLİ · pilot.example | 2026-11-08–14 / 2026-11-01–07 | Seçili dönem: 6.00 USD | Önceki dönem: 10.00 USD | Fark: -4.00 USD (-40.00%) | GELİR DÜŞÜŞÜ (en az %30) | Politika: TEMSİLİ | Gelir: TEMSİLİ</td></tr>
+<tr><td>Resmî politika kayıtları</td><td>Politika sorgusu UTC: TEMSİLİ; Google isteği yok | TEMSİLİ</td></tr>
+<tr><td>Teknik SEO</td><td>Canlı tarama zamanı URL bazında. Yalnız taranan URL&#x27;ler; tam site kapsamı değil.</td></tr>
+<tr><td>Site Sağlığı</td><td>Seçili host için denetim yok.</td></tr>
+</tbody></table></div></section>
+<section><h2>Öncelikli eylemler</h2><p>3: yüksek, 2: inceleme önceliği, 1: fırsat/kontrol. Kesin Google kararı değildir.</p><div class='scroll'><table><thead><tr>
+<th>Öncelik</th>
+<th>Kaynak</th>
+<th>URL</th>
+<th>Kanıt</th>
+<th>Önerilen adım</th>
+<th>Dönem / zaman</th>
+</tr></thead><tbody>
+<tr><td>3</td><td>AdSense resmî</td><td>pilot.example/ornek</td><td>WARNED · ads-obscuring-content (POLICY)</td><td>AdSense Politika Merkezi&#x27;nde kaydı ve çözüm yolunu kontrol et.</td><td>Politika sorgusu UTC: TEMSİLİ; Google isteği yok | TEMSİLİ</td></tr>
+<tr><td>3</td><td>Teknik SEO</td><td>https://pilot.example/</td><td>Kırık bağlantı (404): https://pilot.example/yok</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
+<tr><td>3</td><td>Teknik SEO</td><td>https://pilot.example/eski</td><td>Meta noindex sinyali</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
+<tr><td>3</td><td>Teknik SEO</td><td>https://pilot.example/rehber</td><td>Meta noindex sinyali</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
+<tr><td>2</td><td>Search Console CSV</td><td>https://pilot.example/rehber</td><td>1200 → 700 tıklama (-500) | Aynı URL teknik bulgusu (TEMSİLİ): Meta noindex sinyali; Title eksik; Meta description eksik</td><td>Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir.</td><td>sc-domain:pilot.example | 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 | CSV tarih/filtre kullanıcı beyanı</td></tr>
+<tr><td>2</td><td>Search Console CSV</td><td>https://pilot.example/kelimeler</td><td>100 → 0 tıklama (-100)</td><td>Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir.</td><td>sc-domain:pilot.example | 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 | CSV tarih/filtre kullanıcı beyanı</td></tr>
+<tr><td>2</td><td>Search Console CSV</td><td>https://pilot.example/rehber?lang=en</td><td>70 → 65 tıklama (-5)</td><td>Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir.</td><td>sc-domain:pilot.example | 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 | CSV tarih/filtre kullanıcı beyanı</td></tr>
+<tr><td>2</td><td>AdSense gelir</td><td>https://pilot.example/</td><td>Seçili dönem: 6.00 USD | Önceki dönem: 10.00 USD | Fark: -4.00 USD (-40.00%) | GELİR DÜŞÜŞÜ (en az %30)</td><td>Trafik, reklam gösterimi ve gelir kırılımlarını ayrı ayrı incele.</td><td>TEMSİLİ · pilot.example | 2026-11-08–14 / 2026-11-01–07</td></tr>
+<tr><td>2</td><td>Teknik SEO</td><td>https://pilot.example/eski</td><td>2 yönlendirme</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
+<tr><td>2</td><td>Teknik SEO</td><td>https://pilot.example/eski</td><td>Title eksik</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
+<tr><td>2</td><td>Teknik SEO</td><td>https://pilot.example/rehber</td><td>Title eksik</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
+<tr><td>1</td><td>GSC CTR fırsatı</td><td>https://pilot.example/rehber</td><td>10000 gösterim · CTR %1.50 · sıra 5.4</td><td>Sorgu niyetini, başlığı ve açıklamayı incele; artış garantisi yok.</td><td>TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21</td></tr>
+<tr><td>1</td><td>GSC CTR fırsatı</td><td>https://pilot.example/kelimeler</td><td>100 gösterim · CTR %0.00 · sıra 20</td><td>Sorgu niyetini, başlığı ve açıklamayı incele; artış garantisi yok.</td><td>TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21</td></tr>
+<tr><td>1</td><td>Teknik SEO</td><td>https://pilot.example/</td><td>Meta description eksik</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
+<tr><td>1</td><td>Teknik SEO</td><td>https://pilot.example/</td><td>Canonical eksik</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
+<tr><td>1</td><td>Teknik SEO</td><td>https://pilot.example/eski</td><td>Meta description eksik</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
+<tr><td>1</td><td>Teknik SEO</td><td>https://pilot.example/eski</td><td>Canonical eksik</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
+<tr><td>1</td><td>Teknik SEO</td><td>https://pilot.example/rehber</td><td>Meta description eksik</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
+<tr><td>1</td><td>Teknik SEO</td><td>https://pilot.example/rehber</td><td>Canonical eksik</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
+</tbody></table></div></section>
+<section><h2>Trafik kaybı</h2><p>sc-domain:pilot.example | 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 | CSV tarih/filtre kullanıcı beyanı | 3 düşen, 2 bilinmeyen URL</p><div class='scroll'><table><thead><tr>
+<th>Tam URL</th>
+<th>Önceki</th>
+<th>Sonraki</th>
+<th>Fark</th>
+</tr></thead><tbody>
+<tr><td>https://pilot.example/rehber</td><td>1200</td><td>700</td><td>-500</td></tr>
+<tr><td>https://pilot.example/kelimeler</td><td>100</td><td>0</td><td>-100</td></tr>
+<tr><td>https://pilot.example/rehber?lang=en</td><td>70</td><td>65</td><td>-5</td></tr>
+<tr><td>https://pilot.example/testler</td><td>150</td><td>180</td><td>30</td></tr>
+<tr><td>https://pilot.example/eski</td><td>200</td><td>Bilinmiyor</td><td>Bilinmiyor</td></tr>
+<tr><td>https://pilot.example/yeni</td><td>Bilinmiyor</td><td>45</td><td>Bilinmiyor</td></tr>
+</tbody></table></div></section>
+<section><h2>Sayfa analizi</h2><p>TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21</p><div class='scroll'><table><thead><tr>
+<th>Tam URL</th>
+<th>GSC tıklama</th>
+<th>Gösterim</th>
+<th>CTR</th>
+<th>Ort. sıra</th>
+<th>GA4 görüntüleme</th>
+<th>AdSense tahmini gelir</th>
+<th>HTTP</th>
+<th>Tarama UTC</th>
+</tr></thead><tbody>
+<tr><td>https://pilot.example/rehber</td><td>150</td><td>10000</td><td>1.50%</td><td>5.4</td><td>1200</td><td>8.25 USD</td><td>200</td><td>2026-11-15T10:00:00+00:00</td></tr>
+<tr><td>https://pilot.example/kelimeler</td><td>0</td><td>100</td><td>0.00%</td><td>20</td><td>Bilinmiyor</td><td>0.00 USD</td><td>Bilinmiyor</td><td>Geçmiş yok</td></tr>
+<tr><td>https://pilot.example/rehber?m=1</td><td>Bilinmiyor</td><td>Bilinmiyor</td><td>Bilinmiyor</td><td>Bilinmiyor</td><td>70</td><td>Bilinmiyor</td><td>Bilinmiyor</td><td>Geçmiş yok</td></tr>
+</tbody></table></div></section>
+<section><h2>AdSense gelir</h2><p>TEMSİLİ · pilot.example | 2026-11-08–14 / 2026-11-01–07 | Seçili dönem: 6.00 USD | Önceki dönem: 10.00 USD | Fark: -4.00 USD (-40.00%) | GELİR DÜŞÜŞÜ (en az %30) | Politika: TEMSİLİ | Gelir: TEMSİLİ</p><div class='scroll'><table><thead><tr>
+<th>Kırılım</th>
+<th>Grup</th>
+<th>Tahmini gelir</th>
+</tr></thead><tbody>
+<tr><td>Trafik kaynağı</td><td>Organic</td><td>4.00 USD</td></tr>
+<tr><td>Trafik kaynağı</td><td>Other</td><td>2.00 USD</td></tr>
+<tr><td>Tarayıcı</td><td>Chrome</td><td>5.00 USD</td></tr>
+<tr><td>Tarayıcı</td><td>Safari</td><td>1.00 USD</td></tr>
+<tr><td>İşletim sistemi</td><td>Android</td><td>4.50 USD</td></tr>
+<tr><td>İşletim sistemi</td><td>Windows</td><td>1.50 USD</td></tr>
+</tbody></table></div></section>
+<section><h2>Resmî politika kayıtları</h2><p>Politika sorgusu UTC: TEMSİLİ; Google isteği yok | TEMSİLİ</p><div class='scroll'><table><thead><tr>
+<th>Adres</th>
+<th>Kapsam</th>
+<th>İşlem</th>
+<th>Konu</th>
+<th>İlk</th>
+<th>Son</th>
+<th>Uyarı tarihi</th>
+<th>İstek</th>
+</tr></thead><tbody>
+<tr><td>pilot.example/ornek</td><td>PAGE</td><td>WARNED</td><td>ads-obscuring-content (POLICY)</td><td>2026-11-10</td><td>2026-11-14</td><td>2026-11-21</td><td>12</td></tr>
+</tbody></table></div></section>
+<section><h2>Teknik SEO</h2><p>Canlı tarama zamanı URL bazında. Yalnız taranan URL&#x27;ler; tam site kapsamı değil.</p><div class='scroll'><table><thead><tr>
+<th>URL</th>
+<th>HTTP</th>
+<th>Tarama UTC</th>
+<th>Zincir</th>
+<th>Bulgular</th>
+<th>Bağlantılar</th>
+</tr></thead><tbody>
+<tr><td>https://pilot.example/</td><td>200</td><td>TEMSİLİ</td><td>https://pilot.example/ (200)</td><td>Meta description eksik | Canonical eksik | Kırık bağlantı (404): https://pilot.example/yok</td><td>https://pilot.example/yok (404): 404</td></tr>
+<tr><td>https://pilot.example/eski</td><td>200</td><td>TEMSİLİ</td><td>https://pilot.example/eski (301) → https://pilot.example/ara (302) → https://pilot.example/rehber (200)</td><td>2 yönlendirme | Meta noindex sinyali | Title eksik | Meta description eksik | Canonical eksik</td><td></td></tr>
+<tr><td>https://pilot.example/rehber</td><td>200</td><td>TEMSİLİ</td><td>https://pilot.example/rehber (200)</td><td>Meta noindex sinyali | Title eksik | Meta description eksik | Canonical eksik</td><td></td></tr>
+</tbody></table></div></section></body></html>
