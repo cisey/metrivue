@@ -347,3 +347,23 @@ Google keşif belgeleri ve Tk başlangıcını sınar; gerçek Windows kullanıc
 kabulü ve OAuth/Google verileri hâlâ bekler. Ana dala birleşim yok.
 
 Windows runner derlemesi fdfeab1 başarılı: temsili CSV, Google istemci keşif belgeleri ve Tk açılışı kontrol edildi. Artifact 17477744157; aynı ZIP SHA-256 doğrulamasıyla [GitHub Releases pilot ön sürümüne](https://github.com/cisey/metrivue/releases/tag/pilot-windows-fdfeab1) başarıyla aktarıldı. Ana dal ve gerçek Google/Windows kullanıcı kabulü değişmedi.
+
+## 2026-12-22 — Kullanıcının gerçek Windows pilot geri bildirimi
+
+Kullanıcı Windows x64 EXE'yi açtı, Blogger sitemap keşfini yaptı ve seçili
+makale URL'sini denetledi (HTTP 200, iki bulgu, kırık bağlantı 0, 16 istek).
+Ekran üstünde Google bağlı yazısı görüldü, ancak gerçek metrik sonuçlarının
+Google panelleriyle karşılaştırıldığı doğrulanmadı. Hürriyet/Wikipedia için
+yerel sertifika doğrulama hataları görüldü; sitelerin gerçekten sertifika
+sorunu olduğu kanıtı değil. TLS doğrulaması korunuyor.
+
+Teknik SEO'da gerçek ilerleme çubuğu: toplamı belirsiz keşif ve tek URL
+denetiminde hareketli gösterge, çoklu URL'de işlenen/toplam URL; ağ
+istek sayacı ve bütçe canlı güncellenir. Hata veya iptalde animasyon durur;
+iptalde kısmi sonuç korunur. SiteHealth erişilemeyen sayfada hız puanını
+0 ve AdSense'i yok göstermiyor, ikisini de ölçülemedi gösteriyor.
+
+Değişen akış: 7 Teknik SEO testi ve 1 SiteHealth bağlantı hatası testi geçti.
+İki teslim paketi birer kez: 17/17 SiteHealth; 79 başarılı + 1 ekran
+testi atlandı (toplam 96 başarılı). Windows paketi yayınlanması için
+tek derleme ve çevrimdışı paket kontrolü; gerçek Google metrik testi yok.

@@ -25,6 +25,7 @@ class TechnicalTab(ttk.Frame):
         self.metrics = {}
         self.currency = None
         self.metric_caption = ""
+        self.progress = ttk.Progressbar(self, mode="determinate", maximum=1, value=0)
         ttk.Label(self, text="Teknik SEO", font=("Segoe UI", 17, "bold")).pack(anchor="w")
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=6)
@@ -51,6 +52,7 @@ class TechnicalTab(ttk.Frame):
         self.cancel_button.pack(side="left")
         ttk.Label(self, text=NOTICE, wraplength=1150).pack(fill="x", pady=4)
         ttk.Label(self, textvariable=self.status, wraplength=1150).pack(fill="x", pady=4)
+        self.progress.pack(fill="x", pady=(0, 4))
         pane = ttk.Panedwindow(self, orient="vertical")
         pane.pack(fill="both", expand=True)
         top, bottom = ttk.Frame(pane), ttk.Frame(pane)
@@ -84,6 +86,8 @@ class TechnicalTab(ttk.Frame):
         self.metrics = {}
         self.currency = None
         self.metric_caption = ""
+        self.progress.stop()
+        self.progress.configure(mode="determinate", maximum=1, value=0)
         self.tree.delete(*self.tree.get_children())
         self.url.set(profile["url"] if profile else "")
         self.status.set("URL'leri keşfedin veya temsili örneği açın.")
@@ -120,8 +124,15 @@ class TechnicalTab(ttk.Frame):
         self.stop.set()
         self.status.set("İptal isteniyor; devam eden HTTP isteğinin bitmesi bekleniyor.")
 
-    def run(self, job):
+    def run(self, job, total=None):
         self.stop = threading.Event()
+        self.progress.stop()
+        # Discovery has no known total, and a single URL can require many HTTP requests.
+        if total is None or total == 1:
+            self.progress.configure(mode="indeterminate", maximum=100, value=0)
+            self.progress.start(20)
+        else:
+            self.progress.configure(mode="determinate", maximum=total, value=0)
         self.busy(True)
         def worker():
             try:
@@ -166,7 +177,8 @@ class TechnicalTab(ttk.Frame):
         self.metric_snapshot()
         self.status.set("Sitemap keşfi sürüyor...")
         def job():
-            crawl = Crawl(base, budget, delay, self.stop)
+            crawl = Crawl(base, budget, delay, self.stop,
+                          on_request=lambda calls: self.messages.put(("progress", None, None, calls, budget)))
             urls, notes = crawl.discover()
             return "urls", urls, notes, crawl.calls
         self.run(job)
@@ -192,14 +204,18 @@ class TechnicalTab(ttk.Frame):
             return
         self.status.set("Teknik tarama sürüyor...")
         def job():
-            crawl = Crawl(self.base, budget, delay, self.stop)
             rows = []
+            total = len(selected)
+            crawl = Crawl(self.base, budget, delay, self.stop,
+                          on_request=lambda calls: self.messages.put(("progress", len(rows), total, calls, budget)))
             for url in selected:
                 if self.stop.is_set() or crawl.calls >= crawl.budget:
                     break
+                self.messages.put(("progress", len(rows), total, crawl.calls, budget))
                 rows.append(crawl.audit(url))
-            return "rows", rows, len(selected), crawl.calls
-        self.run(job)
+                self.messages.put(("progress", len(rows), total, crawl.calls, budget))
+            return "rows", rows, total, crawl.calls
+        self.run(job, total=len(selected))
 
     def example(self):
         if self.app.busy:
@@ -212,15 +228,32 @@ class TechnicalTab(ttk.Frame):
             self.insert(row["url"], row)
         self.status.set(f"TEMSİLİ · {len(rows)} URL, {calls} temsili istek; canlı ağ yok.")
 
+    def show_progress(self, done, total, calls, budget):
+        if self.stop.is_set():
+            return
+        if total is None:
+            self.status.set(f"Sitemap keşfi sürüyor… {calls}/{budget} istek (bütçe).")
+        else:
+            if total > 1:
+                self.progress.configure(value=done)
+            self.status.set(f"Teknik tarama: {done}/{total} URL işlendi · {calls}/{budget} istek (bütçe).")
+
     def poll(self):
         try:
             result = self.messages.get_nowait()
         except queue.Empty:
             pass
         else:
+            if result[0] == "progress":
+                self.show_progress(*result[1:])
+                self.after(10, self.poll)
+                return
+            self.progress.stop()
             self.busy(False)
             if result[0] == "urls":
                 _, urls, notes, calls = result
+                self.progress.configure(mode="determinate", maximum=1,
+                                        value=0 if self.stop.is_set() or any("eksik" in n or "okunamadı" in n for n in notes) else 1)
                 for url in urls:
                     self.insert(url)
                 self.status.set(f"{len(urls)} URL · {calls} istek. " + " | ".join(notes) + self.metric_caption)
@@ -234,7 +267,12 @@ class TechnicalTab(ttk.Frame):
                 for url in urls:
                     if url not in self.results:
                         self.insert(url)
-                self.status.set(f"{len(rows)}/{total} URL işlendi · {calls} istek; taranmayanlar bekliyor. " + self.metric_caption)
+                self.progress.configure(mode="determinate", maximum=max(1, total),
+                                        value=len(rows))
+                suffix = ("İptal edildi; sonuçlar kısmi." if self.stop.is_set() else
+                          "Taranmayanlar bekliyor." if len(rows) < total else "İşlem tamamlandı.")
+                self.status.set(f"{len(rows)}/{total} URL işlendi · {calls} istek. " + suffix + self.metric_caption)
             else:
+                self.progress.configure(mode="determinate", maximum=1, value=0)
                 self.status.set(result[1])
         self.after(100, self.poll)

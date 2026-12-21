@@ -346,6 +346,8 @@ class TestRunCheck(unittest.TestCase):
             findings = SiteHealth.run_check("https://down.example")
         self.assertEqual(findings[0][0], "bad")
         self.assertIn("Could not open page", findings[0][1])
+        self.assertIn(("score_gray", "★ SPEED SCORE: NOT MEASURED — page could not be opened"), findings)
+        self.assertIn(("score_gray", "★ POLICY RISK: NOT MEASURED — page could not be opened"), findings)
 
 
 class TestCLIAndHeadless(unittest.TestCase):

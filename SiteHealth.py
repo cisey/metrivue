@@ -413,10 +413,7 @@ def check(url, emit, mode="auto"):
         r = fetch(url)
     except Exception as e:
         emit("bad", "✖ Could not open page: " + str(e))
-        emit("meta_speed", "0")
-        emit("meta_is_article", "0")
-        emit("meta_adsense", "0")
-        emit("meta_effective_mode", "general")
+        emit("meta_speed", "unknown")
         return
 
     html = r["html"]
@@ -887,7 +884,7 @@ def run_check(url, mode="auto"):
             effective_mode = txt
             continue
         if lvl == "meta_speed":
-            speed = int(txt)
+            speed = None if txt == "unknown" else int(txt)
             continue
         cleaned.append((lvl, txt))
     findings = cleaned
@@ -910,6 +907,12 @@ def run_check(url, mode="auto"):
             policy = "MEDIUM"
         else:
             policy = "LOW"
+
+    # An unsuccessful fetch is not evidence of a slow site or absent ads.
+    if speed is None:
+        findings.append(("score_gray", "★ SPEED SCORE: NOT MEASURED — page could not be opened"))
+        findings.append(("score_gray", "★ POLICY RISK: NOT MEASURED — page could not be opened"))
+        return findings
 
     # Speed score line
     if speed >= 80:

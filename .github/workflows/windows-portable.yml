@@ -19,6 +19,9 @@ jobs:
   portable:
     runs-on: windows-latest
     timeout-minutes: 20
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      artifact_digest: ${{ steps.upload.outputs.artifact-digest }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -47,8 +50,58 @@ jobs:
           Get-ChildItem dist/Metrivue -File -Recurse | Where-Object { $_.Name -match '^(token|client_secret|ayarlar|ui_settings|site_profiles)\.json$|\.sqlite3?$' } | Remove-Item -Force
           Get-ChildItem dist/Metrivue -Directory -Filter ciktilar | Remove-Item -Recurse -Force
       - uses: actions/upload-artifact@v4
+        id: upload
         with:
           name: Metrivue-Windows-x64
           path: dist/Metrivue/
           if-no-files-found: error
           retention-days: 30
+
+  publish:
+    # Publish only on an explicitly marked pilot commit, never on ordinary changes.
+    if: github.repository == 'cisey/metrivue' && github.ref == 'refs/heads/pilot-onceligi' && contains(github.event.head_commit.message, '[publish-pilot]')
+    needs: portable
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ARTIFACT_ID: ${{ needs.portable.outputs.artifact_id }}
+      ZIP_SHA256: ${{ needs.portable.outputs.artifact_digest }}
+    steps:
+      - name: Verify tested archive and publish pilot prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP_SHA256="${ZIP_SHA256#sha256:}"
+          curl --fail --silent --show-error --location \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" \
+            --output Metrivue-Windows-x64.zip
+          printf '%s  %s\n' "$ZIP_SHA256" Metrivue-Windows-x64.zip | sha256sum --check
+          python - <<'PYTHON'
+          import zipfile
+          from pathlib import PurePosixPath
+          with zipfile.ZipFile("Metrivue-Windows-x64.zip") as z:
+              names = z.namelist()
+              assert "Metrivue.exe" in names
+              assert any(n.startswith("_internal/") for n in names)
+              private = {"token.json", "client_secret.json", "ayarlar.json",
+                         "ui_settings.json", "site_profiles.json"}
+              for name in names:
+                  p = PurePosixPath(name)
+                  assert p.name not in private
+                  assert p.suffix not in {".db", ".sqlite", ".sqlite3"}
+                  assert "ciktilar" not in p.parts
+          PYTHON
+          printf '%s  %s\n' "$ZIP_SHA256" Metrivue-Windows-x64.zip > SHA256SUMS.txt
+          tag="pilot-windows-${GITHUB_SHA:0:7}"
+          gh release create "$tag" Metrivue-Windows-x64.zip SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Metrivue Windows x64 — Pilot (${GITHUB_SHA:0:7})" \
+            --notes "Teknik SEO ilerleme çubuğu ve erişilemeyen sayfalarda ölçülemedi sonucu. ZIP'in tamamını çıkarın; Metrivue.exe'yi açın. _internal klasörünü koruyun. Gerçek kullanıcı ve Google metrik kabulü bekliyor. Ana dala birleştirilmedi."
+          gh release view "$tag" --json url,isPrerelease,assets

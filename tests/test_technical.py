@@ -1,4 +1,8 @@
 import threading
+import queue
+from types import SimpleNamespace
+from unittest.mock import Mock
+from analytics_tool.technical_ui import TechnicalTab
 import unittest
 from decimal import Decimal
 
@@ -59,6 +63,38 @@ class TechnicalTests(unittest.TestCase):
         crawl = Crawl(HOST, delay=0, stop=stop, transport=data.__getitem__)
         self.assertEqual(crawl.discover()[0], [HOST])
         self.assertEqual(crawl.calls, 0)
+
+    def test_request_progress_counts_actual_requests(self):
+        seen = []
+        crawl = Crawl(HOST, budget=2, delay=0,
+                      transport=lambda url: (200, {}, b""),
+                      on_request=seen.append)
+        crawl.raw(HOST + "/a")
+        crawl.raw(HOST + "/a")  # cache hit, no network request
+        crawl.raw(HOST + "/b")
+        crawl.raw(HOST + "/c")  # budget exhausted
+        self.assertEqual(seen, [1, 2])
+
+    def test_progress_messages_keep_worker_busy_and_cancel_visible(self):
+        tab = SimpleNamespace(messages=queue.Queue(), stop=threading.Event(),
+                              progress=Mock(), status=Mock(), busy=Mock(), after=Mock())
+        tab.poll = lambda: TechnicalTab.poll(tab)
+        tab.show_progress = lambda *args: TechnicalTab.show_progress(tab, *args)
+        tab.messages.put(("progress", 2, 5, 18, 100))
+        tab.poll()
+        tab.busy.assert_not_called()
+        tab.progress.configure.assert_called_once_with(value=2)
+        self.assertIn("2/5", tab.status.set.call_args.args[0])
+        self.assertIn("18/100", tab.status.set.call_args.args[0])
+        tab.stop.set()
+        tab.status.reset_mock()
+        tab.messages.put(("progress", 3, 5, 20, 100))
+        tab.poll()
+        tab.status.set.assert_not_called()
+        tab.messages.put(("error", "İşlem tamamlanamadı."))
+        tab.poll()
+        tab.progress.stop.assert_called_once()
+        tab.busy.assert_called_once_with(False)
 
     def test_priority_exact_and_technical_first(self):
         a, b, c = [{"url": HOST + suffix, "issues": [(level, "test")]}

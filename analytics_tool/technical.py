@@ -67,13 +67,14 @@ def request(url):
 
 
 class Crawl:
-    def __init__(self, base, budget=100, delay=0.5, stop=None, transport=request):
+    def __init__(self, base, budget=100, delay=0.5, stop=None, transport=request, on_request=None):
         validate_http_url(base)
         if not 1 <= budget or delay < 0:
             raise ValueError("İstek sınırı veya bekleme geçersiz")
         self.base, self.budget, self.delay = base, budget, delay
         self.stop = stop or threading.Event()
         self.transport = transport
+        self.on_request = on_request
         self.calls = 0
         self.cache = {}
         self.robots = {}
@@ -88,6 +89,8 @@ class Crawl:
         if self.calls and self.stop.wait(self.delay):
             return None, {}, b"", "İptal"
         self.calls += 1
+        if self.on_request is not None:
+            self.on_request(self.calls)
         try:
             status, headers, body = self.transport(url)
             result = status, headers, body, ""

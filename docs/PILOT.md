@@ -5,8 +5,8 @@ Python kaynak sürümü veya Windows taşınabilir EXE kullanılabilir. Rust dal
 
 ## 1. Google hesabı olmadan (ilk açılış)
 
-1. Python yoksa [Releases — Windows x64 pilot](https://github.com/cisey/metrivue/releases/tag/pilot-windows-fdfeab1)
-   sayfasındaki `Metrivue-Windows-x64.zip` dosyasını (GitHub girişi gerektirmez)
+1. Python yoksa [Releases — Windows x64 pilot](https://github.com/cisey/metrivue/releases)
+   sayfasındaki en yeni pilot ön sürümünün `Metrivue-Windows-x64.zip` dosyasını (GitHub girişi gerektirmez)
    indirin, tamamını özel bir klasöre çıkarın ve `Metrivue.exe` açın.
    `_internal` klasörü gereklidir; Python/pip kurulumu yoktur.
    Kaynak sürüm için GitHub'da `pilot-onceligi` dalını seçin; Code → Download ZIP ile indirin.

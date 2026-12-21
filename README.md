@@ -12,9 +12,9 @@ teknik durumunu ve Google performans/gelir raporlarını aynı pencerede göster
 
 ### İndir ve başlat
 
-**[Windows x64 ZIP indir — Python gerekmez](https://github.com/cisey/metrivue/releases/download/pilot-windows-fdfeab1/Metrivue-Windows-x64.zip)** · [Releases](https://github.com/cisey/metrivue/releases)
+**[Windows x64 ZIP indir — Python gerekmez](https://github.com/cisey/metrivue/releases)** · [Releases](https://github.com/cisey/metrivue/releases)
 
-ZIP'in tamamını ayrı bir klasöre çıkarıp `Metrivue.exe` dosyasına çift tıklayın.
+En yeni pilot ön sürümünün Assets bölümünden `Metrivue-Windows-x64.zip` dosyasını indirin. ZIP'in tamamını ayrı bir klasöre çıkarıp `Metrivue.exe` dosyasına çift tıklayın.
 GitHub hesabı veya Python kurulumu gerekmez. `_internal` klasörü EXE'nin yanında kalmalıdır.
 Bu, henüz gerçek kullanıcı kabulü tamamlanmamış bir pilot ön sürümdür.
 
@@ -59,7 +59,7 @@ sistemine bağlıdır.
 
 ### Windows pilot paketi
 
-**Python kurulu değilse:** [Windows x64 pilot ön sürümü](https://github.com/cisey/metrivue/releases/tag/pilot-windows-fdfeab1)
+**Python kurulu değilse:** [Windows x64 pilot ön sürümü](https://github.com/cisey/metrivue/releases)
 sayfasından `Metrivue-Windows-x64.zip` dosyasını indirin. ZIP'in tamamını yazılabilir,
 özel bir klasöre çıkarın; `Metrivue.exe` dosyasına çift tıklayın.
 `_internal` klasörünü silmeyin. Python ve pip kurulumu gerekmez;
@@ -275,8 +275,8 @@ Rust sürümleri bu projeye alınmamıştır.
 Metrivue is an early desktop integration of the Python main versions of
 SiteHealth and GMetrics Desk.
 
-**[Download Windows x64 portable pilot ZIP](https://github.com/cisey/metrivue/releases/download/pilot-windows-fdfeab1/Metrivue-Windows-x64.zip)** — no Python installation or GitHub sign-in required.
-Extract the entire ZIP and launch `Metrivue.exe`; keep the `_internal` folder.
+**[Download Windows x64 portable pilot ZIP](https://github.com/cisey/metrivue/releases)** — no Python installation or GitHub sign-in required.
+Choose the newest pilot prerelease and download its `Metrivue-Windows-x64.zip` asset. Extract the entire ZIP and launch `Metrivue.exe`; keep the `_internal` folder.
 For the source version, run `python metrivue.py` or `metrivue.pyw` (Python 3.9+ with Tkinter).
 Website checks work without Google credentials. For optional Google metrics,
 enable the four Google APIs listed above, save your own desktop OAuth client as
