@@ -31,7 +31,9 @@ def main(argv=None):
             app.render({"cols": [("Metrik", "text"), ("Bu dönem", "text"), ("Önceki dönem", "text"), ("Değişim", "delta")],
                         "rows": [["Oturum", "120", "100", 20]], "summary": True})
             for col in ("c1", "c2", "c3"):
-                assert app.tree.heading(col, "anchor") == app.tree.column(col, "anchor") == "center"
+                heading = str(app.tree.heading(col, "anchor"))
+                column = str(app.tree.column(col, "anchor"))
+                assert heading == column == "center", (col, heading, column)
         finally:
             app.destroy()
         print("Portable package: sample CSV, offline Google discovery and Tk startup OK")
