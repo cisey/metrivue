@@ -1,0 +1,78 @@
+# Metrivue
+
+Website health, SEO, traffic and revenue — in one local desktop application.
+
+**[Türkçe](#türkçe) · [English](#english) · [Durum / Status](docs/STATUS.md) · [Yol haritası / Roadmap](docs/ROADMAP.md)**
+
+## Türkçe
+
+Metrivue, bağımsız SiteHealth ve GMetrics Desk projelerinin Python sürümlerinden
+başlatılan, geliştirme aşamasındaki masaüstü uygulamasıdır. İnternet sitelerinin
+teknik durumunu ve Google performans/gelir raporlarını aynı pencerede gösterir.
+
+### Başlat
+
+Python 3.9+ (Tkinter dahil) gerekir. Windows'ta `metrivue.pyw` dosyasına çift
+tıklayın veya proje dizininde:
+
+```sh
+python metrivue.py
+```
+
+Site Sağlığı sekmesi Google hesabı, ücretli API veya pip kurulumu gerektirmez.
+Metrikler ve Gelir sekmesinde Google'a bağlanmak isteğe bağlıdır.
+Google raporları için:
+
+1. Kendi Google Cloud projenizde Analytics Data, Analytics Admin, Search Console ve
+   AdSense Management API'lerini etkinleştirin.
+2. Masaüstü OAuth istemci JSON dosyanızı bu dizine `client_secret.json` olarak koyun.
+3. `python -m pip install -r requirements.txt` (veya Windows'ta `kur.bat`) çalıştırın.
+4. Uygulamadan **Google'a Bağlan** düğmesine basın.
+
+Oturum ve ayarlar yerel dosyalarda tutulur. Eski uygulamanızdaki kayıtları silmez,
+taşımaz veya otomatik içe aktarmaz. Kimlik bilgilerinizi veya gelir raporlarınızı
+GitHub'a, AI araçlarına veya başka kullanıcılara yüklemeyin.
+
+### İşlevler
+
+- SiteHealth motoru, CLI, JSON/metin, tema ve pano desteği.
+- GMetrics Desk'in 33 rapor tanımı, dönem kıyaslaması, filtreleri ve CSV/Markdown.
+- Search Console sayfa tablolarından seçili tam URL'yi Site Sağlığı'na aktar.
+  Site Sağlığı sekmesinde Check ile taramayı başlat.
+- Metrikler ve en son teknik taramayı birlikte Markdown olarak kaydet.
+  Farklı site/dönemlerin otomatik eşleştirildiği varsayılmaz.
+
+```sh
+python metrivue.py https://example.com --mode general --json
+python -m unittest test_sitehealth -v
+python -m unittest discover -s tests -v
+```
+
+**Durum:** Bu ilk birleşim geliştirme adayıdır. Gerçek Windows ekranı,
+Google OAuth/API verisi, Excel ve canlı site kabulü henüz yapılmamıştır.
+Rust sürümleri bu projeye alınmamıştır.
+
+## English
+
+Metrivue is an early desktop integration of the Python main versions of
+SiteHealth and GMetrics Desk. Start with `python metrivue.py` or double-click
+`metrivue.pyw` on Windows (Python 3.9+ with Tkinter). Website checks work without
+Google credentials or external Python packages. Google metrics are optional:
+enable the four Google APIs listed above, save your own desktop OAuth client as
+`client_secret.json`, install `requirements.txt`, then click Google'a Bağlan.
+
+The original SiteHealth CLI and all 33 existing metrics report definitions are
+retained. The initial interface mixes the original English SiteHealth labels
+and Turkish metrics labels; full localization is planned. Existing applications
+are not modified. Credentials, settings and reports remain local.
+No paid service is required by Metrivue.
+
+See [status](docs/STATUS.md) for verified checks and limitations,
+[roadmap](docs/ROADMAP.md) for planned features, and [MIT license](LICENSE).
+
+### Source projects
+
+- [SiteHealth](https://github.com/cisey/sitehealth)
+- [GMetrics Desk](https://github.com/cisey/gmetrics-desk)
+
+Original MIT notices preserved; see [upstream details](docs/SOURCES.md).
