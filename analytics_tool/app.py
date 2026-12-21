@@ -39,6 +39,7 @@ from .publisher_ui import PublisherTab
 from .technical_ui import TechnicalTab
 from .overview_ui import OverviewTab
 from .tracking_ui import TrackingTab
+from .appearance import read_preferences, write_preferences, apply_palette, localize, translate, PALETTES
 
 
 def _open_folder(path):
@@ -76,6 +77,9 @@ class App(tk.Tk):
         self.tried_install = False
         self.last_info = {}
         self.cfg = load_config()
+        self.ui_path = Path(BASE) / "ui_settings.json"
+        self.ui_preferences = read_preferences(self.ui_path)
+        self.palette = PALETTES[self.ui_preferences["theme"]]
         self.client = GoogleClient()
         self.names = (
             ["GA · " + r["name"] for r in GA_REPORTS]
@@ -92,22 +96,32 @@ class App(tk.Tk):
         bar = ttk.Frame(self, padding=(10, 6))
         bar.pack(fill="x")
         ttk.Label(bar, text="Site:").pack(side="left")
-        self.profile_combo = ttk.Combobox(bar, width=30, state="readonly")
+        self.profile_combo = ttk.Combobox(bar, width=25, state="readonly")
         self.profile_combo.pack(side="left", padx=6)
         self.profile_combo.bind("<<ComboboxSelected>>", self.select_profile)
         self.profile_button = ttk.Button(bar, text="Siteleri yönet", command=self.open_profiles)
         self.profile_button.pack(side="left")
+        self.btn_connect = ttk.Button(bar, text="Google'a Bağlan", command=self.connect_google)
+        self.btn_connect.pack(side="left", padx=6)
+        self.theme_button = ttk.Button(bar, command=self.toggle_theme)
+        self.theme_button.pack(side="right", padx=(6, 0))
+        self.language_var = tk.StringVar(value="EN (beta)" if self.ui_preferences["language"] == "en" else "TR")
+        language = ttk.Combobox(bar, width=10, state="readonly", textvariable=self.language_var, values=("TR", "EN (beta)"))
+        language.pack(side="right")
+        language.bind("<<ComboboxSelected>>", self.switch_language)
+        status_bar = ttk.Frame(self, padding=(10, 0, 10, 4))
+        status_bar.pack(fill="x")
         self.profile_status = tk.StringVar(value="")
-        ttk.Label(bar, textvariable=self.profile_status).pack(side="left", padx=10)
+        ttk.Label(status_bar, textvariable=self.profile_status, style="Muted.TLabel").pack(side="left")
         self.tracking_notice = tk.StringVar(value="")
-        ttk.Label(bar, textvariable=self.tracking_notice).pack(side="right")
+        ttk.Label(status_bar, textvariable=self.tracking_notice, style="Alert.TLabel").pack(side="right")
         self.tabs = ttk.Notebook(self)
         self.health_tab = tk.Frame(self.tabs)
         self.metrics_tab = ttk.Frame(self.tabs)
         self.tabs.add(self.health_tab, text="Site Sağlığı")
-        self.tabs.add(self.metrics_tab, text="Metrikler ve Gelir")
+        self.tabs.add(self.metrics_tab, text="Metrikler")
         self.traffic_tab = TrafficLossTab(self.tabs)
-        self.tabs.add(self.traffic_tab, text="Trafik kaybını incele")
+        self.tabs.add(self.traffic_tab, text="Trafik Kaybı")
         self.page_tab = PageAnalysisTab(self.tabs, self)
         self.tabs.add(self.page_tab, text="Sayfa Analizi")
         self.publisher_tab = PublisherTab(self.tabs, self)
@@ -117,13 +131,46 @@ class App(tk.Tk):
         self.overview_tab = OverviewTab(self.tabs, self, _open_folder)
         self.tabs.insert(0, self.overview_tab, text="Genel Bakış")
         self.tracking_tab = TrackingTab(self.tabs, self)
-        self.tabs.add(self.tracking_tab, text="Takip ve Geçmiş")
+        self.tabs.add(self.tracking_tab, text="Takip")
+        for i, tab in enumerate((self.overview_tab, self.traffic_tab, self.page_tab, self.health_tab,
+                                  self.technical_tab, self.publisher_tab, self.metrics_tab, self.tracking_tab)):
+            self.tabs.insert(i, tab)
         self.tabs.pack(fill="both", expand=True)
         self.set_health_url = build_health_gui(self.health_tab, on_result=self.on_health_result)
         self.build_ui()
+        self.apply_appearance()
         self.refresh_profile_selection(apply=bool(self.profile_store and self.profile_store.active))
         self.tabs.select(self.traffic_tab)
+        self.update_profile_status()
         self.after(100, self.poll)
+
+    def tr(self, text):
+        return translate(text, self.ui_preferences["language"])
+
+    def apply_appearance(self):
+        self.palette = apply_palette(self, self.ui_preferences["theme"])
+        localize(self, self.ui_preferences["language"])
+        self.set_health_url.set_theme(self.ui_preferences["theme"] == "dark", self.palette)
+        self.set_health_url.set_language(self.ui_preferences["language"])
+        self.theme_button.config(text=self.tr("Açık tema" if self.ui_preferences["theme"] == "dark" else "Koyu tema"))
+        self.tracking_tab.draw()
+
+    def persist_appearance(self):
+        try:
+            write_preferences(self.ui_path, self.ui_preferences)
+        except OSError:
+            messagebox.showwarning("Görünüm", "Görünüm ayarları kaydedilemedi; bu oturumda uygulanır.")
+
+    def toggle_theme(self):
+        self.ui_preferences["theme"] = "dark" if self.ui_preferences["theme"] == "light" else "light"
+        self.apply_appearance()
+        self.persist_appearance()
+
+    def switch_language(self, event=None):
+        self.ui_preferences["language"] = "en" if self.language_var.get().startswith("EN") else "tr"
+        self.apply_appearance()
+        self.update_profile_status()
+        self.persist_appearance()
 
     def active_profile(self):
         store = self.profile_store
@@ -185,18 +232,21 @@ class App(tk.Tk):
                             else "Google bağlı değil; Site Sağlığı ve CSV incelemesi kullanılabilir.")
 
     def update_profile_status(self):
+        if self.profile_store is None:
+            self.profile_status.set(self.tr("Site profilleri açılamadı: ") + self.profile_error)
+            return
         profile = self.active_profile()
         if not profile:
-            self.profile_status.set("Manuel site seçimi")
+            self.profile_status.set(self.tr("Manuel site seçimi") + " · " + self.tr("Google bağlı" if self.connected else "Google bağlı değil"))
             return
         if not self.connected:
-            self.profile_status.set(profile["url"] + " · Google bağlı değil")
+            self.profile_status.set(self.tr("Google bağlı değil") + " · " + self.tr("Yerel mod"))
             return
         ga, sc, ad, _ = resolve_resources(profile, self.props, self.sites, self.accts, self.ad_sites)
-        parts = [label + (": seçili" if value else ": erişilemiyor" if configured else ": eşlenmedi")
+        parts = [label + self.tr(": seçili" if value else ": erişilemiyor" if configured else ": eşlenmedi")
                  for label, value, configured in (("GA4", ga, profile["ga"]), ("SC", sc, profile["sc"]),
                                                    ("AdSense", ad, profile["ad_account"]))]
-        self.profile_status.set(" · ".join(parts))
+        self.profile_status.set(self.tr("Google bağlı") + " · " + " · ".join(parts))
 
     def apply_profile_resources(self):
         profile = self.active_profile()
@@ -274,34 +324,34 @@ class App(tk.Tk):
 
         connection = ttk.Frame(top)
         connection.pack(fill="x", pady=(0, 4))
-        self.btn_connect = ttk.Button(connection, text="Google'a Bağlan", command=self.connect_google)
-        self.btn_connect.pack(side="left")
         ttk.Button(connection, text="Birleşik Markdown", command=self.export_combined).pack(side="left", padx=8)
         ttk.Button(connection, text="Seçili URL'yi denetle", command=self.inspect_selected_url).pack(side="left")
         r1 = ttk.Frame(top)
         r1.pack(fill="x", pady=2)
-        ttk.Label(r1, text="Analytics sitesi:").pack(side="left")
+        r1.columnconfigure(1, weight=1)
+        r1.columnconfigure(3, weight=1)
+        ttk.Label(r1, text="Analytics sitesi:").grid(row=0, column=0, sticky="w")
         self.cb_prop = ttk.Combobox(r1, width=32, state="readonly", values=[NONE])
         self.cb_prop.set(NONE)
-        self.cb_prop.pack(side="left", padx=(4, 12))
+        self.cb_prop.grid(row=0, column=1, sticky="ew", padx=(4, 12), pady=2)
         self.cb_prop.bind("<<ComboboxSelected>>", self.on_prop_change)
 
-        ttk.Label(r1, text="Search Console sitesi:").pack(side="left")
+        ttk.Label(r1, text="Search Console sitesi:").grid(row=0, column=2, sticky="w")
         self.cb_site = ttk.Combobox(r1, width=32, state="readonly", values=[NONE])
         self.cb_site.set(NONE)
-        self.cb_site.pack(side="left", padx=(4, 12))
+        self.cb_site.grid(row=0, column=3, sticky="ew", padx=4, pady=2)
         self.cb_site.bind("<<ComboboxSelected>>", self.on_site_change)
 
-        ttk.Label(r1, text="AdSense:").pack(side="left")
+        ttk.Label(r1, text="AdSense:").grid(row=1, column=0, sticky="w")
         self.cb_ad = ttk.Combobox(r1, width=26, state="readonly", values=[NONE])
         self.cb_ad.set(NONE)
-        self.cb_ad.pack(side="left", padx=(4, 12))
+        self.cb_ad.grid(row=1, column=1, sticky="ew", padx=(4, 12), pady=2)
         self.cb_ad.bind("<<ComboboxSelected>>", self.on_ad_change)
 
-        ttk.Label(r1, text="AdSense sitesi:").pack(side="left")
+        ttk.Label(r1, text="AdSense sitesi:").grid(row=1, column=2, sticky="w")
         self.cb_ad_site = ttk.Combobox(r1, width=24, state="readonly", values=[ALL_SITES])
         self.cb_ad_site.set(ALL_SITES)
-        self.cb_ad_site.pack(side="left", padx=4)
+        self.cb_ad_site.grid(row=1, column=3, sticky="ew", padx=4, pady=2)
 
         r2 = ttk.Frame(top)
         r2.pack(fill="x", pady=2)
@@ -334,11 +384,11 @@ class App(tk.Tk):
         self.btn_get = ttk.Button(r2, text="Getir", command=self.on_fetch, state="disabled")
         self.btn_get.pack(side="left", padx=8)
         self.btn_exp_md = ttk.Button(
-            r2, text="Hepsini tek dosyaya aktar (.md)", command=self.export_all, state="disabled"
+            connection, text="Hepsini tek dosyaya aktar (.md)", command=self.export_all, state="disabled"
         )
         self.btn_exp_md.pack(side="left", padx=4)
         self.btn_exp_csv = ttk.Button(
-            r2, text="Bu tabloyu CSV kaydet", command=self.export_csv, state="disabled"
+            connection, text="Bu tabloyu CSV kaydet", command=self.export_csv, state="disabled"
         )
         self.btn_exp_csv.pack(side="left", padx=4)
         self.on_range_change()
@@ -357,7 +407,7 @@ class App(tk.Tk):
                 "'Trafik' menüsü yalnızca Analytics tablolarını etkiler: Temiz = Direct/Unassigned "
                 "(veya ayarlar.json excluded_channels) hariç."
             ),
-            foreground="#777",
+            style="Muted.TLabel",
         ).pack(fill="x", anchor="w")
 
         body = ttk.Panedwindow(self.metrics_tab, orient="horizontal")
@@ -476,6 +526,7 @@ class App(tk.Tk):
             self.tree.column("m", width=600, anchor="w")
             self.tree.insert("", "end", values=("Henüz veri yok. Siteyi ve tarihi seçip 'Getir'e bas.",))
             self.var_count.set("")
+            localize(self.tree, self.ui_preferences["language"])
             return
         self.render(t)
 
@@ -506,6 +557,7 @@ class App(tk.Tk):
                 tag = ("up",) if positive else ("down",)
             self.tree.insert("", "end", values=vals, tags=tag)
         self.var_count.set(f"{len(t['rows'])} satır")
+        localize(self.tree, self.ui_preferences["language"])
 
     def sort_by(self, idx):
         t = self.cur_table
@@ -756,8 +808,9 @@ class App(tk.Tk):
             self.pbar["maximum"] = m[2]
             self.pbar["value"] = m[1]
             self.var_status.set(m[3])
-            self.lbl_status.config(bg="#fff3cd", fg="#7a5d00")
-            self.btn_get.config(text="⏳ Çekiliyor...")
+            self.lbl_status.config(bg=self.palette["bg"], fg=self.palette["warn"])
+            self.btn_get._mv_original_text = "⏳ Çekiliyor..."
+            self.btn_get.config(text=self.tr("⏳ Çekiliyor..."))
             self.title(f"⏳ {m[1] + 1}/{m[2]} çekiliyor - Metrivue")
         elif kind == "table":
             self.tables[m[1]] = m[2]
@@ -765,10 +818,11 @@ class App(tk.Tk):
                 self.show_table(m[1])
         elif kind == "done":
             self._set_busy(False)
-            self.btn_get.config(text="Getir")
+            self.btn_get._mv_original_text = "Getir"
+            self.btn_get.config(text=self.tr("Getir"))
             self.var_status.set(m[1] + "   |   Bitti ✓")
             self.pbar["value"] = self.pbar["maximum"]
-            self.lbl_status.config(bg="#d4edda", fg="#155724")
+            self.lbl_status.config(bg=self.palette["bg"], fg=self.palette["good"])
             self.title("Metrivue")
             if not self.cur_name or self.cur_name not in self.tables:
                 first = next((n for n in self.names if n in self.tables), None)

@@ -1,0 +1,57 @@
+import hashlib
+from pathlib import Path
+import tempfile
+import unittest
+import zipfile
+
+from analytics_tool.appearance import PALETTES, preferences, read_preferences, write_preferences, translate
+from tools.build_pilot import build
+
+
+class AppearanceTests(unittest.TestCase):
+    def test_preferences_roundtrip_and_invalid(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "ui.json"
+            self.assertEqual(read_preferences(path), {"theme": "light", "language": "tr"})
+            write_preferences(path, {"theme": "dark", "language": "en"})
+            self.assertEqual(read_preferences(path), {"theme": "dark", "language": "en"})
+            path.write_text("invalid", encoding="utf-8")
+            self.assertEqual(read_preferences(path), preferences(None))
+            self.assertEqual(preferences({"theme": "other", "language": "en"}), {"theme": "light", "language": "en"})
+
+    def test_language_is_display_only(self):
+        self.assertEqual(translate("Genel Bakış", "en"), "Overview")
+        self.assertEqual(translate("Genel Bakış", "tr"), "Genel Bakış")
+        self.assertEqual(translate("properties/123", "en"), "properties/123")
+
+    def test_palette_contrast(self):
+        def luminance(color):
+            c = [int(color[i:i+2], 16)/255 for i in (1, 3, 5)]
+            c = [x/12.92 if x <= .04045 else ((x+.055)/1.055)**2.4 for x in c]
+            return sum(x*y for x,y in zip(c, (.2126,.7152,.0722)))
+        for p in PALETTES.values():
+            for role in ("text", "muted", "good", "bad", "warn"):
+                a,b = sorted((luminance(p[role]), luminance(p["surface"])))
+                self.assertGreaterEqual((b+.05)/(a+.05), 4.5, (role,p))
+            a,b = sorted((luminance(p["selected_text"]), luminance(p["selected"])))
+            self.assertGreaterEqual((b+.05)/(a+.05), 4.5)
+
+    def test_package_manifest_and_no_private_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            first = build(destination=Path(folder)/"a.zip")
+            second = build(destination=Path(folder)/"b.zip")
+            self.assertEqual(first.read_bytes(), second.read_bytes())
+            with zipfile.ZipFile(first) as archive:
+                self.assertIsNone(archive.testzip())
+                names = archive.namelist()
+                self.assertIn("Metrivue/baslat.bat", names)
+                self.assertIn("Metrivue/analytics_tool/appearance.py", names)
+                self.assertFalse(any(x in name for name in names for x in ("token.json", "client_secret.json", "ui_settings.json", "site_profiles.json", "ciktilar/", ".sqlite")))
+                manifest = archive.read("Metrivue/SHA256SUMS.txt").decode()
+                for line in manifest.splitlines():
+                    digest, path = line.split("  ", 1)
+                    self.assertEqual(hashlib.sha256(archive.read("Metrivue/" + path)).hexdigest(), digest)
+
+
+if __name__ == "__main__":
+    unittest.main()

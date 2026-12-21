@@ -29,3 +29,8 @@ Thumbs.db
 # Private site mappings
 site_profiles.json
 .site_profiles-*
+
+# Local appearance and portable package output
+ui_settings.json
+.ui_settings-*
+dist/

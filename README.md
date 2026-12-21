@@ -22,7 +22,7 @@ python metrivue.py
 ```
 
 Site Sağlığı sekmesi Google hesabı, ücretli API veya pip kurulumu gerektirmez.
-Metrikler ve Gelir sekmesinde Google'a bağlanmak isteğe bağlıdır.
+Üst çubuktaki Google'a Bağlan düğmesi isteğe bağlıdır.
 Google raporları için:
 
 1. Kendi Google Cloud projenizde Analytics Data, Analytics Admin, Search Console ve
@@ -34,6 +34,35 @@ Google raporları için:
 Oturum ve ayarlar yerel dosyalarda tutulur. Eski uygulamanızdaki kayıtları silmez,
 taşımaz veya otomatik içe aktarmaz. Kimlik bilgilerinizi veya gelir raporlarınızı
 GitHub'a, AI araçlarına veya başka kullanıcılara yüklemeyin.
+
+### Görünüm ve dil
+
+Üst çubukta tek site seçici, Google bağlantısı, TR/EN seçimi ve açık/koyu
+tema düğmesi bulunur. Sekmeler kısa isimlerle iş akışı sırasına dizilir;
+metrik kaynak seçimleri iki satırda düzenlenir. Ayarlar yerel
+`ui_settings.json` içinde hatırlanır. Site Sağlığı'nın bağımsız sürümünde
+eski tema düğmesi korunur. Metrivue'de tek ortak tema kullanılır.
+
+EN seçimi menü/sekme, temel düğme ve tablo başlıkları için önizleme
+niteliğindedir. Dinamik mesajların, rapor adlarının ve bulgu metinlerinin
+tümü henüz çevrilmiş değildir. Google veri kimlikleri, rapor şemaları ve
+eski CLI değişmez. İşletim sistemi dosya/mesaj pencerelerinin teması işletim
+sistemine bağlıdır.
+
+### Windows pilot paketi
+
+Depoyu indirip `baslat.bat` ile açabilirsiniz. Alternatif olarak kaynak
+ZIP'i oluşturmak için:
+
+```sh
+python tools/build_pilot.py
+```
+
+`dist/Metrivue-pilot.zip` içinde Python uygulaması, belgeler, örnekler ve
+`SHA256SUMS.txt` bulunur. Yalnız açıkça izin verilen kaynak dosyaları
+paketlenir; gerçek raporlar, hesaplar, tokenlar ve geçmiş yoktur.
+Bu EXE veya kurulum programı değildir; Python 3.9+ ve Tkinter gerekir.
+Google paketleri isteğe bağlıdır. GitHub Actions veya ücretli servis gerekmez.
 
 ### Siteleri yönet
 
@@ -210,7 +239,7 @@ geçmiş veritabanına kaydedilmez.
 - SiteHealth motoru, CLI, JSON/metin, tema ve pano desteği.
 - GMetrics Desk'in 33 rapor tanımı, dönem kıyaslaması, filtreleri ve CSV/Markdown.
 - Search Console sayfa tablolarından seçili tam URL'yi Site Sağlığı'na aktar.
-  Site Sağlığı sekmesinde Check ile taramayı başlat.
+  Site Sağlığı sekmesinde Denetle ile taramayı başlat.
 - Metrikler ve en son teknik taramayı birlikte Markdown olarak kaydet.
   Farklı site/dönemlerin otomatik eşleştirildiği varsayılmaz.
 

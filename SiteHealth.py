@@ -1024,20 +1024,26 @@ def build_gui(parent=None, on_result=None):
 
     mode_row = tk.Frame(root)
     mode_row.pack(fill="x", padx=10, pady=(0, 6))
-    tk.Label(mode_row, text="Mode:").pack(side="left")
+    mode_label = tk.Label(mode_row, text="Mode:")
+    mode_label.pack(side="left")
 
     mode_var = tk.StringVar(value="auto")
-    for label, value in [("Auto", "auto"), ("General", "general"),
-                         ("AdSense", "adsense")]:
-        ttk.Radiobutton(mode_row, text=label, variable=mode_var,
-                        value=value, style="Health.TRadiobutton").pack(side="left", padx=4)
+    mode_buttons = []
+    for title, value in [("Auto", "auto"), ("General", "general"), ("AdSense", "adsense")]:
+        radio = ttk.Radiobutton(mode_row, text=title, variable=mode_var,
+                                value=value, style="Health.TRadiobutton")
+        radio.pack(side="left", padx=4)
+        mode_buttons.append(radio)
 
     default_bg = root.cget("bg")
     default_fg = label_url.cget("fg")
     entry_bg = entry.cget("bg")
     entry_fg = entry.cget("fg")
 
-    state = {"last_findings": None, "dark": False, "busy": False}
+    state = {"last_findings": None, "dark": False, "busy": False, "language": "en"}
+    def label(en, tr):
+        return tr if state["language"] == "tr" else en
+
     results = queue.Queue()
 
     def poll_results():
@@ -1071,7 +1077,7 @@ def build_gui(parent=None, on_result=None):
         mode = mode_var.get()
         state["busy"] = True
         state["last_findings"] = None
-        btn.config(state="disabled", text="Checking...")
+        btn.config(state="disabled", text=label("Checking...", "Denetleniyor..."))
         box.config(state="normal")
         box.delete("1.0", "end")
         box.insert("end", f"Scanning: {url}  (mode={mode})\n")
@@ -1101,7 +1107,7 @@ def build_gui(parent=None, on_result=None):
         box.insert("end", f"\nSUMMARY: {errs} error(s), {warns} warning(s)\n",
                    "title")
         box.config(state="disabled")
-        btn.config(state="normal", text="Check")
+        btn.config(state="normal", text=label("Check", "Denetle"))
 
     def copy_report():
         if not state["last_findings"]:
@@ -1132,10 +1138,10 @@ def build_gui(parent=None, on_result=None):
                     f.write(m + "\n")
         messagebox.showinfo(APP_NAME, "Saved: " + path)
 
-    def toggle_theme():
-        state["dark"] = not state["dark"]
-        bg = "#1e1e1e" if state["dark"] else default_bg
-        fg = "#e0e0e0" if state["dark"] else default_fg
+    def set_theme(dark, palette=None):
+        state["dark"] = bool(dark)
+        bg = palette["bg"] if palette else "#1e1e1e" if dark else default_bg
+        fg = palette["text"] if palette else "#e0e0e0" if dark else default_fg
         root.configure(bg=bg)
         style.configure("Health.TRadiobutton", background=bg, foreground=fg)
         style.map("Health.TRadiobutton",
@@ -1175,17 +1181,40 @@ def build_gui(parent=None, on_result=None):
                 ("score_red", "#c62828"), ("score_gray", "#666666"),
                 ("title", "black"),
             ]
+        if palette:
+            entry.configure(bg=palette["surface"], fg=fg, insertbackground=fg)
+            box.configure(bg=palette["surface"], fg=fg, insertbackground=fg)
+            tag_colors = [(tag, palette[role]) for tag, role in (
+                ("ok", "good"), ("bad", "bad"), ("warn", "warn"), ("info", "muted"),
+                ("section", "text"), ("score_green", "good"), ("score_yellow", "warn"),
+                ("score_red", "bad"), ("score_gray", "muted"), ("title", "text"))]
         for tag, color in tag_colors:
             box.tag_config(tag, foreground=color)
+
+    def toggle_theme():
+        set_theme(not state["dark"])
+
+    def set_language(language):
+        state["language"] = language
+        label_url.config(text=label("Site URL:", "Site adresi:"))
+        mode_label.config(text=label("Mode:", "Mod:"))
+        for radio, en, tr in zip(mode_buttons, ("Auto", "General", "AdSense"), ("Otomatik", "Genel", "AdSense")):
+            radio.config(text=label(en, tr))
+        btn.config(text=label("Checking...", "Denetleniyor...") if state["busy"] else label("Check", "Denetle"))
+        copy_button.config(text=label("Copy report", "Raporu kopyala"))
+        save_button.config(text=label("Save report", "Raporu kaydet"))
 
     btn.config(command=start)
     entry.bind("<Return>", lambda e: start())
 
     bar = tk.Frame(root)
     bar.pack(fill="x", padx=10)
-    tk.Button(bar, text="Copy report", command=copy_report).pack(side="left")
-    tk.Button(bar, text="Save report", command=save_report).pack(side="left", padx=6)
-    tk.Button(bar, text="Toggle theme", command=toggle_theme).pack(side="left")
+    copy_button = tk.Button(bar, text="Copy report", command=copy_report)
+    copy_button.pack(side="left")
+    save_button = tk.Button(bar, text="Save report", command=save_report)
+    save_button.pack(side="left", padx=6)
+    if standalone:
+        tk.Button(bar, text="Toggle theme", command=toggle_theme).pack(side="left")
 
     box = scrolledtext.ScrolledText(root, font=("Segoe UI", 10), wrap="word",
                                     spacing1=1, spacing3=1)
@@ -1212,6 +1241,8 @@ def build_gui(parent=None, on_result=None):
     if standalone:
         root.mainloop()
     set_url.is_busy = lambda: state["busy"]
+    set_url.set_theme = set_theme
+    set_url.set_language = set_language
     return set_url
 
 

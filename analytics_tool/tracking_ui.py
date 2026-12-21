@@ -39,7 +39,7 @@ class TrackingTab(ttk.Frame):
                                 ("Temsili örnek", self.example)):
             ttk.Button(toolbar, text=label, command=callback).pack(side="left", padx=(0, 5))
         ttk.Label(self, textvariable=self.status, wraplength=1150).pack(fill="x")
-        ttk.Label(self, textvariable=self.alert, foreground="#a34b0e", wraplength=1150).pack(fill="x")
+        ttk.Label(self, textvariable=self.alert, style="Alert.TLabel", wraplength=1150).pack(fill="x")
         frame = ttk.Frame(self)
         frame.pack(fill="x", pady=4)
         ttk.Label(frame, text="Takip URL'leri (bir satırda bir URL)").pack(anchor="w")
@@ -306,11 +306,13 @@ class TrackingTab(ttk.Frame):
     def draw(self):
         c = self.chart
         c.delete("all")
+        p = self.app.palette
+        c.configure(background=p["surface"])
         width, height = max(c.winfo_width(), 100), max(c.winfo_height(), 100)
         points = self.graph_points[-30:]
         values = [float(p[2]) for p in points if p[2] is not None and math.isfinite(float(p[2]))]
         if not values:
-            c.create_text(width / 2, height / 2, text="Bilinen veri yok", fill="#53677b")
+            c.create_text(width / 2, height / 2, text=self.app.tr("Bilinen veri yok"), fill=p["muted"])
             return
         low, high = min(0, min(values)), max(0, max(values))
         if low == high:
@@ -319,15 +321,15 @@ class TrackingTab(ttk.Frame):
         for i in range(3):
             val = low + (high-low)*i/2
             y = bottom - (bottom-top)*i/2
-            c.create_line(left, y, right, y, fill="#dce4e9")
-            c.create_text(left-8, y, text=f"{val:.2f}", anchor="e", fill="#53677b")
+            c.create_line(left, y, right, y, fill=p["border"])
+            c.create_text(left-8, y, text=f"{val:.2f}", anchor="e", fill=p["muted"])
         for i, (start, end, value, imported) in enumerate(points):
             x = left + (right-left)*(i+0.5)/len(points)
             if value is not None and math.isfinite(float(value)):
                 y = bottom - (float(value)-low)/(high-low)*(bottom-top)
-                c.create_oval(x-4, y-4, x+4, y+4, fill="#1475a5", outline="")
+                c.create_oval(x-4, y-4, x+4, y+4, fill=p["accent"], outline="")
             else:
-                c.create_text(x, bottom-6, text="?", fill="#a34b0e")
+                c.create_text(x, bottom-6, text="?", fill=p["warn"])
             if i in (0, len(points)-1) or len(points) <= 5:
-                c.create_text(x, bottom+12, text=start[:10], font=("Segoe UI", 8))
-        c.create_text(right, 6, text="Son 30 gözlem · sıralı, zaman ölçekli değil", anchor="ne", fill="#53677b")
+                c.create_text(x, bottom+12, text=start[:10], font=("Segoe UI", 8), fill=p["text"])
+        c.create_text(right, 6, text=self.app.tr("Son 30 gözlem · sıralı, zaman ölçekli değil"), anchor="ne", fill=p["muted"])

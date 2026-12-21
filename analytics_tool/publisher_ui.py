@@ -89,7 +89,7 @@ class PublisherTab(ttk.Frame):
             return
         profile = self.app.active_profile()
         if not profile or not self.app.connected:
-            self.status.set("Site profili seçin ve Metrikler ve Gelir sekmesinden Google'a bağlanın.")
+            self.status.set("Site profili seçin ve üst çubuktan Google'a bağlanın.")
             return
         access = resolve_resources(profile, self.app.props, self.app.sites, self.app.accts, self.app.ad_sites)
         if not access[2] or not access[3]:

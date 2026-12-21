@@ -226,3 +226,30 @@ gerçek Windows/Google kabulü kullanıcı bilgisayara geçtiğinde.
 
 Sıradaki adım: gerçek pilot kabulünü tamamlamak, arayüzü kullanım sırasında
 sadeleştirmek ve yalnız gerekirse dağıtım paketi hazırlamak.
+
+## 2026-12-21 — Ortak görünüm, dil önizlemesi ve Windows pilot paketi
+
+- Üst çubukta site yönetimi, tek Google bağlantısı, TR/EN (beta) seçimi ve
+  tek açık/koyu tema düğmesi. Sekmeler iş akışı sırasına göre kısaltıldı;
+  önceki pilot açılışı korundu. Metrik kaynakları iki satıra ayrıldı,
+  dışa aktarım düğmeleri ayrı sıraya taşındı.
+- Ortak ttk/Tk renk paleti, metrik artış/azalış ve teknik uyarı renkleri,
+  Site Sağlığı gömülü paneli ve takip grafikleri; yerel `ui_settings.json`
+  ile seçimler hatırlanır. Standalone SiteHealth tema/CLI korunur.
+  İşletim sistemi diyalogları kendi temasını kullanabilir.
+- İngilizce önizleme: sekmeler, temel kontroller ve eşleşen tablo başlıkları;
+  Türkçe Site Sağlığı kontrol metinleri. Dinamik mesajlar, özgün bulgular,
+  rapor adları ve bazı seçim değerleri henüz tam çevrilmedi. API kimlikleri
+  ve eski 33 raporun veri/çıktı şeması değiştirilmedi.
+- `tools/build_pilot.py` açık dosya listesiyle deterministik kaynak ZIP
+  oluşturur, SHA256 manifesti içerir. Gizli dosya/yerel veri dışarıda;
+  EXE değil, Python/Tkinter gereklidir. Yerelde ZIP oluşturuldu ve
+  test paketi içindeki manifest/tekrarlanabilirlik kontrolleri geçti.
+  Git deposuna dağıtım ikilisi eklenmedi; CI veya ücretli servis açılmadı.
+- Odaklı 4/4; SiteHealth 17/17, diğer paket 63/63 (son UI ayarlarına göre
+  güncellendi), toplam 80/80. Gerçek Windows ekranı, koyu tema etkileşimi,
+  İngilizce ekran, BAT başlatıcı ve Google/Blogger kabulü yapılmadı.
+
+Sonraki adım: [gerçek kullanıcı pilotu](PILOT.md), ardından gözlemlenen
+arayüz ve kullanım sorunlarını gidermek. Yeni kapsamı gerçek pilot olmadan
+gereksiz genişletmeyin.

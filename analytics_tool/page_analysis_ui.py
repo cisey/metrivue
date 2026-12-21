@@ -121,7 +121,7 @@ class PageAnalysisTab(ttk.Frame):
             return
         profile = self.app.active_profile()
         if not profile or not self.app.connected:
-            self.status.set("Önce bir site profili seçin ve Metrikler ve Gelir sekmesinden Google'a bağlanın.")
+            self.status.set("Önce bir site profili seçin ve üst çubuktan Google'a bağlanın.")
             return
         try:
             start, end = period(self.start.get(), self.end.get())

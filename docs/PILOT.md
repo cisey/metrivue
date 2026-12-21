@@ -9,7 +9,10 @@ Python sürümü kullanılmalıdır. Rust dalları ve main değiştirilmeyecek.
    ZIP'i ayrı bir klasöre çıkarın (eski uygulamanın üzerine yazmayın).
 2. Python 3.9+ ve Tkinter kuruluysa `baslat.bat` dosyasına çift tıklayın.
    Alternatif: `metrivue.pyw`. İlk açılış Google oturumu gerektirmemeli.
-3. Trafik kaybı ve Genel Bakış sekmelerinde temsili örneği açın.
+3. Açık/koyu tema ve TR/EN kontrol dilini değiştirin, yeniden açtığınızda
+   tercihlerin hatırlandığını kontrol edin. EN çeviri önizlemesidir; bazı
+   dinamik sonuçlar Türkçe kalır. Trafik kaybı ve Genel Bakış sekmelerinde
+   temsili örneği açın.
    Temsili trafik farkı, politika kaydı ve gelir düşüşü görünmeli.
 4. Genel Bakış → Markdown + HTML kaydet. Rapor kütüphanesinde iki dosya
    görünmeli; HTML tarayıcıda yerel olarak açılmalı, Markdown okunabilmeli.
@@ -23,7 +26,7 @@ Python sürümü kullanılmalıdır. Rust dalları ve main değiştirilmeyecek.
 1. Google API paketi gerekiyorsa `kur.bat` çalıştırın.
    README'deki OAuth masaüstü istemci kurulumunu kullanın. Secret/token
    dosyaları yalnız kendi bilgisayarınızda kalmalı.
-2. Metrikler ve Gelir → Google'a Bağlan. Siteleri yönet'de Blogger
+2. Üst çubuk → Google'a Bağlan. Siteleri yönet'de Blogger
    sitenizi seçin, Google'ın döndürdüğü GA4 mülkü, Search Console URL/mülkü
    ve AdSense hesabı/alan adını açıkça eşleştirin. Olmayan kaynak boş kalır.
 3. Sayfa Analizi ve AdSense Merkezi'nde güncel olmayan ama verisi tamamlanmış

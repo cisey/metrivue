@@ -3,12 +3,13 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from .site_profiles import FIELDS, make_profile
+from .appearance import apply_palette, localize
 
 
 def manage_profiles(app):
     store = app.profile_store
     dialog = tk.Toplevel(app)
-    dialog.title("Siteleri yönet")
+    dialog.title(app.tr("Siteleri yönet"))
     dialog.transient(app)
     dialog.grab_set()
     frame = ttk.Frame(dialog, padding=14)
@@ -83,3 +84,5 @@ def manage_profiles(app):
     ttk.Button(actions, text="Kapat", command=dialog.destroy).pack(side="right")
     chooser.bind("<<ComboboxSelected>>", load)
     load()
+    apply_palette(dialog, app.ui_preferences["theme"])
+    localize(dialog, app.ui_preferences["language"])
