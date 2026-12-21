@@ -2,6 +2,7 @@
 """Tkinter masaüstü arayüzü."""
 
 import datetime as dt
+from pathlib import Path
 import os
 import queue
 import subprocess
@@ -12,6 +13,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from .config import (
     AD_REPORTS,
+    BASE,
     ALL_SITES,
     COMBO_NAME,
     GA_REPORTS,
@@ -30,6 +32,8 @@ from .google_api import GoogleClient
 from SiteHealth import build_gui as build_health_gui
 from .integration import scan_snapshot, combined_markdown, sc_row_url
 from .traffic_loss_ui import TrafficLossTab
+from .site_profiles import ProfileStore, MANUAL, resolve_resources
+from .site_profiles_ui import manage_profiles
 
 
 def _open_folder(path):
@@ -74,6 +78,22 @@ class App(tk.Tk):
             + ["AD · " + r["name"] for r in AD_REPORTS]
             + [COMBO_NAME]
         )
+        self.profile_error = ""
+        try:
+            self.profile_store = ProfileStore(Path(BASE) / "site_profiles.json")
+        except (OSError, ValueError, TypeError) as exc:
+            self.profile_store = None
+            self.profile_error = str(exc)
+        bar = ttk.Frame(self, padding=(10, 6))
+        bar.pack(fill="x")
+        ttk.Label(bar, text="Site:").pack(side="left")
+        self.profile_combo = ttk.Combobox(bar, width=30, state="readonly")
+        self.profile_combo.pack(side="left", padx=6)
+        self.profile_combo.bind("<<ComboboxSelected>>", self.select_profile)
+        self.profile_button = ttk.Button(bar, text="Siteleri yönet", command=self.open_profiles)
+        self.profile_button.pack(side="left")
+        self.profile_status = tk.StringVar(value="")
+        ttk.Label(bar, textvariable=self.profile_status).pack(side="left", padx=10)
         self.tabs = ttk.Notebook(self)
         self.health_tab = tk.Frame(self.tabs)
         self.metrics_tab = ttk.Frame(self.tabs)
@@ -84,8 +104,94 @@ class App(tk.Tk):
         self.tabs.pack(fill="both", expand=True)
         self.set_health_url = build_health_gui(self.health_tab, on_result=self.on_health_result)
         self.build_ui()
+        self.refresh_profile_selection(apply=bool(self.profile_store and self.profile_store.active))
         self.tabs.select(self.traffic_tab)
         self.after(100, self.poll)
+
+    def active_profile(self):
+        store = self.profile_store
+        return store.profiles.get(store.active) if store else None
+
+    def profiles_available(self):
+        if self.busy or self.traffic_tab.busy or self.set_health_url.is_busy():
+            messagebox.showinfo("İşlem sürüyor", "Siteyi değiştirmeden önce mevcut işlemin tamamlanmasını bekleyin.")
+            return False
+        return self.profile_store is not None
+
+    def open_profiles(self):
+        if self.profiles_available():
+            manage_profiles(self)
+
+    def refresh_profile_selection(self, apply=False):
+        store = self.profile_store
+        if store is None:
+            self.profile_combo.config(state="disabled")
+            self.profile_button.config(state="disabled")
+            self.profile_status.set("Site profilleri açılamadı: " + self.profile_error)
+            return
+        self.profile_combo.config(values=[MANUAL] + sorted(store.profiles))
+        self.profile_combo.set(store.active or MANUAL)
+        if apply:
+            self.apply_profile()
+        elif not store.active:
+            self.profile_status.set("Manuel site seçimi")
+
+    def select_profile(self, event=None):
+        if not self.profiles_available():
+            self.refresh_profile_selection()
+            return
+        name = self.profile_combo.get()
+        try:
+            self.profile_store.select(None if name == MANUAL else name)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Site seçilemedi", str(exc))
+            self.refresh_profile_selection()
+            return
+        self.apply_profile()
+
+    def apply_profile(self):
+        profile = self.active_profile()
+        self.set_health_url(profile["url"] if profile else "", clear_result=True)
+        self.traffic_tab.set_profile(profile)
+        self.tables = {}
+        self.last_info = {}
+        self.health_snapshot = None
+        self.show_table(None)
+        self.apply_profile_resources()
+        self.update_profile_status()
+        self.var_status.set("Site değişti. Raporları yeniden Getir ile yükleyin." if self.connected
+                            else "Google bağlı değil; Site Sağlığı ve CSV incelemesi kullanılabilir.")
+
+    def update_profile_status(self):
+        profile = self.active_profile()
+        if not profile:
+            self.profile_status.set("Manuel site seçimi")
+            return
+        if not self.connected:
+            self.profile_status.set(profile["url"] + " · Google bağlı değil")
+            return
+        ga, sc, ad, _ = resolve_resources(profile, self.props, self.sites, self.accts, self.ad_sites)
+        parts = [label + (": seçili" if value else ": erişilemiyor" if configured else ": eşlenmedi")
+                 for label, value, configured in (("GA4", ga, profile["ga"]), ("SC", sc, profile["sc"]),
+                                                   ("AdSense", ad, profile["ad_account"]))]
+        self.profile_status.set(" · ".join(parts))
+
+    def apply_profile_resources(self):
+        profile = self.active_profile()
+        if profile:
+            ga, sc, ad, domain = resolve_resources(profile, self.props, self.sites, self.accts, self.ad_sites)
+            self.cb_prop.set(ga or NONE)
+            self.cb_site.set(sc or NONE)
+            self.cb_ad.set(ad or NONE)
+            self._refresh_ad_sites(preferred=domain)
+            if not ad:
+                self.cb_ad_site.set(ALL_SITES)
+        else:
+            for combo in (self.cb_prop, self.cb_site, self.cb_ad):
+                combo.set(NONE)
+            self._refresh_ad_sites()
+        for combo in (self.cb_prop, self.cb_site, self.cb_ad, self.cb_ad_site):
+            combo.config(state="disabled" if profile else "readonly")
 
     def on_health_result(self, url, mode, findings):
         self.health_snapshot = scan_snapshot(url, mode, findings)
@@ -94,6 +200,7 @@ class App(tk.Tk):
         if self.busy:
             return
         self.connected = False
+        self.update_profile_status()
         self.props, self.sites, self.accts, self.ad_sites = {}, {}, {}, {}
         for cb in (self.cb_prop, self.cb_site, self.cb_ad):
             cb.config(values=[NONE])
@@ -302,6 +409,8 @@ class App(tk.Tk):
             self.cb_ad_site.set(matched)
 
     def on_prop_change(self, *_):
+        if self.active_profile():
+            return
         label = self.cb_prop.get()
         if label == NONE:
             return
@@ -311,11 +420,15 @@ class App(tk.Tk):
         self._auto_match_ad_site(label)
 
     def on_site_change(self, *_):
+        if self.active_profile():
+            return
         site_label = self.cb_site.get()
         if site_label != NONE:
             self._auto_match_ad_site(site_label)
 
     def on_ad_change(self, *_):
+        if self.active_profile():
+            return
         self._refresh_ad_sites()
         hint = self.cb_prop.get() if self.cb_prop.get() != NONE else self.cb_site.get()
         if hint and hint != NONE:
@@ -397,6 +510,12 @@ class App(tk.Tk):
         acct = self.accts.get(self.cb_ad.get())
         ad_site_label = self.cb_ad_site.get() if acct else ALL_SITES
         ad_site = None if ad_site_label in ("", NONE, ALL_SITES) else ad_site_label
+        profile = self.active_profile()
+        if profile:
+            ga, sc, ad, domain = resolve_resources(profile, self.props, self.sites, self.accts, self.ad_sites)
+            if (prop, site, acct, ad_site) != (self.props.get(ga), self.sites.get(sc), self.accts.get(ad), domain):
+                messagebox.showerror("Kaynak eşleşmesi", "Site eşleşmesi değişti. Siteyi yeniden seçin.")
+                return
         mode = self.cb_mode.current()
         if not prop and not site and not acct:
             messagebox.showinfo(
@@ -549,31 +668,35 @@ class App(tk.Tk):
             self.cb_site.config(values=[NONE] + sorted(self.sites))
             self.cb_ad.config(values=[NONE] + sorted(self.accts))
 
-            p = self.cfg.get("prop")
-            if p in self.props:
-                self.cb_prop.set(p)
-            elif len(self.props) == 1:
-                self.cb_prop.set(next(iter(self.props)))
+            if self.active_profile():
+                self.apply_profile_resources()
+            else:
+                p = self.cfg.get("prop")
+                if p in self.props:
+                    self.cb_prop.set(p)
+                elif len(self.props) == 1:
+                    self.cb_prop.set(next(iter(self.props)))
 
-            sv = self.cfg.get("site")
-            if sv in self.sites:
-                self.cb_site.set(sv)
-            elif self.cb_prop.get() != NONE:
-                self.on_prop_change()
+                sv = self.cfg.get("site")
+                if sv in self.sites:
+                    self.cb_site.set(sv)
+                elif self.cb_prop.get() != NONE:
+                    self.on_prop_change()
 
-            av = self.cfg.get("ad")
-            if av in self.accts:
-                self.cb_ad.set(av)
-            elif len(self.accts) == 1:
-                self.cb_ad.set(next(iter(self.accts)))
+                av = self.cfg.get("ad")
+                if av in self.accts:
+                    self.cb_ad.set(av)
+                elif len(self.accts) == 1:
+                    self.cb_ad.set(next(iter(self.accts)))
 
-            self._refresh_ad_sites(preferred=self.cfg.get("ad_site"))
-            if not self.cfg.get("ad_site") and self.cb_ad.get() != NONE:
-                hint = self.cb_prop.get() if self.cb_prop.get() != NONE else self.cb_site.get()
-                if hint and hint != NONE:
-                    self._auto_match_ad_site(hint)
+                self._refresh_ad_sites(preferred=self.cfg.get("ad_site"))
+                if not self.cfg.get("ad_site") and self.cb_ad.get() != NONE:
+                    hint = self.cb_prop.get() if self.cb_prop.get() != NONE else self.cb_site.get()
+                    if hint and hint != NONE:
+                        self._auto_match_ad_site(hint)
 
             self.connected = True
+            self.update_profile_status()
             self._set_busy(False)
             self.var_status.set(
                 f"Hazır. {len(self.props)} Analytics sitesi, {len(self.sites)} Search Console sitesi, "

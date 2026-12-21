@@ -25,3 +25,7 @@ Thumbs.db
 *.sqlite-shm
 *.sqlite3-wal
 *.sqlite3-shm
+
+# Private site mappings
+site_profiles.json
+.site_profiles-*

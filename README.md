@@ -33,6 +33,17 @@ Oturum ve ayarlar yerel dosyalarda tutulur. Eski uygulamanızdaki kayıtları si
 taşımaz veya otomatik içe aktarmaz. Kimlik bilgilerinizi veya gelir raporlarınızı
 GitHub'a, AI araçlarına veya başka kullanıcılara yüklemeyin.
 
+### Siteleri yönet
+
+Üstteki **Siteleri yönet** ile site adı ve başlangıç URL'sini kaydedin. İsterseniz
+Search Console mülkünü, GA4 mülk kimliğini ve AdSense hesap/site çiftini elle
+belirtin veya Google bağlantısından sonra listelerden seçin. Kaydet ve seç,
+siteyi Site Sağlığı ve trafik kaybı ekranına aktarır. Google kaynakları yalnızca
+erişilebilen tam kimliklerle eşleşir; eşleşmeyen AdSense hesabında tüm hesap
+raporu çalıştırılmaz. `site_profiles.json` yereldir, Git'e yüklenmez. Manuel seçim
+eski işleyişi ve temsili pilot örneğini korur. Site değişimi önceki ekran
+sonuçlarını temizler, kaydedilen rapor ve geçmişi silmez.
+
 ### Trafik kaybını incele (pilot dalı)
 
 Uygulama açıldığında **Trafik kaybını incele** sekmesi görünür. İki eşit,

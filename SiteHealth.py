@@ -1051,11 +1051,16 @@ def build_gui(parent=None, on_result=None):
                 on_result(url, mode, findings)
         root.after(100, poll_results)
 
-    def set_url(url):
+    def set_url(url, clear_result=False):
         if state["busy"]:
             return False
         entry.delete(0, "end")
         entry.insert(0, url)
+        if clear_result:
+            state["last_findings"] = None
+            box.config(state="normal")
+            box.delete("1.0", "end")
+            box.config(state="disabled")
         return True
 
     def start():
@@ -1206,6 +1211,7 @@ def build_gui(parent=None, on_result=None):
     root.after(100, poll_results)
     if standalone:
         root.mainloop()
+    set_url.is_busy = lambda: state["busy"]
     return set_url
 
 

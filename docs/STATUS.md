@@ -58,3 +58,25 @@ siteye ait teknik geçmiş varsa elle inceleme karşılaştırması yapılmadı.
 Google hesabı bağlanmadı; gerçek site taraması ve geçmiş kayıt doğrulanmadı.
 CSV'nin gerçek dönem/filtreleri dosyanın kendisinden doğrulanamaz; kullanıcı
 onayı ve URL kapsamı kontrolü vardır. Bir sonraki karar bu gerçek vakaya bağlıdır.
+
+## 2026-12-21 — Ortak site yönetimi (pilot kabulü bekliyor)
+
+Kullanıcı bilgisayar başında olmadığı için gerçek trafik vakasının kabulü
+ertelendi; uzun vadeli planın site yönetimi adımına geçildi.
+
+- Üst site seçici; yerel profil ekle/düzenle/sil ve son seçimi hatırlama.
+- Başlangıç URL'si, isteğe bağlı Search Console mülkü, GA4 ID, AdSense hesap ve
+  alan adı açık kullanıcı eşleştirmesi. Yalnızca Google'ın döndürdüğü birebir
+  kimliklere bağlanır; eşleşme yoksa ilgili kaynak seçilmez, tüm hesaba düşülmez.
+- Site değişince Site Sağlığı URL'si ve pilot mülkü ayarlanır, ekrandaki eski
+  veri temizlenir; kayıtlı geçmiş/rapor dosyaları silinmez. Manuel mod önceki
+  kullanımı korur. Aktif tarama/rapor sırasında geçiş engellenir.
+- Profil dosyası atomik olarak yerelde yazılır ve Git'ten hariç tutulur.
+- Odaklı site profili testleri 5/5; teslimde iki paket birer kez:
+  SiteHealth 17/17, metrik/pilot/profil 34/34, toplam 51/51.
+- Yeni GUI ortamı, CI veya gerçek Google bağlantısı açılmadı; Windows'ta
+  etkileşimli site seçimi ve gerçek kaynak listesinden eşleştirme doğrulanmadı.
+  Gerçek trafik CSV vakası ve gerçek tarama geçmişi hâlâ kabul bekliyor.
+
+Sıradaki geliştirme: ortak site profili üzerinde URL bazlı birleşik tablo;
+kaynak ve dönem kapsamı açık etiketlenmeli, tahmini eşleştirme kullanılmamalı.

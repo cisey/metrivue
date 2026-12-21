@@ -20,6 +20,7 @@ class TrafficLossTab(ttk.Frame):
         self.rows = []
         self.first = None
         self.sample = False
+        self.profile_name = None
         self.busy = False
         self.results = queue.Queue()
         self.paths = [tk.StringVar(value="") for _ in range(2)]
@@ -35,7 +36,8 @@ class TrafficLossTab(ttk.Frame):
         inputs.pack(fill="x")
         inputs.columnconfigure(1, weight=1)
         ttk.Label(inputs, text="Ortak mülk (sc-domain:… veya URL öneki)").grid(row=0, column=0, sticky="w")
-        ttk.Entry(inputs, textvariable=self.property).grid(row=0, column=1, columnspan=2, sticky="ew", padx=6, pady=3)
+        self.property_entry = ttk.Entry(inputs, textvariable=self.property)
+        self.property_entry.grid(row=0, column=1, columnspan=2, sticky="ew", padx=6, pady=3)
         for i, title in enumerate(("Önceki dönem CSV", "Sonraki dönem CSV")):
             row = i + 1
             ttk.Label(inputs, text=title).grid(row=row, column=0, sticky="w")
@@ -100,8 +102,27 @@ class TrafficLossTab(ttk.Frame):
         self.detail.insert("end", text)
         self.detail.config(state="disabled")
 
+    def set_profile(self, profile):
+        self.profile_name = profile["name"] if profile else None
+        for var in (*self.paths, *self.dates):
+            var.set("")
+        self.property_entry.config(state="normal")
+        self.property.set(profile["sc"] if profile else "")
+        if profile:
+            self.property_entry.config(state="readonly")
+        self.confirmed.set(False)
+        self.rows = []
+        self.first = None
+        self.sample = False
+        self.tree.delete(*self.tree.get_children())
+        self.scan_button.config(state="disabled")
+        self.example_button.config(state="disabled" if profile else "normal")
+        self.status.set(f"Seçili site: {self.profile_name}. CSV dosyalarını seçin." if profile
+                        else "CSV dosyalarını seçin veya temsili örneği açın.")
+        self.set_detail("Teknik denetim henüz yapılmadı.")
+
     def example(self):
-        if self.busy:
+        if self.busy or self.profile_name:
             return
         for var, path in zip(self.paths, (SAMPLE_PREV, SAMPLE_CUR)):
             var.set(str(path))
@@ -120,11 +141,15 @@ class TrafficLossTab(ttk.Frame):
         self.scan_button.config(state="disabled")
         self.set_detail("Teknik denetim henüz yapılmadı.")
         try:
+            if self.profile_name and not self.property.get().strip():
+                raise ValueError("Önce Siteleri yönet ekranında Search Console mülkünü kaydedin veya manuel seçime geçin.")
             if not self.confirmed.get():
                 raise ValueError("İki CSV'nin aynı mülk ve filtrelere ait olduğunu onaylayın.")
             paths = tuple(Path(var.get()).resolve() for var in self.paths)
             sample_paths = (SAMPLE_PREV.resolve(), SAMPLE_CUR.resolve())
             is_sample = any(p in sample_paths for p in paths)
+            if is_sample and self.profile_name:
+                raise ValueError("Temsili örnek için manuel site seçimine geçin.")
             dates = tuple(var.get().strip() for var in self.dates)
             prop = self.property.get().strip()
             if is_sample and (paths != sample_paths or dates != SAMPLE_DATES or prop != SAMPLE_PROPERTY):
@@ -185,4 +210,6 @@ class TrafficLossTab(ttk.Frame):
             self.busy = False
             for button in (self.compare_button, self.example_button, self.scan_button):
                 button.config(state="normal")
+            if self.profile_name:
+                self.example_button.config(state="disabled")
         self.after(100, self.poll)

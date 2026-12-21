@@ -1,0 +1,85 @@
+"""Small local site management dialog; optional IDs are user-confirmed mappings."""
+import tkinter as tk
+from tkinter import messagebox, ttk
+
+from .site_profiles import FIELDS, make_profile
+
+
+def manage_profiles(app):
+    store = app.profile_store
+    dialog = tk.Toplevel(app)
+    dialog.title("Siteleri yönet")
+    dialog.transient(app)
+    dialog.grab_set()
+    frame = ttk.Frame(dialog, padding=14)
+    frame.pack(fill="both", expand=True)
+    frame.columnconfigure(1, weight=1)
+    selected = tk.StringVar(value=store.active or "")
+    chooser = ttk.Combobox(frame, textvariable=selected, values=sorted(store.profiles), state="readonly")
+    chooser.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 10))
+    fields = {key: tk.StringVar(value="") for key in FIELDS}
+    labels = ("Site adı", "Başlangıç URL'si", "Search Console mülkü (isteğe bağlı)",
+              "GA4 mülk kimliği (isteğe bağlı)", "AdSense hesap kimliği", "AdSense site alan adı")
+    options = {"sc": sorted(app.sites.values()), "ga": sorted(app.props.values()),
+               "ad_account": sorted(app.accts.values()),
+               "ad_domain": sorted({d for domains in app.ad_sites.values() for d in domains})}
+    for row, (key, label) in enumerate(zip(FIELDS, labels), start=1):
+        ttk.Label(frame, text=label).grid(row=row, column=0, sticky="w", pady=4)
+        if key in options:
+            widget = ttk.Combobox(frame, textvariable=fields[key], values=options[key], width=45)
+        else:
+            widget = ttk.Entry(frame, textvariable=fields[key], width=48)
+        widget.grid(row=row, column=1, sticky="ew", padx=(10, 0))
+    ttk.Label(frame, wraplength=600, text="Google kimlikleri isteğe bağlıdır; bağlandıktan sonra listeden seçebilirsiniz. "
+              "Eşleştirmeler otomatik tahmin edilmez. AdSense için hesap ve alan adı birlikte gerekir.").grid(
+        row=7, column=0, columnspan=2, sticky="w", pady=8)
+
+    def load(event=None):
+        item = store.profiles.get(selected.get(), {})
+        for key, var in fields.items():
+            var.set(item.get(key, ""))
+
+    def new():
+        selected.set("")
+        load()
+
+    def save():
+        if not app.profiles_available():
+            return
+        previous = selected.get() or None
+        try:
+            profile = make_profile(**{k: v.get() for k, v in fields.items()})
+            if not messagebox.askyesno("Site profili", "Girilen URL ve Google mülk/hesap eşleştirmeleri size mi ait ve doğru mu?",
+                                       parent=dialog):
+                return
+            store.put(profile, previous, activate=True)
+            app.refresh_profile_selection(apply=True)
+        except (OSError, ValueError, TypeError) as exc:
+            messagebox.showerror("Site kaydedilemedi", str(exc), parent=dialog)
+            return
+        dialog.destroy()
+
+    def delete():
+        name = selected.get()
+        if not name or not app.profiles_available():
+            return
+        if not messagebox.askyesno("Profili sil", f"{name} profili silinsin mi? Raporlar ve tarama geçmişi silinmez.", parent=dialog):
+            return
+        try:
+            was_active = store.active == name
+            store.remove(name)
+            app.refresh_profile_selection(apply=was_active)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Profil silinemedi", str(exc), parent=dialog)
+            return
+        chooser.config(values=sorted(store.profiles))
+        new()
+
+    actions = ttk.Frame(frame)
+    actions.grid(row=8, column=0, columnspan=2, sticky="ew")
+    ttk.Button(actions, text="Yeni", command=new).pack(side="left")
+    ttk.Button(actions, text="Kaydet ve seç", command=save).pack(side="left", padx=6)
+    ttk.Button(actions, text="Sil", command=delete).pack(side="left")
+    ttk.Button(actions, text="Kapat", command=dialog.destroy).pack(side="right")
+    chooser.bind("<<ComboboxSelected>>", load)
+    load()
