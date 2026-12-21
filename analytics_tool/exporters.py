@@ -14,7 +14,8 @@ def export_table_csv(table, path):
         if v is None:
             return ""
         if kind == "text":
-            return v
+            value = str(v)
+            return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")) else value
         if kind == "int":
             return str(int(round(v)))
         if kind == "delta":
@@ -66,7 +67,7 @@ def build_markdown_report(tables, names, last_info, row_limit=200):
     ]
     if last_info.get("compare"):
         lines.append(f"- Karşılaştırma dönemi: {last_info['ps']} → {last_info['pe']}")
-    lines += [f"- Not: Her tabloda en fazla ilk {row_limit} satır var.", ""]
+    lines += [f"- Not: Her tabloda en fazla ilk {row_limit} satır var. Boş değer bilinmiyor; sıfır değildir.", ""]
 
     def esc(x):
         return str(x).replace("|", "/").replace("\n", " ")

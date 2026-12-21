@@ -47,6 +47,18 @@ def resolve_range(label, cs="", ce="", today=None):
     return s, e
 
 
+def sc_safe_range(label, start, end, today=None):
+    """Common complete-period buffer when Search Console is selected."""
+    cutoff = (today or dt.date.today()) - dt.timedelta(days=4)
+    if end <= cutoff:
+        return start, end
+    if label.startswith("Son "):
+        return cutoff - (end - start), cutoff
+    if label == "Bu ay" and start <= cutoff:
+        return start, cutoff
+    raise ValueError(f"Search Console için bitiş {cutoff} veya öncesi olmalı (4 günlük veri gecikme payı).")
+
+
 def prev_range(s, e):
     """Verilen aralığın hemen öncesindeki eşit uzunlukta karşılaştırma dönemini döner."""
     n = (e - s).days + 1
@@ -97,6 +109,8 @@ def fmt(kind, v):
 
 def delta(c, p):
     """İki dönem arasındaki yüzdelik değişimi hesaplar."""
+    if c is None or p is None:
+        return None
     if not p:
         return math.inf if c else None
     return (c - p) / abs(p) * 100
@@ -120,8 +134,8 @@ def compose(rep, labels, specs, cur, prev):
     compare = prev is not None
     n = len(specs)
     if not rep["dims"]:
-        c = cur.get((), [0] * n)
-        p = prev.get((), [0] * n) if compare else None
+        c = cur.get((), [None] * n)
+        p = prev.get((), [None] * n) if compare else None
         cols = [("Metrik", "text"), ("Bu dönem", "text")]
         if compare:
             cols += [("Önceki dönem", "text"), ("Değişim", "delta")]
@@ -139,16 +153,16 @@ def compose(rep, labels, specs, cur, prev):
     keys = set(cur) | set(prev or {})
     rows = []
     for k in keys:
-        c = cur.get(k, [0] * n)
+        c = cur.get(k, [None] * n)
         row = list(k) + list(c)
         if compare:
-            pv = prev.get(k, [0] * n)[0]
+            pv = prev.get(k, [None] * n)[0]
             row += [pv, delta(c[0], pv)]
         rows.append(row)
     if rep.get("order_dim"):
         rows.sort(key=lambda r: r[:nd])
     else:
-        rows.sort(key=lambda r: (r[nd], (r[-2] or 0) if compare else 0), reverse=True)
+        rows.sort(key=lambda r: (r[nd] is not None, r[nd] or 0, (r[-2] or 0) if compare else 0, tuple(str(v) for v in r[:nd])), reverse=True)
     cols = [(l, "text") for l in labels] + list(specs)
     if compare:
         cols += [("Önceki " + specs[0][0], specs[0][1]), ("Değişim " + specs[0][0], "delta")]

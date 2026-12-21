@@ -1,5 +1,7 @@
 """Local site profiles, with explicit rather than guessed Google mappings."""
 import json
+import hashlib
+import uuid
 import os
 import re
 import tempfile
@@ -11,6 +13,22 @@ from .traffic_loss import property_contains
 
 MANUAL = "(Manuel seçim)"
 FIELDS = ("name", "url", "sc", "ga", "ad_account", "ad_domain")
+
+
+def legacy_identity(profile):
+    fields = [profile.get(k, "") for k in FIELDS]
+    return hashlib.sha256(json.dumps(fields, ensure_ascii=False).encode()).hexdigest()
+
+
+def persisted_profile(profile, previous=None, legacy=False):
+    item = make_profile(**{k: profile[k] for k in FIELDS})
+    if previous and previous["url"] == item["url"]:
+        item["_id"] = previous["_id"]
+        item["_legacy_scope"] = previous["_legacy_scope"]
+    else:
+        item["_id"] = legacy_identity(item) if legacy else uuid.uuid4().hex
+        item["_legacy_scope"] = [item["sc"], item["ad_account"], item["ad_domain"]]
+    return item
 
 
 def make_profile(name, url, sc="", ga="", ad_account="", ad_domain=""):
@@ -59,12 +77,19 @@ class ProfileStore:
         self.active = None
         if self.path.exists():
             data = json.loads(self.path.read_text(encoding="utf-8"))
-            if not isinstance(data, dict) or data.get("version") != 1 or not isinstance(data.get("profiles"), list):
+            if not isinstance(data, dict) or data.get("version") not in (1, 2) or not isinstance(data.get("profiles"), list):
                 raise ValueError("Site profili dosyası tanınmıyor.")
             for raw in data["profiles"]:
                 if not isinstance(raw, dict) or any(not isinstance(raw.get(k), str) for k in FIELDS):
                     raise ValueError("Site profili kaydı geçersiz.")
-                profile = make_profile(**{k: raw[k] for k in FIELDS})
+                profile = persisted_profile(raw, legacy=True)
+                if data["version"] == 2:
+                    key, scope = raw.get("_id"), raw.get("_legacy_scope")
+                    if not isinstance(key, str) or not re.fullmatch(r"[a-f0-9]{32}|[a-f0-9]{64}", key) or not isinstance(scope, list) or len(scope) != 3 or not all(isinstance(v, str) for v in scope):
+                        raise ValueError("Profil geçmiş kimliği geçersiz.")
+                    profile["_id"], profile["_legacy_scope"] = key, scope
+                if any(p["_id"] == profile["_id"] for p in self.profiles.values()):
+                    raise ValueError("Profil geçmiş kimliği yineleniyor.")
                 if any(n.casefold() == profile["name"].casefold() for n in self.profiles):
                     raise ValueError("Site adları yineleniyor.")
                 self.profiles[profile["name"]] = profile
@@ -74,7 +99,7 @@ class ProfileStore:
 
     def _save(self, profiles, active):
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        payload = {"version": 1, "active": active, "profiles": list(profiles.values())}
+        payload = {"version": 2, "active": active, "profiles": list(profiles.values())}
         tmp = None
         try:
             with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=self.path.parent,
@@ -88,10 +113,10 @@ class ProfileStore:
         self.profiles, self.active = profiles, active
 
     def put(self, profile, previous=None, activate=False):
-        item = make_profile(**profile)
-        name = item["name"]
         if previous is not None and previous not in self.profiles:
             raise ValueError("Düzenlenecek kayıt bulunamadı.")
+        item = persisted_profile(profile, self.profiles.get(previous))
+        name = item["name"]
         if any(n != previous and n.casefold() == name.casefold() for n in self.profiles):
             raise ValueError("Bu site adı zaten kayıtlı.")
         profiles = dict(self.profiles)

@@ -27,7 +27,7 @@ from .config import (
     save_config,
 )
 from .exporters import export_markdown_report, export_table_csv
-from .formatting import fmt, match_site_to_prop, prev_range, resolve_range, sanitize_filename, short_err
+from .formatting import fmt, match_site_to_prop, prev_range, resolve_range, sc_safe_range, sanitize_filename, short_err
 from .google_api import GoogleClient
 from SiteHealth import build_gui as build_health_gui
 from .integration import scan_snapshot, combined_markdown, sc_row_url
@@ -403,7 +403,7 @@ class App(tk.Tk):
         ttk.Label(
             top,
             text=(
-                "Not: Search Console verisi 2-3 gün geriden gelir. 'Son N gün' dünle biter. "
+                "Not: GSC seçiliyse ortak dönem 4 gün geriden biter; güncel özel aralıklar kabul edilmez. "
                 "'Trafik' menüsü yalnızca Analytics tablolarını etkiler: Temiz = Direct/Unassigned "
                 "(veya ayarlar.json excluded_channels) hariç."
             ),
@@ -556,7 +556,7 @@ class App(tk.Tk):
                     positive = not positive
                 tag = ("up",) if positive else ("down",)
             self.tree.insert("", "end", values=vals, tags=tag)
-        self.var_count.set(f"{len(t['rows'])} satır")
+        self.var_count.set(f"{len(t['rows'])} satır · Boş değer bilinmiyor (sıfır değil)")
         localize(self.tree, self.ui_preferences["language"])
 
     def sort_by(self, idx):
@@ -602,6 +602,14 @@ class App(tk.Tk):
             return
         try:
             s, e = resolve_range(self.cb_range.get(), self.e_start.get(), self.e_end.get())
+            if site:
+                s, e = sc_safe_range(self.cb_range.get(), s, e)
+                if self.cb_range.get() != "Özel aralık":
+                    for entry, value in ((self.e_start, s), (self.e_end, e)):
+                        entry.config(state="normal")
+                        entry.delete(0, "end")
+                        entry.insert(0, value.isoformat())
+                        entry.config(state="disabled")
         except Exception as ex:
             messagebox.showerror("Tarih hatası", f"Tarih okunamadı: {ex}\nBiçim: 2026-10-19")
             return
@@ -849,7 +857,11 @@ class App(tk.Tk):
         )
         if not path:
             return
-        export_table_csv(t, path)
+        try:
+            export_table_csv(t, path)
+        except OSError as ex:
+            messagebox.showerror("CSV kaydedilemedi", str(ex))
+            return
         messagebox.showinfo("Kaydedildi", path)
 
     def export_all(self):

@@ -2,6 +2,7 @@
 """Google OAuth kimlik doğrulaması ve GA4 / Search Console / AdSense veri istemcisi."""
 
 import os
+import math
 
 from .config import (
     AD_METS,
@@ -15,7 +16,7 @@ from .config import (
     SECRET,
     TOKEN,
 )
-from .formatting import compose, delta, fix_dim, fmt, short_err
+from .formatting import compose, delta, fix_dim, fmt, short_err, sc_safe_range
 
 os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
 
@@ -40,7 +41,11 @@ def get_creds(secret_path=SECRET, token_path=TOKEN):
         return creds
     if creds and creds.expired and creds.refresh_token:
         try:
-            creds.refresh(Request())
+            transport = Request()
+            def bounded_request(*args, **kwargs):
+                kwargs["timeout"] = 30
+                return transport(*args, **kwargs)
+            creds.refresh(bounded_request)
             with open(token_path, "w", encoding="utf-8") as f:
                 f.write(creds.to_json())
             return creds
@@ -52,7 +57,11 @@ def get_creds(secret_path=SECRET, token_path=TOKEN):
             + os.path.dirname(secret_path)
         )
     flow = InstalledAppFlow.from_client_secrets_file(secret_path, SCOPES)
-    creds = flow.run_local_server(port=0, prompt="consent")
+    try:
+        creds = flow.run_local_server(port=0, prompt="consent", timeout_seconds=180)
+    except (TimeoutError, AttributeError) as exc:
+        # Older supported oauthlib releases can raise AttributeError after callback timeout.
+        raise TimeoutError("Google giriş yanıtı alınamadı. Tarayıcı girişini tamamlayıp yeniden deneyin.") from exc
     with open(token_path, "w", encoding="utf-8") as f:
         f.write(creds.to_json())
     return creds
@@ -65,7 +74,7 @@ def parse_ga_response(resp, dims, dual=False):
         for r in resp.get("rows", []):
             dim_vals = r.get("dimensionValues", [])
             key = tuple(fix_dim(d, v["value"]) for d, v in zip(dims, dim_vals))
-            out[key] = [float(v["value"]) for v in r.get("metricValues", [])]
+            out[key] = [GoogleClient.tofloat(v.get("value")) for v in r.get("metricValues", [])]
         return out
 
     headers = [h.get("name") for h in resp.get("dimensionHeaders", [])]
@@ -77,7 +86,7 @@ def parse_ga_response(resp, dims, dual=False):
         dr_val = raw_vals[dr_idx] if dr_idx < len(raw_vals) else "cur"
         rem_vals = [val for idx, val in enumerate(raw_vals) if idx != dr_idx]
         key = tuple(fix_dim(d, v) for d, v in zip(dims, rem_vals))
-        mets = [float(v["value"]) for v in r.get("metricValues", [])]
+        mets = [GoogleClient.tofloat(v.get("value")) for v in r.get("metricValues", [])]
         if dr_val in ("prev", "date_range_1"):
             prev[key] = mets
         else:
@@ -195,9 +204,10 @@ class GoogleClient:
     @staticmethod
     def tofloat(x):
         try:
-            return float(x)
-        except Exception:
-            return 0.0
+            v = float(x)
+            return v if math.isfinite(v) else None
+        except (ValueError, TypeError):
+            return None
 
     def ga_rows(self, prop, rep, rng, prev=None, mode=0, excluded_channels=None):
         """GA4 verisini tek veya çift dönemli runReport çağrısıyla çeker."""
@@ -242,7 +252,7 @@ class GoogleClient:
     def ga_split_summary(self, rep, prop, rng, prev, excluded_channels=None):
         """Temiz ve şüpheli trafik özet tablosunu üretir."""
         specs = [MS[m] for m in rep["mets"]]
-        z = [0] * len(specs)
+        z = [None] * len(specs)
         all_cur, _ = self.ga_rows(prop, rep, rng, mode=0, excluded_channels=excluded_channels)
         cl_cur, cl_prev = self.ga_rows(prop, rep, rng, prev=prev, mode=1, excluded_channels=excluded_channels)
         bot_cur, _ = self.ga_rows(prop, rep, rng, mode=2, excluded_channels=excluded_channels)
@@ -280,8 +290,8 @@ class GoogleClient:
             cache["ga_split_daily"] = (cl, bot)
         rows = []
         for k in sorted(set(cl) | set(bot)):
-            c = cl.get(k, [0, 0])
-            b = bot.get(k, [0, 0])
+            c = cl.get(k, [None, None])
+            b = bot.get(k, [None, None])
             rows.append([k[0], c[0], c[1], b[0], b[1]])
         cols = [
             ("Tarih", "text"),
@@ -294,7 +304,8 @@ class GoogleClient:
 
     def sc_rows(self, site, rep, s, e):
         """Search Console verisini çeker."""
-        body = {"startDate": s.isoformat(), "endDate": e.isoformat(), "rowLimit": 5000}
+        sc_safe_range("Özel aralık", s, e)
+        body = {"startDate": s.isoformat(), "endDate": e.isoformat(), "rowLimit": 5000, "dataState": "final"}
         if rep["dims"]:
             body["dimensions"] = rep["dims"]
         resp = self.sc.searchanalytics().query(siteUrl=site, body=body).execute()
@@ -304,7 +315,7 @@ class GoogleClient:
                 (k.upper() if d == "country" else k)
                 for d, k in zip(rep["dims"], r.get("keys", []))
             )
-            out[key] = [r["clicks"], r["impressions"], r["ctr"], r["position"]]
+            out[key] = [r.get("clicks"), r.get("impressions"), r.get("ctr"), r.get("position")]
         return out
 
     def make_sc(self, rep, site, rng, prev):
@@ -361,6 +372,8 @@ class GoogleClient:
 
     def make_combo(self, prop, acct, rng, ad_site=None, excluded_channels=None, cache=None):
         """GA4 günlük oturumları ile AdSense günlük kazancını birleştirir (önbellekten yararlanır)."""
+        if not ad_site or ad_site == ALL_SITES:
+            return {"cols": [("Hata", "text")], "rows": [["Bu birleşik rapor için AdSense site filtresi gerekli; tüm hesap geliri site trafiğine bölünmez."]], "error": True}
         if cache and "ga_split_daily" in cache:
             cl_full, bot_full = cache["ga_split_daily"]
             cl = {k: [v[0]] for k, v in cl_full.items()}
@@ -377,11 +390,11 @@ class GoogleClient:
 
         rows = []
         for k in sorted(set(cl) | set(bot) | set(ad)):
-            c = cl.get(k, [0])[0]
-            b = bot.get(k, [0])[0]
-            a = ad.get(k, [0] * len(AD_METS))
+            c = cl.get(k, [None])[0]
+            b = bot.get(k, [None])[0]
+            a = ad.get(k, [None] * len(AD_METS))
             earn, pv = a[0], a[1]
-            rows.append([k[0], c, b, pv, earn, (earn / c * 1000) if c else None])
+            rows.append([k[0], c, b, pv, earn, (earn / c * 1000) if c and earn is not None and ad_site and ad_site != ALL_SITES else None])
         cols = [
             ("Tarih", "text"),
             ("Temiz oturum (GA)", "int"),

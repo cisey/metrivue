@@ -253,3 +253,50 @@ sadeleştirmek ve yalnız gerekirse dağıtım paketi hazırlamak.
 Sonraki adım: [gerçek kullanıcı pilotu](PILOT.md), ardından gözlemlenen
 arayüz ve kullanım sorunlarını gidermek. Yeni kapsamı gerçek pilot olmadan
 gereksiz genişletmeyin.
+
+## 2026-12-21 — Claude pilot engelleri düzeltmesi
+
+Bağımsız Claude incelemesi `b10834e` sürümünün Linux sanal ekranında
+`unknown option "-selectbackground"` ile açılmadığını bildirdi.
+Yeni kapsam açmak yerine somut engeller düzeltildi.
+
+- ttk giriş bileşenleri klasik Tk renk ayarından ayrıldı; Treeview etiketleri
+  özel durumda korunuyor. ttk.Entry/Combobox'ın klasik Entry'den türediği
+  bu ortamda da doğrulandı. Gerçek pencere açan regresyon testi eklendi;
+  bu ortamda DISPLAY/Xvfb bulunmadığı için atlandı. Claude'un gerçek Linux
+  açılış testi yeni commit üzerinde tekrar yapılmalı; Windows kabulü açık.
+- 33 raporda eksik dönem satırı/sayı bilinmiyor kalır, yüzde değişim
+  hesaplanmaz. Gerçek açıkça dönmüş sıfır korunur. GA ayrımları/AD+GA
+  birleşiminde eksik değer sıfır yapılmaz; tüm hesap AdSense ile birleşik
+  site trafiği oranı engellenir. CSV'de formül başlangıçları kaçışlanır ve
+  dosya yazma hatası gösterilir.
+- Search Console seçiliyse "Son N gün" aralığı aynı uzunlukla dört gün
+  geriden, "Bu ay" tamamlanmış günlerle biter; güncel özel/dün/bugün
+  aralığı açık mesajla reddedilir. GA/AdSense ile ortak dönem değişmez,
+  önceki dönem yeniden hesaplanır. GSC sorgusunda dataState=final açıkça
+  belirtilir; dört gün güvenlik payıdır, tüm satırların mevcut olduğunun
+  garantisi değildir. Sayfa Analizi'nde yakın günler için GSC verisi
+  bilinmiyor kalır ve nedeni belirtilir.
+- Profil dosyası v2: aynı başlangıç URL'sinde ad veya Google eşleşmesi
+  düzenlendiğinde teknik geçmiş ve takip planı aynı kimlikle saklanır.
+  Eski v1 profil kimliği korunur; önceki metrikler orijinal GSC/AdSense
+  eşleşmesine göre bölünür. Farklı başlangıç URL'si yeni takip kimliği;
+  eski dosyalar silinmez. Başarısız tarama, son geçerli gözlemle sonraki
+  geçerli gözlemin karşılaştırmasını engellemez; kaynak zamanı gösterilir.
+- OAuth tarayıcı dönüşü 180 saniye ile sınırlandırıldı, token yenileme
+  isteğinde 30 saniye zaman aşımı. Gerçek Google oturumu denenmedi.
+- Türkçe büyük İ içeren "En İyi Sayfalar" CSV başlığı, Windows CRLF BAT
+  dosyaları ve checkout özniteliği düzeltildi. Blogger URL farkları bilinçli
+  olarak birleştirilmedi; gerçek kullanımda canonical kapsamı doğrulanmalı.
+- Odaklı 8 testten 7 geçti, gerçek Tk testi ekransız ortamda atlandı.
+  İki teslim paketi birer kez: SiteHealth 17/17; diğer 70 başarılı + 1
+  ekran testi atlandı. Son eklenen OAuth zaman aşımı regresyonu ayrıca geçti.
+  Toplam 88 başarılı, 1 atlanan test. CI açılmadı.
+- Küçük ekran yerleşiminin gerçek Windows kabulü ve sekmelerin yeniden
+  gruplanması sonraki pilot geri bildirimine bırakıldı. Gerçek CSV, Google
+  hesabı, canlı Blogger ve gerçek geçmiş sonuçları henüz doğrulanmadı.
+
+Resmî GSC sorgu şeması:
+https://developers.google.com/webmaster-tools/v1/searchanalytics/query
+OAuth callback zaman aşımı:
+https://googleapis.dev/python/google-auth-oauthlib/latest/reference/google_auth_oauthlib.flow.html

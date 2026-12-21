@@ -8,7 +8,7 @@ from tkinter import ttk, messagebox
 import math
 
 from .config import OUT
-from .tracking import History, settings, run_scan, changes, technical_points, demo, NOTICE
+from .tracking import History, settings, run_scan, baseline, comparable_changes, technical_points, demo, NOTICE
 from .technical import scoped
 
 
@@ -270,7 +270,7 @@ class TrackingTab(ttk.Frame):
         for url, rows in groups.items():
             self.series["Teknik bulgu sayısı · " + url] = [(time, "", value, time) for time, value in technical_points(rows)]
             for i, row in enumerate(rows):
-                for kind, msg in changes(rows[i-1] if i else None, row):
+                for kind, msg in comparable_changes(baseline(rows[:i], row), row):
                     log.append((url, row["scanned"], kind, msg))
         for item in sorted(log, key=lambda item: item[1], reverse=True)[:200]:
             self.change_table.insert("", "end", values=item)

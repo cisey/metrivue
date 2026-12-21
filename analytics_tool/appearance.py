@@ -185,6 +185,14 @@ def apply_palette(root, theme):
     root.option_add("*TCombobox*Listbox.selectBackground", p["selected"])
     root.option_add("*TCombobox*Listbox.selectForeground", p["selected_text"])
     for w in walk(root):
+        # ttk.Entry/Combobox inherit tk.Entry methods but not its classic options.
+        if isinstance(w, ttk.Treeview):
+            for tag, color in (("up", p["good"]), ("down", p["bad"]), ("high", p["bad"]),
+                               ("loss", p["bad"]), ("unknown", p["muted"])):
+                w.tag_configure(tag, foreground=color)
+            continue
+        if isinstance(w, ttk.Widget):
+            continue
         if isinstance(w, (tk.Tk, tk.Toplevel, tk.Frame, tk.Label)):
             w.configure(background=p["bg"])
             if isinstance(w, tk.Label):
@@ -199,8 +207,4 @@ def apply_palette(root, theme):
                         activeforeground=p["selected_text"], disabledforeground=p["disabled"])
         elif isinstance(w, tk.Canvas):
             w.configure(background=p["surface"])
-        elif isinstance(w, ttk.Treeview):
-            for tag, color in (("up", p["good"]), ("down", p["bad"]), ("high", p["bad"]),
-                               ("loss", p["bad"]), ("unknown", p["muted"])):
-                w.tag_configure(tag, foreground=color)
     return p

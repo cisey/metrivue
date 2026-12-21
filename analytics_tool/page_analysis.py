@@ -132,8 +132,13 @@ def collect(client, profile, access, start, end, history_path):
         return [(row["dimensionValues"][0]["value"], [row["metricValues"][0]["value"]]) for row in result], note
 
     def sc():
+        from .formatting import sc_safe_range
+        try:
+            sc_safe_range("Özel aralık", start, end)
+        except ValueError as exc:
+            return [], str(exc)
         body = {"startDate": start.isoformat(), "endDate": end.isoformat(), "dimensions": ["page"],
-                "rowLimit": LIMIT, "type": "web"}
+                "rowLimit": LIMIT, "type": "web", "dataState": "final"}
         r = client.sc.searchanalytics().query(siteUrl=profile["sc"], body=body).execute()
         result = r.get("rows", [])
         return [(row["keys"][0], [row.get(k) for k in ("clicks", "impressions", "ctr", "position")])

@@ -1,5 +1,6 @@
 """Offline Search Console loss pilot, with an explicit, local technical timeline."""
 import csv
+import unicodedata
 from contextlib import closing
 import json
 import re
@@ -61,7 +62,7 @@ def read_pages(path, property_name):
         first = stream.readline()
         stream.seek(0)
         for delimiter in (",", ";", "\t"):
-            header = [h.strip().lower() for h in next(csv.reader([first], delimiter=delimiter))]
+            header = [unicodedata.normalize("NFC", h.strip()).lower().replace("i\u0307", "i") for h in next(csv.reader([first], delimiter=delimiter))]
             if sum(h in url_headers for h in header) == 1 and sum(h in click_headers for h in header) == 1:
                 break
         else:

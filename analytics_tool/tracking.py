@@ -9,6 +9,7 @@ import sqlite3
 
 from .technical import Crawl, scoped
 from .traffic_loss import property_contains
+from .site_profiles import legacy_identity
 
 NOTICE = ("Yalnız Metrivue açıkken teknik tarama planı çalışır. Google verileri kullanıcı yüklediğinde kaydedilir. "
           "Taranmayan veya erişilemeyen hedef düzelmiş kabul edilmez. Grafikler ayrı gerçek dönemleri gösterir; "
@@ -24,9 +25,27 @@ def stamp(value):
 
 
 def identity(profile):
-    # Include resource mapping and name to prevent cross-profile history reuse.
-    fields = [profile.get(k, "") for k in ("name", "url", "sc", "ga", "ad_account", "ad_domain")]
-    return hashlib.sha256(json.dumps(fields, ensure_ascii=False).encode()).hexdigest()
+    return profile.get("_id") or legacy_identity(profile)
+
+
+def metric_identity(profile, source, legacy=False):
+    scope = profile.get("_legacy_scope", [profile["sc"], profile["ad_account"], profile["ad_domain"]]) if legacy else [profile["sc"], profile["ad_account"], profile["ad_domain"]]
+    keys = scope[:1] if source.startswith("GSC CSV") else scope[1:]
+    return hashlib.sha256(json.dumps([identity(profile), *keys, "gsc" if source.startswith("GSC CSV") else "ads"], ensure_ascii=False).encode()).hexdigest()
+
+
+def baseline(rows, new):
+    """Last comparable observation, skipping failed/unknown scans explicitly."""
+    if new.get("status") is None or new.get("error"):
+        return rows[-1] if rows else None
+    return next((r for r in reversed(rows) if r.get("status") is not None and not r.get("error")), None)
+
+
+def comparable_changes(old, new):
+    result = changes(old, new)
+    if old and old.get("status") is not None and not old.get("error"):
+        return [(kind, f"{msg} [Önceki geçerli: {old['scanned']}]") for kind, msg in result]
+    return result
 
 
 def settings(profile, urls, hours, budget, delay):
@@ -120,6 +139,13 @@ class History:
         with self.db() as con:
             return [json.loads(row[0]) for row in con.execute(sql + " ORDER BY id", params)]
 
+    def migrate_legacy_metrics(self, profile, con):
+        # Move old beta rows to their original mapping; never reinterpret as a new Google property.
+        for (source,) in con.execute("SELECT DISTINCT source FROM metrics WHERE profile=?", (identity(profile),)).fetchall():
+            key = metric_identity(profile, source, legacy=True)
+            con.execute("UPDATE OR IGNORE metrics SET profile=? WHERE profile=? AND source=?", (key, identity(profile), source))
+            con.execute("DELETE FROM metrics WHERE profile=? AND source=?", (identity(profile), source))
+
     def import_metrics(self, profile, traffic=None, publisher=None, now=None):
         """Only source-provided or user-confirmed periods and known metrics."""
         imported = stamp(now or utcnow())
@@ -137,13 +163,15 @@ class History:
                 if not incomplete and value is not None and currency:
                     rows.append(("AdSense", profile["ad_domain"], start, end, currency, str(value)))
         with self.db() as con:
+            self.migrate_legacy_metrics(profile, con)
             con.executemany("INSERT OR REPLACE INTO metrics VALUES (?,?,?,?,?,?,?,?)",
-                            [(identity(profile), *row, imported) for row in rows])
+                            [(metric_identity(profile, row[0]), *row, imported) for row in rows])
         return len(rows)
 
     def series(self, profile):
         with self.db() as con:
-            rows = con.execute("SELECT source,url,start,end,unit,value,imported FROM metrics WHERE profile=? ORDER BY start,end", (identity(profile),))
+            self.migrate_legacy_metrics(profile, con)
+            rows = con.execute("SELECT source,url,start,end,unit,value,imported FROM metrics WHERE profile IN (?,?) ORDER BY start,end", (metric_identity(profile, "GSC CSV"), metric_identity(profile, "AdSense")))
             out = {}
             for source, url, start, end, unit, value, imported in rows:
                 out.setdefault((source, url, unit), []).append((start, end, Decimal(value), imported))
@@ -161,7 +189,7 @@ def run_scan(db, profile, cfg, stop, transport=None):
         if stop.is_set() or crawl.calls >= crawl.budget:
             break
         row = crawl.audit(url, check_links=False)
-        for kind, _ in changes(db.latest(profile, url), row):
+        for kind, _ in comparable_changes(baseline(db.observations(profile, url), row), row):
             if kind in alerts:
                 alerts[kind] += 1
         db.add(profile, row)
@@ -172,6 +200,8 @@ def run_scan(db, profile, cfg, stop, transport=None):
 def changes(old, new):
     """Compare only observations with compatible visibility; never resolve on failure."""
     if old is None:
+        if new.get("status") is None or new.get("error"):
+            return [("Bilinmiyor", "İlk gözleme erişilemedi.")]
         return [("Başlangıç", "Önceki gözlem yok.")]
     if old["url"] != new["url"]:
         raise ValueError("URL'ler aynı olmalı")

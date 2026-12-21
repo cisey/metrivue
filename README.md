@@ -147,7 +147,7 @@ Tıklamalar tam URL bazındadır; AdSense miktarları ayrı para birimlerindedir
 Aynı dönem tekrar alınırsa son bilinen değer güncellenir. Grafikler ayrı
 dönemleri sıralı gösterir; eksik teknik değerler sıfır sayılmaz.
 SQLite geçmişi `ciktilar/tracking.sqlite3` içinde yereldir.
-Profil adı veya kaynak eşleştirmesi değişirse ayrı geçmiş kullanılır.
+Aynı başlangıç URL'sindeki profil adını veya Google eşleştirmelerini düzenlemek teknik geçmişi ve planı silmez. Google metrikleri kaynak kimliklerine göre ayrı tutulur; eski eşleştirmeye dönülürse ilgili geçmiş tekrar görünür. Başlangıç URL'si değişirse güvenlik için yeni takip kimliği kullanılır.
 
 [Temsili takip çıktısı](examples/takip_TEMSILI.txt) ve uygulamadaki
 **Temsili örnek** ağ isteği ya da geçmişe veri yazma işlemi yapmaz.
