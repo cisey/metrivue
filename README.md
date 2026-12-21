@@ -51,9 +51,8 @@ sistemine bağlıdır.
 
 ### Windows pilot paketi
 
-**Python kurulu değilse:** [Windows portable pilot Actions](https://github.com/cisey/metrivue/actions/workflows/windows-portable.yml)
-sayfasında `pilot-onceligi` dalının başarılı çalışmasından
-`Metrivue-Windows-x64` artifact ZIP'ini indirin. ZIP'in tamamını yazılabilir,
+**Python kurulu değilse:** [Windows x64 pilot ön sürümü](https://github.com/cisey/metrivue/releases/tag/pilot-windows-fdfeab1)
+sayfasından `Metrivue-Windows-x64.zip` dosyasını indirin. ZIP'in tamamını yazılabilir,
 özel bir klasöre çıkarın; `Metrivue.exe` dosyasına çift tıklayın.
 `_internal` klasörünü silmeyin. Python ve pip kurulumu gerekmez;
 Google için kendi `client_secret.json` dosyanızı EXE yanına koyun.

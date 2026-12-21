@@ -1,0 +1,60 @@
+name: Publish verified Windows pilot
+
+on:
+  push:
+    branches: [pilot-onceligi]
+    paths:
+      - '.github/workflows/publish-portable-pilot.yml'
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    if: github.repository == 'cisey/metrivue'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ARTIFACT_ID: '17477744157'
+      BUILD_SHA: fdfeab136b585110a92c38f6d85e009963fac023
+      ZIP_SHA256: ad8e04c232116a5077269b76af429ac347ebaca5c62f312853d796ac9194d536
+      TAG: pilot-windows-fdfeab1
+    steps:
+      - name: Download and verify the existing tested archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" \
+            --output Metrivue-Windows-x64.zip
+          printf '%s  %s\n' "$ZIP_SHA256" Metrivue-Windows-x64.zip | sha256sum --check
+          python - <<'PY'
+          import zipfile
+          from pathlib import PurePosixPath
+          with zipfile.ZipFile('Metrivue-Windows-x64.zip') as z:
+              names = z.namelist()
+              assert 'Metrivue.exe' in names
+              assert any(n.startswith('_internal/') for n in names)
+              private = {'token.json', 'client_secret.json', 'ayarlar.json',
+                         'ui_settings.json', 'site_profiles.json'}
+              for name in names:
+                  p = PurePosixPath(name)
+                  assert p.name not in private
+                  assert p.suffix not in {'.sqlite', '.sqlite3', '.db'}
+                  assert 'ciktilar' not in p.parts
+          PY
+          printf '%s  %s\n' "$ZIP_SHA256" Metrivue-Windows-x64.zip > SHA256SUMS.txt
+      - name: Publish as a prerelease from the tested commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" Metrivue-Windows-x64.zip SHA256SUMS.txt \
+            --target "$BUILD_SHA" --prerelease --latest=false \
+            --title "Metrivue Windows x64 — Pilot" \
+            --notes "Python gerektirmeyen taşınabilir Windows x64 pilot ön sürümü. ZIP'in tamamını yazılabilir bir klasöre çıkarın, Metrivue.exe dosyasını açın. _internal klasörünü silmeyin. Google bağlantısı için kendi client_secret.json dosyanız gerekir. Windows derleme ortamında çevrimdışı başlangıç kontrolü başarılı; gerçek kullanıcı ve Google hesabı kabulü bekliyor. Bu paket ana dala birleştirilmedi."
+          gh release view "$TAG" --json url,isPrerelease,assets
