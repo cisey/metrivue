@@ -91,6 +91,38 @@ python metrivue.py --adsense-demo
 
 [Temsili AdSense çıktısı](examples/adsense_merkezi_TEMSILI.txt).
 
+### Takip ve Geçmiş
+
+Site profili seçip **Takip ve Geçmiş** sekmesine geçin. Aynı hostta takip
+etmek istediğiniz tam URL'leri yazın veya Teknik SEO'daki seçili URL'leri
+ekleyin. **Şimdi tara** yerel bir gözlem kaydeder. **Planı etkinleştir**,
+belirttiğiniz aralıkta (varsayılan 24 saat) uygulama açıkken otomatik
+sayfa düzeyi kontrolleri başlatır. İstek bütçesi ve bekleme ayarlanabilir.
+Bu takip taraması iç bağlantı hedeflerini yeniden taramaz; ayrı Teknik SEO
+sekmesinden tam bağlantı taraması yapılabilir. Planlar farklı siteler için
+saklanır, sırayla çalışır ve uygulama kapalıyken kaçırılan tüm çalışmaları
+biriktirmez. **Planı durdur** sonraki çalışmaları engeller; **İptal** mevcut
+taramayı durdurmayı ister.
+
+Son iki tam URL gözlemi HTTP ve statik HTML bulguları bakımından
+karşılaştırılır. Ulaşılamayan URL'de sorunların giderildiği varsayılmaz;
+geçmişte görünen ve artık görünmeyen bulgu yalnız bir gözlemdir.
+Uygulama içi sonuç bildirimi, son 200 değişim satırı ve geçmiş grafikleri vardır; işletim sistemi
+arka plan servisi veya e-posta gönderimi yoktur.
+
+GSC CSV ve AdSense Merkezi'nde gerçek verileri yükledikten sonra
+**Yüklenen metrik dönemlerini kaydet** ile sayfa tıklamaları ve güvenilir
+site tahmini gelir toplamlarını kaydedebilirsiniz. CSV'ler için aynı
+filtre düzenine aynı adı verin; filtre eşitliği kullanıcı beyanıdır.
+Tıklamalar tam URL bazındadır; AdSense miktarları ayrı para birimlerindedir.
+Aynı dönem tekrar alınırsa son bilinen değer güncellenir. Grafikler ayrı
+dönemleri sıralı gösterir; eksik teknik değerler sıfır sayılmaz.
+SQLite geçmişi `ciktilar/tracking.sqlite3` içinde yereldir.
+Profil adı veya kaynak eşleştirmesi değişirse ayrı geçmiş kullanılır.
+
+[Temsili takip çıktısı](examples/takip_TEMSILI.txt) ve uygulamadaki
+**Temsili örnek** ağ isteği ya da geçmişe veri yazma işlemi yapmaz.
+
 ### Genel Bakış ve rapor kütüphanesi
 
 Önce bir site profili seçin ve istediğiniz kaynak sekmelerinde sonuçları yükleyin.

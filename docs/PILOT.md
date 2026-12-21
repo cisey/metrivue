@@ -41,7 +41,19 @@ Python sürümü kullanılmalıdır. Rust dalları ve main değiştirilmeyecek.
 Trafiksiz site yalnız teknik kapsam, eksik veri ve sıfır ayrımı için uygundur;
 gelir/performans kabulü mevcut gerçek ziyaretçili ve eşleştirilmiş sitede yapılır.
 
-## 3. Sonuç kaydı
+## 3. Yerel takip
+
+1. Takip ve Geçmiş'te kendi site profiliniz için bir URL'yi iki kez
+   **Şimdi tara** ile denetleyin. Grafik ve son değişimler görünmeli.
+   Değişiklik yoksa yeni sorun uydurulmamalı.
+2. Planı etkinleştirip bir saat aralık verin, sonra planı durdurun.
+   Uygulama açıkken gerçek plan süresi/durumunu kontrol edin. Kapalıyken
+   çalışma beklemeyin. Test sonunda istemediğiniz planı kapatın.
+3. Gerçek CSV ve AdSense Merkezi verileri yüklendiyse filtre adıyla
+   metrik dönemlerini kaydedin. Tıklama ve gelir grafikleri ayrı görünmeli,
+   dönem/para birimi ile rapor satırları uyuşmalı.
+
+## 4. Sonuç kaydı
 
 Sadece şu bilgileri paylaşmak yeterli: hangi adım geçti/kaldı, hata mesajı,
 uygulama ekranı (kimlik, gelir ve kişisel URL sorgu bilgileri gizlenmiş).

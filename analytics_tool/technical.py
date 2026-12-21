@@ -186,9 +186,10 @@ class Crawl:
             notes.append("İptal; keşif eksik")
         return list(urls), notes
 
-    def audit(self, url):
+    def audit(self, url, check_links=True):
         status, headers, body, chain, error = self.follow(url)
         issues, links = [], []
+        html_checked = False
         def add(level, message):
             issues.append((level, message))
         if error:
@@ -212,6 +213,7 @@ class Crawl:
             page = Page()
             page.feed(html)
             page.close()
+            html_checked = True
             signals = indexing_signals(page, headers)
             if any(re.search(r"\bnoindex\b", val, re.I) for val in signals["robots"]):
                 add(3, "Meta noindex sinyali")
@@ -234,7 +236,7 @@ class Crawl:
             link_base = resolve(final, base_href)
             targets = dict.fromkeys(target for t, a, _, _ in page.tags if t == "a" and a.get("href") and not a["href"].startswith("#")
                                     for target in [scoped(self.base, resolve(link_base, a["href"]))] if target)
-            for target in targets:
+            for target in targets if check_links else ():
                 if self.stop.is_set() or self.calls >= self.budget and target not in self.cache:
                     links.append((target, None, "İptal/istek sınırı"))
                     continue
@@ -245,7 +247,7 @@ class Crawl:
         elif status == 200 and not error:
             add(1, "HTML olmayan veya tipi bilinmeyen yanıt; SEO incelenmedi")
         return dict(url=url, status=status, chain=chain, issues=issues, links=links,
-                    scanned=datetime.now(timezone.utc).isoformat(timespec="seconds"), error=error)
+                    scanned=datetime.now(timezone.utc).isoformat(timespec="seconds"), error=error, html_checked=html_checked)
 
 
 def priority(row, metrics):

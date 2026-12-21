@@ -1,0 +1,333 @@
+"""Opt-in local scheduler and historical chart, independent of Google login."""
+from decimal import Decimal
+from pathlib import Path
+import queue
+import threading
+import tkinter as tk
+from tkinter import ttk, messagebox
+import math
+
+from .config import OUT
+from .tracking import History, settings, run_scan, changes, technical_points, demo, NOTICE
+from .technical import scoped
+
+
+class TrackingTab(ttk.Frame):
+    def __init__(self, parent, app):
+        super().__init__(parent, padding=10)
+        self.app = app
+        self.db = None
+        self.stop = threading.Event()
+        self.messages = queue.Queue()
+        self.running = False
+        self.sample = False
+        self.hours = tk.StringVar(value="24")
+        self.budget = tk.StringVar(value="100")
+        self.delay = tk.StringVar(value="0.5")
+        self.filter_label = tk.StringVar()
+        self.status = tk.StringVar(value="Site profili seçin.")
+        self.alert = tk.StringVar(value="")
+        self.series_var = tk.StringVar()
+        self.series = {}
+        self.graph_points = []
+        ttk.Label(self, text="Takip ve Geçmiş", font=("Segoe UI", 17, "bold")).pack(anchor="w")
+        ttk.Label(self, text=NOTICE, wraplength=1150).pack(fill="x", pady=3)
+        toolbar = ttk.Frame(self)
+        toolbar.pack(fill="x", pady=4)
+        for label, callback in (("Şimdi tara", self.manual), ("Planı etkinleştir", self.enable),
+                                ("Planı durdur", self.disable), ("İptal", self.cancel),
+                                ("Temsili örnek", self.example)):
+            ttk.Button(toolbar, text=label, command=callback).pack(side="left", padx=(0, 5))
+        ttk.Label(self, textvariable=self.status, wraplength=1150).pack(fill="x")
+        ttk.Label(self, textvariable=self.alert, foreground="#a34b0e", wraplength=1150).pack(fill="x")
+        frame = ttk.Frame(self)
+        frame.pack(fill="x", pady=4)
+        ttk.Label(frame, text="Takip URL'leri (bir satırda bir URL)").pack(anchor="w")
+        self.urls = tk.Text(frame, height=3, wrap="none")
+        self.urls.pack(fill="x")
+        ttk.Button(frame, text="Teknik SEO'da seçilen URL'leri ekle", command=self.add_selected).pack(anchor="w", pady=3)
+        controls = ttk.Frame(frame)
+        controls.pack(fill="x")
+        for label, var, width in (("Aralık (saat)", self.hours, 7), ("İstek bütçesi", self.budget, 7), ("Bekleme (sn)", self.delay, 6)):
+            ttk.Label(controls, text=label).pack(side="left")
+            ttk.Entry(controls, textvariable=var, width=width).pack(side="left", padx=(4, 12))
+        metrics = ttk.Frame(self)
+        metrics.pack(fill="x", pady=4)
+        ttk.Label(metrics, text="CSV filtre adı (aynı filtreler için aynı ad)").pack(side="left")
+        ttk.Entry(metrics, textvariable=self.filter_label, width=28).pack(side="left", padx=4)
+        ttk.Button(metrics, text="Yüklenen metrik dönemlerini kaydet", command=self.import_metrics).pack(side="left", padx=4)
+        panel = ttk.Notebook(self)
+        panel.pack(fill="both", expand=True)
+        graph, log = ttk.Frame(panel), ttk.Frame(panel)
+        panel.add(graph, text="Geçmiş grafikleri")
+        panel.add(log, text="Son değişimler")
+        self.combo = ttk.Combobox(graph, textvariable=self.series_var, state="readonly")
+        self.combo.pack(fill="x", pady=4)
+        self.combo.bind("<<ComboboxSelected>>", self.select_series)
+        self.chart = tk.Canvas(graph, background="#fff", height=190, highlightthickness=0)
+        self.chart.pack(fill="both", expand=True)
+        self.chart.bind("<Configure>", lambda _: self.draw())
+        self.point_table = self.table(graph, ("Dönem başlangıcı / tarama UTC", "Dönem bitişi", "Değer", "Kayıt UTC"), (260, 160, 120, 230))
+        self.change_table = self.table(log, ("URL", "Son tarama UTC", "Durum", "Bulgu"), (380, 200, 150, 500))
+        self.after(250, self.poll)
+        self.after(3000, self.tick)
+
+    @staticmethod
+    def table(parent, cols, widths):
+        frame = ttk.Frame(parent)
+        frame.pack(fill="both", expand=True)
+        tree = ttk.Treeview(frame, columns=cols, show="headings", height=5)
+        for col, width in zip(cols, widths):
+            tree.heading(col, text=col)
+            tree.column(col, width=width, stretch=False)
+        vs = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
+        hs = ttk.Scrollbar(frame, orient="horizontal", command=tree.xview)
+        tree.configure(yscrollcommand=vs.set, xscrollcommand=hs.set)
+        tree.grid(row=0, column=0, sticky="nsew")
+        vs.grid(row=0, column=1, sticky="ns")
+        hs.grid(row=1, column=0, sticky="ew")
+        frame.rowconfigure(0, weight=1)
+        frame.columnconfigure(0, weight=1)
+        return tree
+
+    def database(self):
+        if self.db is None:
+            self.db = History(Path(OUT) / "tracking.sqlite3")
+        return self.db
+
+    def available(self):
+        return not (self.running or self.app.busy or self.app.traffic_tab.busy or self.app.set_health_url.is_busy())
+
+    def reset(self, profile=None):
+        self.sample = False
+        self.urls.delete("1.0", "end")
+        self.filter_label.set("")
+        self.hours.set("24")
+        self.budget.set("100")
+        self.delay.set("0.5")
+        self.series = {}
+        self.graph_points = []
+        self.combo.config(values=[])
+        self.series_var.set("")
+        self.change_table.delete(*self.change_table.get_children())
+        self.point_table.delete(*self.point_table.get_children())
+        self.draw()
+        self.status.set("Site profili seçin.")
+        if not profile:
+            return
+        self.urls.insert("1.0", profile["url"])
+        try:
+            plan = self.database().plan(profile)
+            if plan:
+                cfg = plan["config"]
+                self.urls.delete("1.0", "end")
+                self.urls.insert("1.0", "\n".join(cfg["urls"]))
+                self.hours.set(str(cfg["hours"]))
+                self.budget.set(str(cfg["budget"]))
+                self.delay.set(str(cfg["delay"]))
+            self.plan_status(profile)
+            self.refresh(profile)
+        except Exception as exc:
+            self.status.set("Yerel geçmiş açılamadı: " + type(exc).__name__)
+
+    def plan_status(self, profile):
+        plan = self.database().plan(profile)
+        self.status.set("Plan etkin · Sonraki çalışma UTC: " + plan["due"] if plan and plan["enabled"]
+                        else "Plan kapalı. Şimdi tara veya planı etkinleştir.")
+
+    def config(self, profile):
+        return settings(profile, self.urls.get("1.0", "end").splitlines(), int(self.hours.get()),
+                        int(self.budget.get()), float(self.delay.get()))
+
+    def add_selected(self):
+        profile = self.app.active_profile()
+        tab = self.app.technical_tab
+        if not profile or tab.sample or not self.available():
+            return
+        urls = self.urls.get("1.0", "end").splitlines()
+        for item in tab.tree.selection():
+            url = tab.tree.item(item, "values")[0]
+            if scoped(profile["url"], url) == url:
+                urls.append(url)
+        self.urls.delete("1.0", "end")
+        self.urls.insert("1.0", "\n".join(dict.fromkeys(url for url in urls if url.strip())))
+
+    def enable(self):
+        profile = self.app.active_profile()
+        if not profile or not self.available():
+            return
+        try:
+            cfg = self.config(profile)
+            if not messagebox.askyesno("Yerel takip", f"{len(cfg['urls'])} URL her {cfg['hours']} saatte bir, yalnız uygulama açıkken taranacak. Etkinleştirilsin mi?", parent=self):
+                return
+            self.database().set_plan(profile, cfg, True)
+            self.plan_status(profile)
+        except Exception as exc:
+            self.status.set("Plan kaydedilemedi: " + str(exc))
+
+    def disable(self):
+        profile = self.app.active_profile()
+        if profile:
+            try:
+                self.database().disable(profile)
+                self.plan_status(profile)
+            except Exception as exc:
+                self.status.set("Plan durdurulamadı: " + type(exc).__name__)
+
+    def manual(self):
+        profile = self.app.active_profile()
+        if profile and self.available():
+            try:
+                self.start(profile, self.config(profile))
+            except Exception as exc:
+                self.status.set("Tarama başlatılamadı: " + str(exc))
+
+    def cancel(self):
+        if self.running:
+            self.stop.set()
+            self.status.set("İptal isteniyor; açık HTTP isteği bekleniyor.")
+
+    def tick(self):
+        try:
+            if self.available() and self.app.grab_current() is None and self.app.profile_store and self.app.profile_store.profiles:
+                claimed = self.database().claim(list(self.app.profile_store.profiles.values()))
+                if claimed:
+                    self.start(*claimed)
+        except Exception as exc:
+            self.status.set("Yerel plan kontrolü başarısız: " + type(exc).__name__)
+        finally:
+            self.after(15000, self.tick)
+
+    def start(self, profile, cfg):
+        db = self.database()
+        self.stop = threading.Event()
+        self.running = True
+        self.app._set_busy(True)
+        self.status.set(f"{profile['name']} · Teknik takip taraması sürüyor...")
+        def worker():
+            try:
+                result = run_scan(db, profile, cfg, self.stop)
+                self.messages.put((profile, result, None))
+            except Exception as exc:
+                self.messages.put((profile, None, type(exc).__name__))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def poll(self):
+        try:
+            profile, result, error = self.messages.get_nowait()
+        except queue.Empty:
+            pass
+        else:
+            self.running = False
+            self.app._set_busy(False)
+            self.alert.set(f"{profile['name']} · Takip: " + (f"{result[0]}/{result[1]} URL · {result[2]} istek · {result[3]['Yeni bulgu']} yeni, {result[3]['Artık gözlenmedi']} artık gözlenmiyor, {result[3]['HTTP değişti']} HTTP değişimi, {result[3]['Bilinmiyor']} bilinmiyor."
+                                                           if result else f"Hata: {error}"))
+            try:
+                active = self.app.active_profile()
+                if active:
+                    self.refresh(active)
+                    self.plan_status(active)
+                # In-app notification visible outside tracking tab.
+                self.app.tracking_notice.set(f"Takip: {profile['name']} · sonuç hazır" if result else "Takip hatası")
+                self.bell()
+            except Exception as exc:
+                self.status.set("Geçmiş yenilenemedi: " + type(exc).__name__)
+        self.after(250, self.poll)
+
+    def import_metrics(self):
+        profile = self.app.active_profile()
+        if not profile or not self.available():
+            return
+        tab, pub = self.app.traffic_tab, self.app.publisher_tab
+        traffic = None
+        if not tab.sample and tab.loaded_scope and tab.profile_name == profile["name"]:
+            label = self.filter_label.get().strip()
+            if not label:
+                self.status.set("CSV için kaynak/arama türü/filtre adı girin; farklı filtreleri ayrı adlandırın.")
+                return
+            prop, dates = tab.loaded_scope
+            traffic = dict(property=prop, dates=dates, rows=tab.rows, filter_label=label)
+        try:
+            count = self.database().import_metrics(profile, traffic, pub.data if not pub.sample else None)
+            self.refresh(profile)
+            self.status.set(f"{count} bilinen dönem değeri kaydedildi/güncellendi. Temsili ve eksik veriler kaydedilmedi.")
+        except Exception as exc:
+            self.status.set("Metrikler kaydedilemedi: " + type(exc).__name__)
+
+    def refresh(self, profile):
+        self.sample = False
+        db = self.database()
+        rows = db.observations(profile)
+        groups = {}
+        for row in rows:
+            groups.setdefault(row["url"], []).append(row)
+        self.load_charts(groups, db.series(profile))
+
+    def load_charts(self, groups, metrics):
+        self.change_table.delete(*self.change_table.get_children())
+        self.series = {}
+        log = []
+        for url, rows in groups.items():
+            self.series["Teknik bulgu sayısı · " + url] = [(time, "", value, time) for time, value in technical_points(rows)]
+            for i, row in enumerate(rows):
+                for kind, msg in changes(rows[i-1] if i else None, row):
+                    log.append((url, row["scanned"], kind, msg))
+        for item in sorted(log, key=lambda item: item[1], reverse=True)[:200]:
+            self.change_table.insert("", "end", values=item)
+        for (source, url, unit), points in metrics.items():
+            self.series[f"{source} · {url} ({unit})"] = points
+        keys = list(self.series)
+        previous = self.series_var.get()
+        self.combo.config(values=keys)
+        self.series_var.set(previous if previous in self.series else keys[0] if keys else "")
+        self.select_series()
+
+    def example(self):
+        if not self.available():
+            return
+        self.sample = True
+        rows = demo()
+        metrics = {("GSC CSV · TEMSİLİ", rows[0]["url"], "tıklama"): [
+                    ("2026-11-01", "2026-11-07", Decimal(1200), "TEMSİLİ"),
+                    ("2026-11-08", "2026-11-14", Decimal(700), "TEMSİLİ")],
+                   ("AdSense · TEMSİLİ", "pilot.example", "USD"): [
+                    ("2026-11-01", "2026-11-07", Decimal(10), "TEMSİLİ"),
+                    ("2026-11-08", "2026-11-14", Decimal(6), "TEMSİLİ")]}
+        self.load_charts({rows[0]["url"]: rows}, metrics)
+        self.status.set("TEMSİLİ · veri kaydedilmedi, ağ isteği yapılmadı.")
+
+    def select_series(self, event=None):
+        self.graph_points = self.series.get(self.series_var.get(), [])
+        self.point_table.delete(*self.point_table.get_children())
+        for start, end, value, imported in self.graph_points:
+            self.point_table.insert("", "end", values=(start, end, "Bilinmiyor" if value is None else value, imported))
+        self.draw()
+
+    def draw(self):
+        c = self.chart
+        c.delete("all")
+        width, height = max(c.winfo_width(), 100), max(c.winfo_height(), 100)
+        points = self.graph_points[-30:]
+        values = [float(p[2]) for p in points if p[2] is not None and math.isfinite(float(p[2]))]
+        if not values:
+            c.create_text(width / 2, height / 2, text="Bilinen veri yok", fill="#53677b")
+            return
+        low, high = min(0, min(values)), max(0, max(values))
+        if low == high:
+            high = low + 1
+        left, right, top, bottom = 68, max(70, width - 24), 20, max(21, height - 38)
+        for i in range(3):
+            val = low + (high-low)*i/2
+            y = bottom - (bottom-top)*i/2
+            c.create_line(left, y, right, y, fill="#dce4e9")
+            c.create_text(left-8, y, text=f"{val:.2f}", anchor="e", fill="#53677b")
+        for i, (start, end, value, imported) in enumerate(points):
+            x = left + (right-left)*(i+0.5)/len(points)
+            if value is not None and math.isfinite(float(value)):
+                y = bottom - (float(value)-low)/(high-low)*(bottom-top)
+                c.create_oval(x-4, y-4, x+4, y+4, fill="#1475a5", outline="")
+            else:
+                c.create_text(x, bottom-6, text="?", fill="#a34b0e")
+            if i in (0, len(points)-1) or len(points) <= 5:
+                c.create_text(x, bottom+12, text=start[:10], font=("Segoe UI", 8))
+        c.create_text(right, 6, text="Son 30 gözlem · sıralı, zaman ölçekli değil", anchor="ne", fill="#53677b")

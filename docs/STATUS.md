@@ -196,3 +196,33 @@ genel bakış ve paylaşılabilir yerel raporlama. Otomatik zamanlama ayrı adı
 
 Sonraki adım: yerel zamanlama ve tarihsel rapor karşılaştırması;
 gerçek Windows/Google kabulü kullanıcı bilgisayara geçtiğinde.
+
+## 2026-12-21 — Takip ve Geçmiş
+
+- Ayrı sekme: seçili profile ait aynı-host tam URL takibi. Manuel tarama veya
+  kullanıcı onaylı, SQLite'ta saklanan plan (varsayılan 24 saat); uygulama
+  açıkken tüm mevcut profillerin etkin planları sırayla çalışır. Gecikmiş
+  plandan tek çalışma alınır, diğer kaçırılan çalışmalar kuyruğa eklenmez.
+  İstek bütçesi, bekleme ve iptal; uygulama içi sonuç bildirimi.
+- Planlı takip sayfa düzeyi HTTP/HTML kontrolüdür; bağlantı hedeflerine yeni
+  istek yapmaz. Gerçek tam URL gözlemleri yerel profile göre ayrılır;
+  son iki gözlemde HTTP değişimi, yeni ve artık gözlenmeyen bulgular veya
+  bilinmiyor. Başarısız/HTML incelenmemiş sonuç çözüm kanıtı değildir.
+- Gerçek GSC CSV'lerinden bilinen URL tıklamaları ve AdSense doğrudan site
+  toplamları tarih aralığıyla açıkça kaydedilebilir; CSV filtre adı kullanıcı
+  beyanı, para birimleri ayrı seriler. Temsili veri, eksik ve uyarılı AdSense
+  değerleri saklanmaz. Aynı kaynak/URL/filtre/dönem/birim tekrar alınırsa
+  son bilinen değer güncellenir. Grafikte son 30 ayrı gözlem sıralı gösterilir;
+  takvim uzaklığı ölçeklenmez. Geçmiş tabloları da yereldir.
+- [Temsili çıktı](../examples/takip_TEMSILI.txt) ve üç yerel grafik örneği;
+  canlı istek veya kişisel veri kaydı yok.
+- Odaklı 5/5. Önceki ilk çalıştırmada CLI demo metninin kaçış hatası
+  giderildi; SiteHealth 17/17, etkilenen paket düzeltme sonrası 59/59;
+  toplam 76/76. CI başlatılmadı. Son küçük UI değişikliği modal açıkken
+  plan tetiklemeyi engeller; fiziksel GUI doğrulaması yapılmadı.
+- Gerçek Windows, çalışma süresi/timer davranışı, Google/Blogspot ve gerçek
+  geçmiş kabulü yapılmadı. Kapalı uygulama için servis veya işletim sistemi
+  zamanlayıcısı eklenmedi. Ücretli servis yok.
+
+Sıradaki adım: gerçek pilot kabulünü tamamlamak, arayüzü kullanım sırasında
+sadeleştirmek ve yalnız gerekirse dağıtım paketi hazırlamak.

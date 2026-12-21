@@ -38,6 +38,7 @@ from .page_analysis_ui import PageAnalysisTab
 from .publisher_ui import PublisherTab
 from .technical_ui import TechnicalTab
 from .overview_ui import OverviewTab
+from .tracking_ui import TrackingTab
 
 
 def _open_folder(path):
@@ -98,6 +99,8 @@ class App(tk.Tk):
         self.profile_button.pack(side="left")
         self.profile_status = tk.StringVar(value="")
         ttk.Label(bar, textvariable=self.profile_status).pack(side="left", padx=10)
+        self.tracking_notice = tk.StringVar(value="")
+        ttk.Label(bar, textvariable=self.tracking_notice).pack(side="right")
         self.tabs = ttk.Notebook(self)
         self.health_tab = tk.Frame(self.tabs)
         self.metrics_tab = ttk.Frame(self.tabs)
@@ -113,6 +116,8 @@ class App(tk.Tk):
         self.tabs.add(self.technical_tab, text="Teknik SEO")
         self.overview_tab = OverviewTab(self.tabs, self, _open_folder)
         self.tabs.insert(0, self.overview_tab, text="Genel Bakış")
+        self.tracking_tab = TrackingTab(self.tabs, self)
+        self.tabs.add(self.tracking_tab, text="Takip ve Geçmiş")
         self.tabs.pack(fill="both", expand=True)
         self.set_health_url = build_health_gui(self.health_tab, on_result=self.on_health_result)
         self.build_ui()
@@ -169,6 +174,7 @@ class App(tk.Tk):
         self.publisher_tab.reset()
         self.technical_tab.reset(profile)
         self.overview_tab.reset()
+        self.tracking_tab.reset(profile)
         self.tables = {}
         self.last_info = {}
         self.health_snapshot = None

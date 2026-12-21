@@ -133,7 +133,8 @@ def collect(client, profile, access, start, end):
     previous = load("Önceki gelir", lambda: report(client, profile, earlier_start, earlier_end), unknown)
     caption = f"{profile['name']} · {profile['ad_domain']} | {start}–{end} / {earlier_start}–{earlier_end}"
     return dict(site=profile["ad_domain"], account=profile["ad_account"], caption=caption, comparison=comparison(current, previous), policy=policy, breakdown=breakdown,
-                statuses=statuses, change=income_change(current, previous), fetched=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+                statuses=statuses, change=income_change(current, previous),
+                periods=((start.isoformat(), end.isoformat(), current), (earlier_start.isoformat(), earlier_end.isoformat(), previous)), fetched=datetime.now(timezone.utc).isoformat(timespec="seconds"))
 
 
 def demo():
