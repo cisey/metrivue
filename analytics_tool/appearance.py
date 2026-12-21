@@ -47,6 +47,12 @@ def write_preferences(path, values):
 
 # UI text only. Existing exports, metric names, API keys, and dynamic evidence stay intact.
 EN = {
+    "Trafik": "Traffic", "Sayfa performansı": "Page performance", "Trafik kaybı (CSV)": "Traffic loss (CSV)",
+    "Ayrıntılı raporlar": "Detailed reports", "Site Denetimi": "Site audit", "Tek sayfa": "Single page",
+    "Çoklu URL": "Multiple URLs", "Gelir": "Revenue", "Google kaynakları yükleniyor…": "Loading Google resources…",
+    " · Üstteki Site listesinden Google mülkü seçin.": " · Select a Google property from the Site list.",
+    "Trafik: ziyaret ve arama  ·  Site Denetimi: teknik sorunlar  ·  Gelir: AdSense  ·  Takip: değişimler": "Traffic: visits and search  ·  Site audit: technical issues  ·  Revenue: AdSense  ·  Monitor: changes",
+    "Metrik": "Metric", "Bu dönem": "Current period", "Önceki dönem": "Previous period", "Değişim": "Change",
     "Site:": "Site:", "Siteleri yönet": "Manage sites", "Genel Bakış": "Overview",
     "Trafik Kaybı": "Traffic loss", "Trafik kaybını incele": "Investigate traffic loss",
     "Sayfa Analizi": "Pages", "Site Sağlığı": "Site health", "Teknik SEO": "Technical SEO",

@@ -15,11 +15,13 @@ class OverviewTab(ttk.Frame):
         super().__init__(parent, padding=10)
         self.app, self.open_folder = app, open_folder
         self.data = None
-        self.status = tk.StringVar(value="Site profili seçin veya temsili örneği açın.")
+        self.status = tk.StringVar(value="Kendi verileriniz için Google’a bağlanıp üstten site seçin; Google olmadan Site Denetimi yapabilirsiniz.")
         self.summary = tk.StringVar()
         self.filter = tk.StringVar(value="Tümü")
         self.query = tk.StringVar()
         ttk.Label(self, text="Genel Bakış", font=("Segoe UI", 17, "bold")).pack(anchor="w")
+        ttk.Label(self, text="Trafik: ziyaret ve arama  ·  Site Denetimi: teknik sorunlar  ·  Gelir: AdSense  ·  Takip: değişimler",
+                  style="Muted.TLabel", wraplength=1100).pack(anchor="w", pady=(2, 0))
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=6)
         for label, callback in (("Sonuçları birleştir", self.refresh), ("Temsili örnek", self.example),
@@ -189,7 +191,7 @@ class OverviewTab(ttk.Frame):
                   self.app.traffic_tab if source == "Search Console CSV" else
                   self.app.page_tab if source == "GSC CTR fırsatı" else
                   self.app.health_tab if source == "Site Sağlığı" else self.app.technical_tab)
-        self.app.tabs.select(target)
+        self.app.open_section(target)
 
     def save(self):
         if self.app.busy or self.app.traffic_tab.busy or self.app.set_health_url.is_busy():

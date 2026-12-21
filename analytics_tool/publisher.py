@@ -67,6 +67,8 @@ def report(client, profile, start, end, dimension=None):
     rows = response.get("rows", [])
     incomplete = bool(response.get("warnings")) or int(response.get("totalMatchedRows", len(rows))) > len(rows)
     note = " · API uyarısı veya eksik sonuç" if incomplete else ""
+    if response.get("warnings"):
+        note += ": " + "; ".join(" ".join(str(w).split())[:500] for w in response["warnings"])
     if dimension:
         key = names.index(dimension)
         return [(row["cells"][key]["value"], number(row["cells"][index].get("value")), currency)

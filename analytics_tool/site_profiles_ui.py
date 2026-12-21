@@ -1,12 +1,13 @@
 """Small local site management dialog; optional IDs are user-confirmed mappings."""
 import tkinter as tk
 from tkinter import messagebox, ttk
+from urllib.parse import urlsplit
 
 from .site_profiles import FIELDS, make_profile
 from .appearance import apply_palette, localize
 
 
-def manage_profiles(app):
+def manage_profiles(app, google_site=None):
     store = app.profile_store
     dialog = tk.Toplevel(app)
     dialog.title(app.tr("Siteleri yönet"))
@@ -15,14 +16,14 @@ def manage_profiles(app):
     frame = ttk.Frame(dialog, padding=14)
     frame.pack(fill="both", expand=True)
     frame.columnconfigure(1, weight=1)
-    selected = tk.StringVar(value=store.active or "")
+    selected = tk.StringVar(value="" if google_site else store.active or "")
     chooser = ttk.Combobox(frame, textvariable=selected, values=sorted(store.profiles), state="readonly")
     chooser.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 10))
     fields = {key: tk.StringVar(value="") for key in FIELDS}
     labels = ("Site adı", "Başlangıç URL'si", "Search Console mülkü (isteğe bağlı)",
               "GA4 mülk kimliği (isteğe bağlı)", "AdSense hesap kimliği", "AdSense site alan adı")
-    options = {"sc": sorted(app.sites.values()), "ga": sorted(app.props.values()),
-               "ad_account": sorted(app.accts.values()),
+    maps = {"sc": app.sites, "ga": app.props, "ad_account": app.accts}
+    options = {**{k: sorted(v) for k, v in maps.items()},
                "ad_domain": sorted({d for domains in app.ad_sites.values() for d in domains})}
     for row, (key, label) in enumerate(zip(FIELDS, labels), start=1):
         ttk.Label(frame, text=label).grid(row=row, column=0, sticky="w", pady=4)
@@ -38,7 +39,8 @@ def manage_profiles(app):
     def load(event=None):
         item = store.profiles.get(selected.get(), {})
         for key, var in fields.items():
-            var.set(item.get(key, ""))
+            value = item.get(key, "")
+            var.set(next((label for label, identifier in maps.get(key, {}).items() if identifier == value), value))
 
     def new():
         selected.set("")
@@ -49,7 +51,7 @@ def manage_profiles(app):
             return
         previous = selected.get() or None
         try:
-            profile = make_profile(**{k: v.get() for k, v in fields.items()})
+            profile = make_profile(**{k: maps.get(k, {}).get(v.get(), v.get()) for k, v in fields.items()})
             if not messagebox.askyesno("Site profili", "Girilen URL ve Google mülk/hesap eşleştirmeleri size mi ait ve doğru mu?",
                                        parent=dialog):
                 return
@@ -84,5 +86,11 @@ def manage_profiles(app):
     ttk.Button(actions, text="Kapat", command=dialog.destroy).pack(side="right")
     chooser.bind("<<ComboboxSelected>>", load)
     load()
+    if google_site:
+        url = ("https://" + google_site.removeprefix("sc-domain:") + "/"
+               if google_site.startswith("sc-domain:") else google_site)
+        fields["url"].set(url)
+        fields["name"].set(urlsplit(url).hostname or google_site)
+        fields["sc"].set(next((label for label, value in app.sites.items() if value == google_site), google_site))
     apply_palette(dialog, app.ui_preferences["theme"])
     localize(dialog, app.ui_preferences["language"])

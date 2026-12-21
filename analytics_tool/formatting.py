@@ -131,11 +131,12 @@ def short_err(ex):
 
 class ReportRows(dict):
     """Numeric values plus API provenance; compatible with existing row mappings."""
-    def __init__(self, notes=(), restricted=(), incomplete=False):
+    def __init__(self, notes=(), restricted=(), incomplete=False, currency=None):
         super().__init__()
         self.notes = tuple(notes)
         self.restricted = frozenset(restricted)
         self.incomplete = incomplete
+        self.currency = currency
 
 
 def report_notes(*sources):
@@ -158,6 +159,16 @@ def compose(rep, labels, specs, cur, prev):
     restricted = restricted_metrics(cur, prev)
     notes = report_notes(cur, prev)
     incomplete = incomplete_report(cur, prev)
+    money_present = any(kind == "money" for _, kind in specs)
+    currency = getattr(cur, "currency", None)
+    previous_currency = getattr(prev, "currency", None)
+    currency_comparable = bool(currency and currency == previous_currency)
+    if money_present:
+        notes.append("Para birimi (bu dönem): " + (currency or "Bilinmiyor"))
+        if compare:
+            notes.append("Para birimi (önceki dönem): " + (previous_currency or "Bilinmiyor"))
+            if not currency_comparable:
+                notes.append("Para birimi eşleşmesi doğrulanmadı; parasal değişim hesaplanmadı.")
     display = [(lab + " (Yetki yok)" if metric in restricted else lab, kind)
                for metric, (lab, kind) in zip(rep.get("mets", [None] * n), specs)]
     if not rep["dims"]:
@@ -171,7 +182,7 @@ def compose(rep, labels, specs, cur, prev):
         for i, (lab, kind) in enumerate(specs):
             row = [display[i][0], fmt(kind, c[i])]
             if compare:
-                row += [fmt(kind, p[i]), None if incomplete else delta(c[i], p[i])]
+                row += [fmt(kind, p[i]), None if incomplete or kind == "money" and not currency_comparable else delta(c[i], p[i])]
             rows.append(row)
             row_invert.append(lab in LOWER_IS_BETTER_LABELS)
         return {"cols": cols, "rows": rows, "summary": True, "row_invert": row_invert, "notes": notes}
@@ -184,7 +195,7 @@ def compose(rep, labels, specs, cur, prev):
         row = list(k) + list(c)
         if compare:
             pv = prev.get(k, [None] * n)[0]
-            row += [pv, None if incomplete else delta(c[0], pv)]
+            row += [pv, None if incomplete or specs[0][1] == "money" and not currency_comparable else delta(c[0], pv)]
         rows.append(row)
     if rep.get("order_dim"):
         rows.sort(key=lambda r: r[:nd])
@@ -237,7 +248,10 @@ def match_site_to_prop(prop_label, candidates):
     if len(joined) >= 3:
         exact_matches = [cand for cand, alnum in norm_cands if joined in alnum]
         if exact_matches:
-            return min(exact_matches, key=len)
+            best = min(exact_matches, key=len)
+            # Only prefer alternative protocols for the exact same host/path.
+            equivalents = [cand for cand in exact_matches if _strip_site_prefix(cand) == _strip_site_prefix(best)]
+            return min(equivalents, key=lambda c: (0 if c.startswith("sc-domain:") else 1 if c.startswith("https://") else 2, len(c)))
 
     best_cand = None
     best_score = (0, 0)
@@ -249,7 +263,10 @@ def match_site_to_prop(prop_label, candidates):
         if score > best_score:
             best_score = score
             best_cand = cand
-    return best_cand
+    if best_cand:
+        equivalents = [cand for cand, _ in norm_cands if _strip_site_prefix(cand) == _strip_site_prefix(best_cand)]
+        return min(equivalents, key=lambda c: (0 if c.startswith("sc-domain:") else 1 if c.startswith("https://") else 2, len(c)))
+    return None
 
 
 def sanitize_filename(text, fallback="dosya"):

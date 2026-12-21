@@ -56,7 +56,7 @@ def esc(x):
                   escape(str(x), quote=False).replace("\r", " ").replace("\n", " "))
 
 
-def build_markdown_report(tables, names, last_info, row_limit=200):
+def build_markdown_report(tables, names, last_info, row_limit=None):
     """Tüm çekilmiş tabloları tek bir Markdown metnine dönüştürür."""
     mode_idx = last_info.get("mode", 0)
     mode_label = MODES[mode_idx] if 0 <= mode_idx < len(MODES) else str(mode_idx)
@@ -75,7 +75,9 @@ def build_markdown_report(tables, names, last_info, row_limit=200):
     ]
     if last_info.get("compare"):
         lines.append(f"- Karşılaştırma dönemi: {esc(last_info['ps'])} → {esc(last_info['pe'])}")
-    lines += [f"- Not: Her tabloda en fazla ilk {row_limit} satır var. Boş değer bilinmiyor; sıfır değildir.", ""]
+    limit_note = ("API'den alınan tüm satırlar aktarılır; API sınırları ve uyarılar geçerlidir."
+                  if row_limit is None else f"Her tabloda en fazla ilk {row_limit} satır var.")
+    lines += [f"- Not: {limit_note} Boş değer bilinmiyor; sıfır değildir.", ""]
 
     for name in names:
         t = tables.get(name)
@@ -91,12 +93,12 @@ def build_markdown_report(tables, names, last_info, row_limit=200):
         lines.append("|" + "|".join(["---"] * len(t["cols"])) + "|")
         for r in t["rows"][:row_limit]:
             lines.append("| " + " | ".join(esc(fmt(k, v)) for (_, k), v in zip(t["cols"], r)) + " |")
-        if len(t["rows"]) > row_limit:
+        if row_limit is not None and len(t["rows"]) > row_limit:
             lines.append(f"\n(Toplam {len(t['rows'])} satır, ilk {row_limit}'ü gösterildi)")
     return "\n".join(lines)
 
 
-def export_markdown_report(tables, names, last_info, out_dir=OUT, row_limit=200):
+def export_markdown_report(tables, names, last_info, out_dir=OUT, row_limit=None):
     """Markdown raporunu çıktı klasörüne yazar ve dosya yolunu döner."""
     os.makedirs(out_dir, exist_ok=True)
     filename = choose_report_basename(last_info)

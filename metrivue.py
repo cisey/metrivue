@@ -22,6 +22,16 @@ def main(argv=None):
         try:
             app.update_idletasks()
             app.update()
+            assert len(app.tabs.tabs()) == 5
+            for child in (app.page_tab, app.traffic_tab, app.metrics_tab,
+                          app.health_tab, app.technical_tab, app.publisher_tab, app.tracking_tab):
+                app.open_section(child)
+                app.update_idletasks()
+                assert app.tabs.select() == str(child if child.master == app.tabs else child.master)
+            app.render({"cols": [("Metrik", "text"), ("Bu dönem", "text"), ("Önceki dönem", "text"), ("Değişim", "delta")],
+                        "rows": [["Oturum", "120", "100", 20]], "summary": True})
+            for col in ("c1", "c2", "c3"):
+                assert app.tree.heading(col, "anchor") == app.tree.column(col, "anchor") == "center"
         finally:
             app.destroy()
         print("Portable package: sample CSV, offline Google discovery and Tk startup OK")

@@ -27,7 +27,7 @@ Alternatif olarak proje dizininde:
 python metrivue.py
 ```
 
-Site Sağlığı sekmesi Google hesabı, ücretli API veya pip kurulumu gerektirmez.
+Site Denetimi → Tek sayfa Google hesabı, ücretli API veya pip kurulumu gerektirmez.
 Üst çubuktaki Google'a Bağlan düğmesi isteğe bağlıdır.
 Google raporları için:
 
@@ -46,8 +46,19 @@ GitHub'a, AI araçlarına veya başka kullanıcılara yüklemeyin.
 ### Görünüm ve dil
 
 Üst çubukta tek site seçici, Google bağlantısı, TR/EN seçimi ve açık/koyu
-tema düğmesi bulunur. Sekmeler kısa isimlerle iş akışı sırasına dizilir;
-metrik kaynak seçimleri iki satırda düzenlenir. Ayarlar yerel
+tema düğmesi bulunur. Google kaynakları yüklendiğinde Site listesindeki
+`Google: …` öğesini seçerek profil oluşturabilir, GA4 ve AdSense kaynaklarını
+adlarıyla seçip doğrulayabilirsiniz. Eşleşmeler onay olmadan kaydedilmez.
+
+Beş ana sekme:
+- **Genel Bakış:** Öncelikli eylemler, kaynaklar, birleşik rapor ve rapor arşivi.
+- **Trafik:** Sayfa performansı, trafik kaybı (CSV), ayrıntılı 33 Google raporu.
+- **Site Denetimi:** Tek sayfa sağlık kontrolü veya çoklu URL teknik SEO taraması.
+- **Gelir:** AdSense politika kayıtları ve gelir kırılımları.
+- **Takip:** Tarama planı ve geçmiş değişiklikler.
+
+Ayrıntılı raporlar Markdown'a API'den alınan tüm satırlarla aktarılır;
+API sınırları, para birimleri ve eksiklikler ayrı notlanır. Ayarlar yerel
 `ui_settings.json` içinde hatırlanır. Site Sağlığı'nın bağımsız sürümünde
 eski tema düğmesi korunur. Metrivue'de tek ortak tema kullanılır.
 
@@ -94,7 +105,7 @@ sonuçlarını temizler, kaydedilen rapor ve geçmişi silmez.
 
 ### Birleşik sayfa analizi
 
-**Sayfa Analizi** sekmesinde açıkça eşleştirilmiş bir site profili seçin, Google
+**Trafik → Sayfa performansı** bölümünde açıkça eşleştirilmiş bir site profili seçin, Google
 hesabınızı bağlayın ve tarih aralığını girin. Metrikler ayrı kaynaklardan alınır:
 GA4 tam `pageLocation` ve görüntüleme, Search Console web araması sayfa istatistikleri,
 AdSense `PAGE_URL` ve tahmini gelir. AdSense sorgusunda kaydedilmiş site filtresi
@@ -116,7 +127,7 @@ gerçek gelir veya canlı teknik tarama içermez.
 ### AdSense Merkezi
 
 AdSense hesabı ve alan adı eşleştirilmiş siteyi seçin, Google'a bağlanın ve
-**AdSense Merkezi** sekmesinden tarih aralığı için raporları getirin.
+**Gelir** sekmesinden tarih aralığı için raporları getirin.
 Trafik kaynağı, tarayıcı ve işletim sistemi tahmini gelirleri ayrı ayrı gösterilir.
 Seçili dönem önceki eşit uzunluktaki dönemle karşılaştırılır; %30 veya üzeri
 düşüşte uyarı gösterilir. Eksik veri, farklı para birimi veya API uyarısı varsa
@@ -201,7 +212,7 @@ python metrivue.py --overview-demo
 
 ### Teknik SEO
 
-**Teknik SEO** sekmesinde site adresini girin, **URL'leri keşfet** ile robots.txt
+**Site Denetimi → Çoklu URL** bölümünde site adresini girin, **URL'leri keşfet** ile robots.txt
 içindeki sitemap bildirimi veya /sitemap.xml ve alt sitemap'leri okuyun.
 Başlangıç URL'si de listede kalır; isterseniz sadece onu seçebilirsiniz.
 Ctrl/Shift ile URL seçin veya **Tümünü seç** düğmesini kullanın.
@@ -229,7 +240,7 @@ python metrivue.py --seo-demo
 
 ### Trafik kaybını incele (pilot dalı)
 
-Uygulama açıldığında **Trafik kaybını incele** sekmesi görünür. İki eşit,
+**Trafik → Trafik kaybı (CSV)** bölümünü açın. İki eşit,
 çakışmayan tarih aralığına ait Search Console sayfa CSV'lerini seçin; ortak
 mülkü yazın ve filtrelerin ortak olduğunu onaylayın. **Tıklamaları karşılaştır**
 en büyük bilinen kaybı üste taşır. Eksik URL'ler sıfır değildir. **En çok
@@ -256,7 +267,7 @@ geçmiş veritabanına kaydedilmez.
 - SiteHealth motoru, CLI, JSON/metin, tema ve pano desteği.
 - GMetrics Desk'in 33 rapor tanımı, dönem kıyaslaması, filtreleri ve CSV/Markdown.
 - Search Console sayfa tablolarından seçili tam URL'yi Site Sağlığı'na aktar.
-  Site Sağlığı sekmesinde Denetle ile taramayı başlat.
+  Site Denetimi → Tek sayfa bölümünde Denetle ile taramayı başlat.
 - Metrikler ve en son teknik taramayı birlikte Markdown olarak kaydet.
   Farklı site/dönemlerin otomatik eşleştirildiği varsayılmaz.
 

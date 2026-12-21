@@ -367,3 +367,29 @@ Değişen akış: 7 Teknik SEO testi ve 1 SiteHealth bağlantı hatası testi ge
 İki teslim paketi birer kez: 17/17 SiteHealth; 79 başarılı + 1 ekran
 testi atlandı (toplam 96 başarılı). Windows paketi yayınlanması için
 tek derleme ve çevrimdışı paket kontrolü; gerçek Google metrik testi yok.
+
+
+## 2026-12-22 — Gerçek pilot geri bildirimleri: kullanım ve raporlar
+
+- Kullanıcı ekranında Google kaynak listesi (3 GA4, 3 Search Console, 1
+  AdSense hesabı) ve gerçek Metrikler tablosu görüldü; pilot raporunda 32
+  tablo sonuç, reklam birimi kırılımında Google boyut uyumsuzluğu vardı.
+  Gerçek panel değerleriyle birebir karşılaştırma henüz yapılmadı.
+- Beş ana sekme, varsayılan Genel Bakış ve önceki sekmelerin tüm işlevleri
+  alt bölümlerde. Sayfa bağlantıları yeni sekme düzeninde doğru bölümü açar.
+  Metrik/URL metinleri sola, dönem ve diğer sayısal değerler başlıklarıyla
+  aynı hizada ortalanır. Google mülkleri üst site listesinde görünür;
+  seçilen Search Console mülküyle yeni profil önerilir, GA4 ve AdSense
+  adları gösterilir; kullanıcı onayı gerekir.
+- Markdown'da 200 satır kesintisi kaldırıldı; API'den dönen satırlar
+  korunur. Para birimi bilgisi ve gerçek API uyarısı rapora eklenir;
+  parasal karşılaştırmada doğrulanamayan kur/birim eşleşmesi boş kalır.
+  Reklam birimi boyutu hatasında aynı site filtresiyle AD_UNIT_ID denenir;
+  başarısızsa hata açıkça belirtilir, tüm hesap kapsamına geçilmez.
+  GA4 kanal ayrımı bot tespiti değildir; ayrı sorgu toplamı farkı notlanır.
+  Mevcut erişilebilir HTTPS SC mülkü aynı önekte HTTP'ye tercih edilir;
+  farklı mülk veya kaydedilmiş profil otomatik değiştirilmez.
+- Odaklı 6/6, SiteHealth 17/17, diğer paket 85/86 (1 gerçek Tk testi
+  ekransız ortamda atlandı). Bu revizyonun gerçek Windows ve Google
+  hesabıyla kabulü, Google reklam birimi alternatifinin çalışması ve
+  gerçek tarama geçmişi doğrulanmadı. Main dalına alınmadı.

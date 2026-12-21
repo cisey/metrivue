@@ -96,7 +96,7 @@ class App(tk.Tk):
         bar = ttk.Frame(self, padding=(10, 6))
         bar.pack(fill="x")
         ttk.Label(bar, text="Site:").pack(side="left")
-        self.profile_combo = ttk.Combobox(bar, width=25, state="readonly")
+        self.profile_combo = ttk.Combobox(bar, width=32, state="readonly")
         self.profile_combo.pack(side="left", padx=6)
         self.profile_combo.bind("<<ComboboxSelected>>", self.select_profile)
         self.profile_button = ttk.Button(bar, text="Siteleri yönet", command=self.open_profiles)
@@ -116,33 +116,42 @@ class App(tk.Tk):
         self.tracking_notice = tk.StringVar(value="")
         ttk.Label(status_bar, textvariable=self.tracking_notice, style="Alert.TLabel").pack(side="right")
         self.tabs = ttk.Notebook(self)
-        self.health_tab = tk.Frame(self.tabs)
-        self.metrics_tab = ttk.Frame(self.tabs)
-        self.tabs.add(self.health_tab, text="Site Sağlığı")
-        self.tabs.add(self.metrics_tab, text="Metrikler")
-        self.traffic_tab = TrafficLossTab(self.tabs)
-        self.tabs.add(self.traffic_tab, text="Trafik Kaybı")
-        self.page_tab = PageAnalysisTab(self.tabs, self)
-        self.tabs.add(self.page_tab, text="Sayfa Analizi")
-        self.publisher_tab = PublisherTab(self.tabs, self)
-        self.tabs.add(self.publisher_tab, text="AdSense Merkezi")
-        self.technical_tab = TechnicalTab(self.tabs, self)
-        self.tabs.add(self.technical_tab, text="Teknik SEO")
         self.overview_tab = OverviewTab(self.tabs, self, _open_folder)
-        self.tabs.insert(0, self.overview_tab, text="Genel Bakış")
+        self.tabs.add(self.overview_tab, text="Genel Bakış")
+        self.traffic_group = ttk.Notebook(self.tabs)
+        self.tabs.add(self.traffic_group, text="Trafik")
+        self.page_tab = PageAnalysisTab(self.traffic_group, self)
+        self.traffic_group.add(self.page_tab, text="Sayfa performansı")
+        self.traffic_tab = TrafficLossTab(self.traffic_group)
+        self.traffic_group.add(self.traffic_tab, text="Trafik kaybı (CSV)")
+        self.metrics_tab = ttk.Frame(self.traffic_group)
+        self.traffic_group.add(self.metrics_tab, text="Ayrıntılı raporlar")
+        self.audit_group = ttk.Notebook(self.tabs)
+        self.tabs.add(self.audit_group, text="Site Denetimi")
+        self.health_tab = tk.Frame(self.audit_group)
+        self.audit_group.add(self.health_tab, text="Tek sayfa")
+        self.technical_tab = TechnicalTab(self.audit_group, self)
+        self.audit_group.add(self.technical_tab, text="Çoklu URL")
+        self.publisher_tab = PublisherTab(self.tabs, self)
+        self.tabs.add(self.publisher_tab, text="Gelir")
         self.tracking_tab = TrackingTab(self.tabs, self)
         self.tabs.add(self.tracking_tab, text="Takip")
-        for i, tab in enumerate((self.overview_tab, self.traffic_tab, self.page_tab, self.health_tab,
-                                  self.technical_tab, self.publisher_tab, self.metrics_tab, self.tracking_tab)):
-            self.tabs.insert(i, tab)
         self.tabs.pack(fill="both", expand=True)
         self.set_health_url = build_health_gui(self.health_tab, on_result=self.on_health_result)
         self.build_ui()
         self.apply_appearance()
         self.refresh_profile_selection(apply=bool(self.profile_store and self.profile_store.active))
-        self.tabs.select(self.traffic_tab)
+        self.tabs.select(self.overview_tab)
         self.update_profile_status()
         self.after(100, self.poll)
+
+    def open_section(self, target):
+        parent = target.master
+        if parent in (self.traffic_group, self.audit_group):
+            self.tabs.select(parent)
+            parent.select(target)
+        else:
+            self.tabs.select(target)
 
     def tr(self, text):
         return translate(text, self.ui_preferences["language"])
@@ -182,9 +191,9 @@ class App(tk.Tk):
             return False
         return self.profile_store is not None
 
-    def open_profiles(self):
+    def open_profiles(self, google_site=None):
         if self.profiles_available():
-            manage_profiles(self)
+            manage_profiles(self, google_site)
 
     def refresh_profile_selection(self, apply=False):
         store = self.profile_store
@@ -193,18 +202,32 @@ class App(tk.Tk):
             self.profile_button.config(state="disabled")
             self.profile_status.set("Site profilleri açılamadı: " + self.profile_error)
             return
-        self.profile_combo.config(values=[MANUAL] + sorted(store.profiles))
+        self.google_site_choices = {}
+        if self.connected:
+            for site in sorted(set(self.sites.values())):
+                if any(p["sc"] == site for p in store.profiles.values()):
+                    continue
+                label = "Google: " + site
+                while label in store.profiles:
+                    label = "+" + label
+                self.google_site_choices[label] = site
+        self.profile_combo.config(values=[MANUAL] + sorted(store.profiles) + list(self.google_site_choices))
         self.profile_combo.set(store.active or MANUAL)
         if apply:
             self.apply_profile()
-        elif not store.active:
-            self.profile_status.set("Manuel site seçimi")
+        else:
+            self.update_profile_status()
 
     def select_profile(self, event=None):
         if not self.profiles_available():
             self.refresh_profile_selection()
             return
         name = self.profile_combo.get()
+        if name in self.google_site_choices:
+            site = self.google_site_choices[name]
+            self.refresh_profile_selection()
+            self.open_profiles(site)
+            return
         try:
             self.profile_store.select(None if name == MANUAL else name)
         except (OSError, ValueError) as exc:
@@ -237,7 +260,9 @@ class App(tk.Tk):
             return
         profile = self.active_profile()
         if not profile:
-            self.profile_status.set(self.tr("Manuel site seçimi") + " · " + self.tr("Google bağlı" if self.connected else "Google bağlı değil"))
+            detail = (f" · GA4: {len(self.props)} · SC: {len(self.sites)} · AdSense: {len(self.accts)}"
+                      + self.tr(" · Üstteki Site listesinden Google mülkü seçin.") if self.connected else "")
+            self.profile_status.set(self.tr("Manuel site seçimi") + " · " + self.tr("Google bağlı" if self.connected else "Google bağlı değil") + detail)
             return
         if not self.connected:
             self.profile_status.set(self.tr("Google bağlı değil") + " · " + self.tr("Yerel mod"))
@@ -277,6 +302,8 @@ class App(tk.Tk):
         self.overview_tab.reset()
         self.update_profile_status()
         self.props, self.sites, self.accts, self.ad_sites = {}, {}, {}, {}
+        self.refresh_profile_selection()
+        self.profile_status.set(self.tr("Google kaynakları yükleniyor…"))
         for cb in (self.cb_prop, self.cb_site, self.cb_ad):
             cb.config(values=[NONE])
             cb.set(NONE)
@@ -296,7 +323,7 @@ class App(tk.Tk):
             messagebox.showinfo("URL yok", "Tam URL içeren Search Console sayfa raporunu seçin.")
             return
         if self.set_health_url(url):
-            self.tabs.select(self.health_tab)
+            self.open_section(self.health_tab)
         else:
             messagebox.showinfo("Denetim sürüyor", "Mevcut denetimin bitmesini bekleyin.")
 
@@ -403,9 +430,8 @@ class App(tk.Tk):
         ttk.Label(
             top,
             text=(
-                "Not: GSC seçiliyse ortak dönem 4 gün geriden biter; güncel özel aralıklar kabul edilmez. "
-                "'Trafik' menüsü yalnızca Analytics tablolarını etkiler: Temiz = Direct/Unassigned "
-                "(veya ayarlar.json excluded_channels) hariç."
+                "GSC seçiliyse ortak dönem 4 gün geriden biter. Trafik filtresi yalnızca GA4 raporlarını etkiler. "
+                "Direct/Unassigned ayrımı sezgiseldir; bot tespiti değildir."
             ),
             style="Muted.TLabel",
         ).pack(fill="x", anchor="w")
@@ -417,7 +443,10 @@ class App(tk.Tk):
         self.lb = tk.Listbox(left, width=28, exportselection=False, activestyle="none", font=("Segoe UI", 10))
         for n in self.names:
             self.lb.insert("end", n)
-        self.lb.pack(fill="both", expand=True)
+        scroll = ttk.Scrollbar(left, orient="vertical", command=self.lb.yview)
+        self.lb.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        self.lb.pack(side="left", fill="both", expand=True)
         self.lb.bind("<<ListboxSelect>>", self.on_select)
 
         right = ttk.Frame(body)
@@ -434,7 +463,7 @@ class App(tk.Tk):
         self.tree.tag_configure("up", foreground="#0a7d2c")
         self.tree.tag_configure("down", foreground="#c62828")
         self.var_count = tk.StringVar(value="")
-        ttk.Label(self.metrics_tab, textvariable=self.var_count).pack(anchor="w", padx=10, pady=(0, 6))
+        ttk.Label(self.metrics_tab, textvariable=self.var_count, wraplength=1100).pack(anchor="w", padx=10, pady=(0, 6))
         self.show_table(None)
 
     def _set_busy(self, busy):
@@ -536,13 +565,11 @@ class App(tk.Tk):
         self.tree.delete(*self.tree.get_children())
         self.tree["columns"] = ids
         for i, (lab, kind) in enumerate(cols):
-            self.tree.heading(ids[i], text=lab, command=lambda i=i: self.sort_by(i))
-            self.tree.column(
-                ids[i],
-                width=300 if kind == "text" else 125,
-                anchor="w" if kind == "text" else "e",
-                stretch=False,
-            )
+            is_label = kind == "text" and (not t.get("summary") or i == 0)
+            anchor = "w" if is_label else "center"
+            width = 300 if is_label else max(135, len(lab) * 8 + 24)
+            self.tree.heading(ids[i], text=lab, anchor=anchor, command=lambda i=i: self.sort_by(i))
+            self.tree.column(ids[i], width=width, anchor=anchor, stretch=is_label)
         di = next((i for i, c in enumerate(cols) if c[1] == "delta"), None)
         row_invert = t.get("row_invert")
         invert_all = t.get("invert_delta", False)
@@ -782,6 +809,7 @@ class App(tk.Tk):
                         self._auto_match_ad_site(hint)
 
             self.connected = True
+            self.refresh_profile_selection()
             self.update_profile_status()
             self._set_busy(False)
             self.var_status.set(
@@ -789,6 +817,7 @@ class App(tk.Tk):
                 f"{len(self.accts)} AdSense hesabı bulundu.{m[3]}"
             )
         elif kind == "importerr":
+            self.update_profile_status()
             self.var_status.set("Kütüphane hatası")
             if getattr(sys, "frozen", False):
                 messagebox.showerror("Paket hatası", "Taşınabilir paketin Google bileşenleri eksik. "
@@ -812,6 +841,7 @@ class App(tk.Tk):
                 return
             self._set_busy(False)
         elif kind == "fatal":
+            self.update_profile_status()
             self.var_status.set("Bağlantı hatası")
             self.connected = False
             self._set_busy(False)

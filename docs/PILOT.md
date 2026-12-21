@@ -15,12 +15,12 @@ Python kaynak sürümü veya Windows taşınabilir EXE kullanılabilir. Rust dal
    Alternatif: `metrivue.pyw`. İlk açılış Google oturumu gerektirmemeli.
 3. Açık/koyu tema ve TR/EN kontrol dilini değiştirin, yeniden açtığınızda
    tercihlerin hatırlandığını kontrol edin. EN çeviri önizlemesidir; bazı
-   dinamik sonuçlar Türkçe kalır. Trafik kaybı ve Genel Bakış sekmelerinde
+   dinamik sonuçlar Türkçe kalır. Trafik → Trafik kaybı (CSV) ve Genel Bakış bölümlerinde
    temsili örneği açın.
    Temsili trafik farkı, politika kaydı ve gelir düşüşü görünmeli.
 4. Genel Bakış → Markdown + HTML kaydet. Rapor kütüphanesinde iki dosya
    görünmeli; HTML tarayıcıda yerel olarak açılmalı, Markdown okunabilmeli.
-5. Kendi Blogger sitenizin URL'sini Teknik SEO'ya girin; sitemap keşfi
+5. Kendi Blogger sitenizin URL'sini Site Denetimi → Çoklu URL bölümüne girin; sitemap keşfi
    yapın ve önce yalnız birkaç URL seçin. Varsayılan istek bütçesini gerekirse
    azaltın. Tarama sonuçlarından bir HTTP durumu, canonical ve bağlantıyı
    elle kontrol edin. Gerçek siteye ait geçmiş yoksa önce/sonra iddiası yok.
@@ -31,10 +31,10 @@ Python kaynak sürümü veya Windows taşınabilir EXE kullanılabilir. Rust dal
    EXE paketinde gerekmez; OAuth JSON dosyasını EXE yanına koyun.
    README'deki OAuth masaüstü istemci kurulumunu kullanın. Secret/token
    dosyaları yalnız kendi bilgisayarınızda kalmalı.
-2. Üst çubuk → Google'a Bağlan. Siteleri yönet'de Blogger
-   sitenizi seçin, Google'ın döndürdüğü GA4 mülkü, Search Console URL/mülkü
+2. Üst çubuk → Google'a Bağlan. Kaynaklar yüklendikten sonra üstteki Site
+   listesinden Google mülkünü seçin (veya Siteleri yönet ile profil açın), Google'ın döndürdüğü GA4 mülkü, Search Console URL/mülkü
    ve AdSense hesabı/alan adını açıkça eşleştirin. Olmayan kaynak boş kalır.
-3. Sayfa Analizi ve AdSense Merkezi'nde güncel olmayan ama verisi tamamlanmış
+3. Trafik → Sayfa performansı ve Gelir sekmesinde güncel olmayan ama verisi tamamlanmış
    7 günlük bir dönem seçin. Bir sayfanın GSC tıklamasını ve önceki dönem
    AdSense gelirini aynı filtre ve tarih ile resmî panellerde karşılaştırın.
    Resmî politika kaydı yoksa bunun garanti olmadığını kontrol edin.

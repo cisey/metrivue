@@ -87,7 +87,7 @@ def parse_ga_response(resp, dims, dual=False, metric_names=None):
         notes.append("GA4 satır sınırı: sonuçlar eksik.")
     incomplete = len(notes) > int(bool(restricted))
     def result():
-        return ReportRows(notes, restricted, incomplete)
+        return ReportRows(notes, restricted, incomplete, currency=meta.get("currencyCode"))
     def metrics(row):
         return [None if i < len(names) and names[i] in restricted
                 else GoogleClient.tofloat(v.get("value"))
@@ -304,7 +304,13 @@ class GoogleClient:
                 row += [fmt(kind, pcl[i]), None if incomplete_report(*sources) else delta(cl[i], pcl[i])]
             rows.append(row)
             row_invert.append(lab in LOWER_IS_BETTER_LABELS)
-        return {"cols": cols, "rows": rows, "summary": True, "row_invert": row_invert, "notes": report_notes(*sources)}
+        notes = report_notes(*sources)
+        notes.append("Kanal ayrımı sezgiseldir; bot tespiti değildir. Ayrı GA4 sorguları ve tekil kullanıcılar toplanarak toplam üretilmez.")
+        if "sessions" in rep["mets"]:
+            i = rep["mets"].index("sessions")
+            if all(v[i] is not None for v in (allr, cl, bot)) and cl[i] + bot[i] != allr[i]:
+                notes.append("Filtreli oturum toplamı genel oturumla farklı; ayrı sonuçlar korunuyor, fark zorla düzeltilmedi.")
+        return {"cols": cols, "rows": rows, "summary": True, "row_invert": row_invert, "notes": notes}
 
     def ga_split_daily(self, prop, rng, excluded_channels=None, cache=None):
         """Günlük temiz ve şüpheli oturum tablosunu üretir."""
@@ -325,7 +331,7 @@ class GoogleClient:
             ("Şüpheli oturum", "int"),
             ("Şüpheli etkileşimli", "int"),
         ]
-        return {"cols": cols, "rows": rows, "notes": report_notes(cl, bot)}
+        return {"cols": cols, "rows": rows, "notes": report_notes(cl, bot) + ["Kanal ayrımı sezgiseldir; bot tespiti değildir."]}
 
     def sc_rows(self, site, rep, s, e):
         """Search Console verisini çeker."""
@@ -334,7 +340,7 @@ class GoogleClient:
         if rep["dims"]:
             body["dimensions"] = rep["dims"]
         resp = self.sc.searchanalytics().query(siteUrl=site, body=body).execute()
-        out = {}
+        out = ReportRows(["Search Console satır sınırına ulaşıldı; sonuçlar eksik olabilir."] if len(resp.get("rows", [])) >= 5000 else [], incomplete=len(resp.get("rows", [])) >= 5000)
         for r in resp.get("rows", []):
             key = tuple(
                 (k.upper() if d == "country" else k)
@@ -372,14 +378,17 @@ class GoogleClient:
             kw["orderBy"] = ["+" + rep["dims"][0]] if rep.get("order_dim") else ["-ESTIMATED_EARNINGS"]
         resp = self.ads.accounts().reports().generate(**kw).execute()
         notes = []
-        if resp.get("warnings"):
-            notes.append("AdSense API uyarısı; veri eksik olabilir.")
+        warnings = resp.get("warnings") or []
+        if warnings:
+            notes.extend("AdSense API uyarısı: " + " ".join(str(w).split())[:500] for w in warnings)
+        currencies = {h.get("currencyCode") for h in resp.get("headers", []) if h.get("currencyCode")}
+        currency = next(iter(currencies)) if len(currencies) == 1 else None
         if int(resp.get("totalMatchedRows", 0)) > len(resp.get("rows", [])):
             notes.append("AdSense satır sınırı: sonuçlar eksik.")
         from .publisher import recent_period
         if recent_period(e):
             notes.append("AdSense dönemi henüz tamamlanmamış olabilir; değişim gösterilmez.")
-        out = ReportRows(notes, incomplete=bool(notes))
+        out = ReportRows(notes, incomplete=bool(notes), currency=currency)
         nd = len(rep["dims"])
         if not nd:
             src = resp.get("totals", {}).get("cells") or (resp.get("rows") or [{}])[0].get("cells", [])
@@ -397,10 +406,26 @@ class GoogleClient:
         mets = rep.get("mets", AD_METS)
         specs = [(m[1], m[2]) for m in mets]
         labels = [DIML[d] for d in rep["dims"]]
-        cur = self.ad_rows(acct, rep, *rng, ad_site=ad_site)
+        def query(definition):
+            cur = self.ad_rows(acct, definition, *rng, ad_site=ad_site)
+            pv = self.ad_rows(acct, definition, *prev, ad_site=ad_site) if prev else None
+            return cur, pv
+        try:
+            cur, pv = query(rep)
+        except Exception as exc:
+            # Keep site filter intact. Try the documented stable ID dimension only
+            # for the actual unsupported-dimensions response observed in the pilot.
+            if rep["dims"] != ["AD_UNIT_NAME"] or getattr(getattr(exc, "resp", None), "status", None) != 400 or "combination" not in str(exc).lower() or "dimension" not in str(exc).lower():
+                raise
+            alternate = dict(rep, dims=["AD_UNIT_ID"])
+            try:
+                cur, pv = query(alternate)
+            except Exception as second:
+                return {"cols": [("Durum", "text")], "rows": [["Reklam birimi kırılımı seçili kapsamda alınamadı; site filtresi kaldırılmadı. " + short_err(second)]], "error": True}
+            labels = ["Reklam birimi kimliği"]
+            cur.notes += ("Ad birimi adı desteklenmedi; aynı site filtresiyle birim kimliği denendi.",)
         if cache is not None and rep["dims"] == ["DATE"]:
             cache["ad_daily"] = cur
-        pv = self.ad_rows(acct, rep, *prev, ad_site=ad_site) if prev else None
         return compose(rep, labels, specs, cur, pv)
 
     def make_combo(self, prop, acct, rng, ad_site=None, excluded_channels=None, cache=None, comparable_scope=False):
@@ -435,4 +460,4 @@ class GoogleClient:
             ("Kazanç (AdSense)", "money"),
             ("1000 temiz oturum başına kazanç", "money"),
         ]
-        return {"cols": cols, "rows": rows, "notes": report_notes(cl, bot, ad) + ([] if comparable_scope else ["Site kapsamı ve saat dilimi doğrulanmadı; gelir/oturum oranı gösterilmez."])}
+        return {"cols": cols, "rows": rows, "notes": report_notes(cl, bot, ad) + ([] if comparable_scope else ["Site kapsamı ve saat dilimi doğrulanmadı; gelir/oturum oranı gösterilmez."]) + ["AdSense para birimi: " + (getattr(ad, "currency", None) or "Bilinmiyor"), "Kanal ayrımı sezgiseldir; bot tespiti değildir."]}
