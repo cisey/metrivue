@@ -1,0 +1,393 @@
+# -*- coding: utf-8 -*-
+"""Google OAuth kimlik doğrulaması ve GA4 / Search Console / AdSense veri istemcisi."""
+
+import os
+
+from .config import (
+    AD_METS,
+    ALL_SITES,
+    DEFAULT_EXCLUDED_CHANNELS,
+    DIML,
+    LOWER_IS_BETTER_LABELS,
+    MS,
+    SCOPES,
+    SC_SPECS,
+    SECRET,
+    TOKEN,
+)
+from .formatting import compose, delta, fix_dim, fmt, short_err
+
+os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
+
+
+def get_creds(secret_path=SECRET, token_path=TOKEN):
+    """Google OAuth 2.0 kullanıcı kimlik bilgilerini yükler veya yeniler."""
+    import json
+    from google.auth.transport.requests import Request
+    from google.oauth2.credentials import Credentials
+    from google_auth_oauthlib.flow import InstalledAppFlow
+
+    creds = None
+    if os.path.exists(token_path):
+        try:
+            with open(token_path, "r", encoding="utf-8") as f:
+                saved = json.load(f).get("scopes") or []
+            if set(SCOPES) <= set(saved):
+                creds = Credentials.from_authorized_user_file(token_path, SCOPES)
+        except Exception:
+            creds = None
+    if creds and creds.valid:
+        return creds
+    if creds and creds.expired and creds.refresh_token:
+        try:
+            creds.refresh(Request())
+            with open(token_path, "w", encoding="utf-8") as f:
+                f.write(creds.to_json())
+            return creds
+        except Exception:
+            creds = None
+    if not os.path.exists(secret_path):
+        raise FileNotFoundError(
+            "client_secret.json bulunamadı. Şu klasörde olmalı:\n"
+            + os.path.dirname(secret_path)
+        )
+    flow = InstalledAppFlow.from_client_secrets_file(secret_path, SCOPES)
+    creds = flow.run_local_server(port=0, prompt="consent")
+    with open(token_path, "w", encoding="utf-8") as f:
+        f.write(creds.to_json())
+    return creds
+
+
+def parse_ga_response(resp, dims, dual=False):
+    """GA4 runReport yanıtını tek veya çift tarih aralığı sözlüklerine ayrıştırır."""
+    if not dual:
+        out = {}
+        for r in resp.get("rows", []):
+            dim_vals = r.get("dimensionValues", [])
+            key = tuple(fix_dim(d, v["value"]) for d, v in zip(dims, dim_vals))
+            out[key] = [float(v["value"]) for v in r.get("metricValues", [])]
+        return out
+
+    headers = [h.get("name") for h in resp.get("dimensionHeaders", [])]
+    dr_idx = headers.index("dateRange") if "dateRange" in headers else len(dims)
+
+    cur, prev = {}, {}
+    for r in resp.get("rows", []):
+        raw_vals = [v.get("value", "") for v in r.get("dimensionValues", [])]
+        dr_val = raw_vals[dr_idx] if dr_idx < len(raw_vals) else "cur"
+        rem_vals = [val for idx, val in enumerate(raw_vals) if idx != dr_idx]
+        key = tuple(fix_dim(d, v) for d, v in zip(dims, rem_vals))
+        mets = [float(v["value"]) for v in r.get("metricValues", [])]
+        if dr_val in ("prev", "date_range_1"):
+            prev[key] = mets
+        else:
+            cur[key] = mets
+    return cur, prev
+
+
+class GoogleClient:
+    """GA4, Search Console ve AdSense API çağrılarını yöneten istemci."""
+
+    def __init__(self, data=None, admin=None, sc=None, ads=None):
+        self.data = data
+        self.admin = admin
+        self.sc = sc
+        self.ads = ads
+
+    def connect(self, secret_path=SECRET, token_path=TOKEN):
+        """OAuth girişini yapar ve Google API servis istemcilerini başlatır."""
+        from googleapiclient.discovery import build
+
+        creds = get_creds(secret_path=secret_path, token_path=token_path)
+        self.data = build("analyticsdata", "v1beta", credentials=creds, cache_discovery=False)
+        self.admin = build("analyticsadmin", "v1beta", credentials=creds, cache_discovery=False)
+        self.sc = build("searchconsole", "v1", credentials=creds, cache_discovery=False)
+        self.ads = build("adsense", "v2", credentials=creds, cache_discovery=False)
+
+    def list_resources(self):
+        """Erişilebilir GA4 mülklerini, Search Console sitelerini ve AdSense hesap/sitelerini listeler."""
+        props = {}
+        sites = {}
+        accts = {}
+        ad_sites = {}
+        notes = []
+        errors = 0
+
+        try:
+            tok = None
+            while True:
+                kw = {"pageSize": 200}
+                if tok:
+                    kw["pageToken"] = tok
+                r = self.admin.accountSummaries().list(**kw).execute()
+                for a in r.get("accountSummaries", []):
+                    for p in a.get("propertySummaries", []):
+                        props[f'{p["displayName"]} ({p["property"].split("/")[-1]})'] = p["property"]
+                tok = r.get("nextPageToken")
+                if not tok:
+                    break
+        except Exception as ex:
+            errors += 1
+            notes.append("Analytics listesi alınamadı: " + short_err(ex))
+
+        try:
+            for s in self.sc.sites().list().execute().get("siteEntry", []):
+                if s.get("permissionLevel") != "siteUnverifiedUser":
+                    sites[s["siteUrl"]] = s["siteUrl"]
+        except Exception as ex:
+            errors += 1
+            notes.append("Search Console listesi alınamadı: " + short_err(ex))
+
+        try:
+            for a in self.ads.accounts().list().execute().get("accounts", []):
+                acct_name = a["name"]
+                label = f'{a.get("displayName", "AdSense")} ({acct_name.split("/")[-1]})'
+                accts[label] = acct_name
+                ad_sites[acct_name] = self._list_ad_sites(acct_name)
+        except Exception as ex:
+            errors += 1
+            notes.append("AdSense hesabı alınamadı: " + short_err(ex))
+
+        if errors == 3 and not (props or sites or accts):
+            raise RuntimeError("Google kaynakları listelenemedi:\n" + "\n".join(notes))
+
+        note_str = (" (" + "; ".join(notes) + ")") if notes else ""
+        return props, sites, accts, ad_sites, note_str
+
+    def _list_ad_sites(self, acct_name):
+        domains = set()
+        try:
+            tok = None
+            while True:
+                kw = {"parent": acct_name, "pageSize": 10000}
+                if tok:
+                    kw["pageToken"] = tok
+                resp = self.ads.accounts().sites().list(**kw).execute()
+                for site in resp.get("sites", []):
+                    dom = site.get("domain")
+                    if dom:
+                        domains.add(dom)
+                tok = resp.get("nextPageToken")
+                if not tok:
+                    break
+        except Exception:
+            return []
+        return sorted(domains)
+
+    @staticmethod
+    def mode_filter(mode, excluded_channels=None):
+        """Trafik modu için GA4 kanal filtresi üretir."""
+        channels = list(excluded_channels or DEFAULT_EXCLUDED_CHANNELS)
+        if not channels:
+            return None
+        flt = {
+            "filter": {
+                "fieldName": "sessionDefaultChannelGroup",
+                "inListFilter": {"values": channels},
+            }
+        }
+        if mode == 1:
+            return {"notExpression": flt}
+        if mode == 2:
+            return flt
+        return None
+
+    @staticmethod
+    def tofloat(x):
+        try:
+            return float(x)
+        except Exception:
+            return 0.0
+
+    def ga_rows(self, prop, rep, rng, prev=None, mode=0, excluded_channels=None):
+        """GA4 verisini tek veya çift dönemli runReport çağrısıyla çeker."""
+        dims, mets = rep["dims"], rep["mets"]
+        s, e = rng
+        date_ranges = [{"startDate": s.isoformat(), "endDate": e.isoformat(), "name": "cur"}]
+        dual = prev is not None
+        if dual:
+            ps, pe = prev
+            date_ranges.append({"startDate": ps.isoformat(), "endDate": pe.isoformat(), "name": "prev"})
+
+        body = {
+            "dateRanges": date_ranges,
+            "dimensions": [{"name": d} for d in dims],
+            "metrics": [{"name": m} for m in mets],
+            "limit": 10000 if dual else 5000,
+        }
+        flt = self.mode_filter(mode, excluded_channels=excluded_channels)
+        if flt:
+            body["dimensionFilter"] = flt
+        if dims:
+            if rep.get("order_dim"):
+                body["orderBys"] = [{"dimension": {"dimensionName": dims[0]}}]
+            else:
+                body["orderBys"] = [{"metric": {"metricName": mets[0]}, "desc": True}]
+
+        resp = self.data.properties().runReport(property=prop, body=body).execute()
+        parsed = parse_ga_response(resp, dims, dual=dual)
+        return parsed if dual else (parsed, None)
+
+    def make_ga(self, rep, prop, rng, prev, mode=0, excluded_channels=None, cache=None):
+        """GA4 rapor tanımından tablo üretir."""
+        if rep.get("special") == "split_summary":
+            return self.ga_split_summary(rep, prop, rng, prev, excluded_channels=excluded_channels)
+        if rep.get("special") == "split_daily":
+            return self.ga_split_daily(prop, rng, excluded_channels=excluded_channels, cache=cache)
+        labels = [DIML[d] for d in rep["dims"]]
+        specs = [MS[m] for m in rep["mets"]]
+        cur, pv = self.ga_rows(prop, rep, rng, prev=prev, mode=mode, excluded_channels=excluded_channels)
+        return compose(rep, labels, specs, cur, pv)
+
+    def ga_split_summary(self, rep, prop, rng, prev, excluded_channels=None):
+        """Temiz ve şüpheli trafik özet tablosunu üretir."""
+        specs = [MS[m] for m in rep["mets"]]
+        z = [0] * len(specs)
+        all_cur, _ = self.ga_rows(prop, rep, rng, mode=0, excluded_channels=excluded_channels)
+        cl_cur, cl_prev = self.ga_rows(prop, rep, rng, prev=prev, mode=1, excluded_channels=excluded_channels)
+        bot_cur, _ = self.ga_rows(prop, rep, rng, mode=2, excluded_channels=excluded_channels)
+
+        allr = all_cur.get((), z)
+        cl = cl_cur.get((), z)
+        bot = bot_cur.get((), z)
+        pcl = cl_prev.get((), z) if cl_prev is not None else None
+
+        cols = [
+            ("Metrik", "text"),
+            ("Temiz", "text"),
+            ("Şüpheli (Direct/Unassigned)", "text"),
+            ("Toplam", "text"),
+        ]
+        if pcl is not None:
+            cols += [("Temiz (önceki dönem)", "text"), ("Temiz değişim", "delta")]
+
+        rows = []
+        row_invert = []
+        for i, (lab, kind) in enumerate(specs):
+            row = [lab, fmt(kind, cl[i]), fmt(kind, bot[i]), fmt(kind, allr[i])]
+            if pcl is not None:
+                row += [fmt(kind, pcl[i]), delta(cl[i], pcl[i])]
+            rows.append(row)
+            row_invert.append(lab in LOWER_IS_BETTER_LABELS)
+        return {"cols": cols, "rows": rows, "summary": True, "row_invert": row_invert}
+
+    def ga_split_daily(self, prop, rng, excluded_channels=None, cache=None):
+        """Günlük temiz ve şüpheli oturum tablosunu üretir."""
+        rep = {"dims": ["date"], "mets": ["sessions", "engagedSessions"], "order_dim": True}
+        cl, _ = self.ga_rows(prop, rep, rng, mode=1, excluded_channels=excluded_channels)
+        bot, _ = self.ga_rows(prop, rep, rng, mode=2, excluded_channels=excluded_channels)
+        if cache is not None:
+            cache["ga_split_daily"] = (cl, bot)
+        rows = []
+        for k in sorted(set(cl) | set(bot)):
+            c = cl.get(k, [0, 0])
+            b = bot.get(k, [0, 0])
+            rows.append([k[0], c[0], c[1], b[0], b[1]])
+        cols = [
+            ("Tarih", "text"),
+            ("Temiz oturum", "int"),
+            ("Temiz etkileşimli", "int"),
+            ("Şüpheli oturum", "int"),
+            ("Şüpheli etkileşimli", "int"),
+        ]
+        return {"cols": cols, "rows": rows}
+
+    def sc_rows(self, site, rep, s, e):
+        """Search Console verisini çeker."""
+        body = {"startDate": s.isoformat(), "endDate": e.isoformat(), "rowLimit": 5000}
+        if rep["dims"]:
+            body["dimensions"] = rep["dims"]
+        resp = self.sc.searchanalytics().query(siteUrl=site, body=body).execute()
+        out = {}
+        for r in resp.get("rows", []):
+            key = tuple(
+                (k.upper() if d == "country" else k)
+                for d, k in zip(rep["dims"], r.get("keys", []))
+            )
+            out[key] = [r["clicks"], r["impressions"], r["ctr"], r["position"]]
+        return out
+
+    def make_sc(self, rep, site, rng, prev):
+        """Search Console rapor tanımından tablo üretir."""
+        labels = [DIML[d] for d in rep["dims"]]
+        cur = self.sc_rows(site, rep, *rng)
+        pv = self.sc_rows(site, rep, *prev) if prev else None
+        return compose(rep, labels, SC_SPECS, cur, pv)
+
+    def ad_rows(self, acct, rep, s, e, ad_site=None):
+        """AdSense verisini çeker; site seçiliyse OWNED_SITE_DOMAIN_NAME ile filtreler."""
+        mets = rep.get("mets", AD_METS)
+        kw = dict(
+            account=acct,
+            dateRange="CUSTOM",
+            startDate_year=s.year,
+            startDate_month=s.month,
+            startDate_day=s.day,
+            endDate_year=e.year,
+            endDate_month=e.month,
+            endDate_day=e.day,
+            metrics=[m[0] for m in mets],
+            reportingTimeZone="ACCOUNT_TIME_ZONE",
+        )
+        if ad_site and ad_site != ALL_SITES:
+            kw["filters"] = [f"OWNED_SITE_DOMAIN_NAME=={ad_site}"]
+        if rep["dims"]:
+            kw["dimensions"] = rep["dims"]
+            kw["orderBy"] = ["+" + rep["dims"][0]] if rep.get("order_dim") else ["-ESTIMATED_EARNINGS"]
+        resp = self.ads.accounts().reports().generate(**kw).execute()
+        out = {}
+        nd = len(rep["dims"])
+        if not nd:
+            src = resp.get("totals", {}).get("cells") or (resp.get("rows") or [{}])[0].get("cells", [])
+            vals = [c.get("value", "") for c in src]
+            if vals:
+                out[()] = [self.tofloat(x) for x in vals[-len(mets):]]
+            return out
+        for r in resp.get("rows", []):
+            cells = [c.get("value", "") for c in r.get("cells", [])]
+            out[tuple(cells[:nd])] = [self.tofloat(x) for x in cells[nd:]]
+        return out
+
+    def make_ad(self, rep, acct, rng, prev, ad_site=None, cache=None):
+        """AdSense rapor tanımından tablo üretir."""
+        mets = rep.get("mets", AD_METS)
+        specs = [(m[1], m[2]) for m in mets]
+        labels = [DIML[d] for d in rep["dims"]]
+        cur = self.ad_rows(acct, rep, *rng, ad_site=ad_site)
+        if cache is not None and rep["dims"] == ["DATE"]:
+            cache["ad_daily"] = cur
+        pv = self.ad_rows(acct, rep, *prev, ad_site=ad_site) if prev else None
+        return compose(rep, labels, specs, cur, pv)
+
+    def make_combo(self, prop, acct, rng, ad_site=None, excluded_channels=None, cache=None):
+        """GA4 günlük oturumları ile AdSense günlük kazancını birleştirir (önbellekten yararlanır)."""
+        if cache and "ga_split_daily" in cache:
+            cl_full, bot_full = cache["ga_split_daily"]
+            cl = {k: [v[0]] for k, v in cl_full.items()}
+            bot = {k: [v[0]] for k, v in bot_full.items()}
+        else:
+            rep = {"dims": ["date"], "mets": ["sessions"], "order_dim": True}
+            cl, _ = self.ga_rows(prop, rep, rng, mode=1, excluded_channels=excluded_channels)
+            bot, _ = self.ga_rows(prop, rep, rng, mode=2, excluded_channels=excluded_channels)
+
+        if cache and "ad_daily" in cache:
+            ad = cache["ad_daily"]
+        else:
+            ad = self.ad_rows(acct, {"dims": ["DATE"], "order_dim": True}, *rng, ad_site=ad_site)
+
+        rows = []
+        for k in sorted(set(cl) | set(bot) | set(ad)):
+            c = cl.get(k, [0])[0]
+            b = bot.get(k, [0])[0]
+            a = ad.get(k, [0] * len(AD_METS))
+            earn, pv = a[0], a[1]
+            rows.append([k[0], c, b, pv, earn, (earn / c * 1000) if c else None])
+        cols = [
+            ("Tarih", "text"),
+            ("Temiz oturum (GA)", "int"),
+            ("Şüpheli oturum (GA)", "int"),
+            ("Sayfa görüntüleme (AdSense)", "int"),
+            ("Kazanç (AdSense)", "money"),
+            ("1000 temiz oturum başına kazanç", "money"),
+        ]
+        return {"cols": cols, "rows": rows}

@@ -1,0 +1,27 @@
+# Gizli kimlik bilgileri, oturum token'lari ve kisisel ayarlar
+client_secret.json
+token.json
+ayarlar.json
+
+# Uretilen rapor ciktilari
+ciktilar/
+
+# Python ve test onbellekleri
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# Isletim sistemi dosyalari
+.DS_Store
+Thumbs.db
+
+# Local Metrivue data
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm

@@ -1,0 +1,668 @@
+# -*- coding: utf-8 -*-
+"""Tkinter masaüstü arayüzü."""
+
+import datetime as dt
+import os
+import queue
+import subprocess
+import sys
+import threading
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+
+from .config import (
+    AD_REPORTS,
+    ALL_SITES,
+    COMBO_NAME,
+    GA_REPORTS,
+    MODES,
+    NONE,
+    OUT,
+    RANGES,
+    REQ,
+    SC_REPORTS,
+    load_config,
+    save_config,
+)
+from .exporters import export_markdown_report, export_table_csv
+from .formatting import fmt, match_site_to_prop, prev_range, resolve_range, sanitize_filename, short_err
+from .google_api import GoogleClient
+from SiteHealth import build_gui as build_health_gui
+from .integration import scan_snapshot, combined_markdown, sc_row_url
+
+
+def _open_folder(path):
+    """Çıktı klasörünü işletim sisteminin dosya yöneticisinde açar."""
+    try:
+        if sys.platform == "win32":
+            os.startfile(path)
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", path])
+        else:
+            subprocess.Popen(["xdg-open", path])
+    except Exception:
+        pass
+
+
+class App(tk.Tk):
+    """Analytics Analiz Aracı ana penceresi."""
+
+    def __init__(self):
+        super().__init__()
+        self.title("Metrivue")
+        self.geometry("1360x790")
+        self.q = queue.Queue()
+        self.tables = {}
+        self.cur_table = None
+        self.cur_name = None
+        self.sort_state = {}
+        self.props = {}
+        self.sites = {}
+        self.accts = {}
+        self.ad_sites = {}
+        self.busy = False
+        self.connected = False
+        self.health_snapshot = None
+        self.tried_install = False
+        self.last_info = {}
+        self.cfg = load_config()
+        self.client = GoogleClient()
+        self.names = (
+            ["GA · " + r["name"] for r in GA_REPORTS]
+            + ["SC · " + r["name"] for r in SC_REPORTS]
+            + ["AD · " + r["name"] for r in AD_REPORTS]
+            + [COMBO_NAME]
+        )
+        self.tabs = ttk.Notebook(self)
+        self.health_tab = tk.Frame(self.tabs)
+        self.metrics_tab = ttk.Frame(self.tabs)
+        self.tabs.add(self.health_tab, text="Site Sağlığı")
+        self.tabs.add(self.metrics_tab, text="Metrikler ve Gelir")
+        self.tabs.pack(fill="both", expand=True)
+        self.set_health_url = build_health_gui(self.health_tab, on_result=self.on_health_result)
+        self.build_ui()
+        self.tabs.select(self.health_tab)
+        self.after(100, self.poll)
+
+    def on_health_result(self, url, mode, findings):
+        self.health_snapshot = scan_snapshot(url, mode, findings)
+
+    def connect_google(self):
+        if self.busy:
+            return
+        self.connected = False
+        self.props, self.sites, self.accts, self.ad_sites = {}, {}, {}, {}
+        for cb in (self.cb_prop, self.cb_site, self.cb_ad):
+            cb.config(values=[NONE])
+            cb.set(NONE)
+        self.cb_ad_site.config(values=[ALL_SITES])
+        self.cb_ad_site.set(ALL_SITES)
+        self._set_busy(True)
+        threading.Thread(target=self.init_worker, daemon=True).start()
+
+    def inspect_selected_url(self, event=None):
+        table = self.cur_table
+        selected = self.tree.selection()
+        if not selected or not table or table.get("error"):
+            return
+        idx = self.tree.index(selected[0])
+        url = sc_row_url(self.cur_name, table["cols"], table["rows"][idx])
+        if url is None:
+            messagebox.showinfo("URL yok", "Tam URL içeren Search Console sayfa raporunu seçin.")
+            return
+        if self.set_health_url(url):
+            self.tabs.select(self.health_tab)
+        else:
+            messagebox.showinfo("Denetim sürüyor", "Mevcut denetimin bitmesini bekleyin.")
+
+    def export_combined(self):
+        if self.busy or not self.tables or not self.health_snapshot:
+            messagebox.showinfo("Veri eksik", "Önce metrikleri ve bir site denetimini tamamlayın.")
+            return
+        if not messagebox.askyesno("Birleşik rapor", "Rapor farklı site ve dönem bilgileri içerebilir. Gelir ve URL verilerini paylaşmadan önce kontrol edin. Kaydedilsin mi?"):
+            return
+        path = filedialog.asksaveasfilename(defaultextension=".md", filetypes=[("Markdown", "*.md")], initialfile="metrivue_rapor.md")
+        if path:
+            try:
+                with open(path, "w", encoding="utf-8") as out:
+                    out.write(combined_markdown(self.tables, self.names, self.last_info, self.health_snapshot))
+                messagebox.showinfo("Kaydedildi", path)
+            except OSError as ex:
+                messagebox.showerror("Kayıt hatası", str(ex))
+
+    # ---------------- arayüz ----------------
+    def build_ui(self):
+        st = ttk.Style(self)
+        st.configure("Treeview", rowheight=24)
+        top = ttk.Frame(self.metrics_tab, padding=8)
+        top.pack(fill="x")
+
+        connection = ttk.Frame(top)
+        connection.pack(fill="x", pady=(0, 4))
+        self.btn_connect = ttk.Button(connection, text="Google'a Bağlan", command=self.connect_google)
+        self.btn_connect.pack(side="left")
+        ttk.Button(connection, text="Birleşik Markdown", command=self.export_combined).pack(side="left", padx=8)
+        ttk.Button(connection, text="Seçili URL'yi denetle", command=self.inspect_selected_url).pack(side="left")
+        r1 = ttk.Frame(top)
+        r1.pack(fill="x", pady=2)
+        ttk.Label(r1, text="Analytics sitesi:").pack(side="left")
+        self.cb_prop = ttk.Combobox(r1, width=32, state="readonly", values=[NONE])
+        self.cb_prop.set(NONE)
+        self.cb_prop.pack(side="left", padx=(4, 12))
+        self.cb_prop.bind("<<ComboboxSelected>>", self.on_prop_change)
+
+        ttk.Label(r1, text="Search Console sitesi:").pack(side="left")
+        self.cb_site = ttk.Combobox(r1, width=32, state="readonly", values=[NONE])
+        self.cb_site.set(NONE)
+        self.cb_site.pack(side="left", padx=(4, 12))
+        self.cb_site.bind("<<ComboboxSelected>>", self.on_site_change)
+
+        ttk.Label(r1, text="AdSense:").pack(side="left")
+        self.cb_ad = ttk.Combobox(r1, width=26, state="readonly", values=[NONE])
+        self.cb_ad.set(NONE)
+        self.cb_ad.pack(side="left", padx=(4, 12))
+        self.cb_ad.bind("<<ComboboxSelected>>", self.on_ad_change)
+
+        ttk.Label(r1, text="AdSense sitesi:").pack(side="left")
+        self.cb_ad_site = ttk.Combobox(r1, width=24, state="readonly", values=[ALL_SITES])
+        self.cb_ad_site.set(ALL_SITES)
+        self.cb_ad_site.pack(side="left", padx=4)
+
+        r2 = ttk.Frame(top)
+        r2.pack(fill="x", pady=2)
+        ttk.Label(r2, text="Tarih:").pack(side="left")
+        self.cb_range = ttk.Combobox(r2, width=14, state="readonly", values=RANGES)
+        saved_range = self.cfg.get("range", "Son 7 gün")
+        self.cb_range.set(saved_range if saved_range in RANGES else "Son 7 gün")
+        self.cb_range.pack(side="left", padx=(4, 8))
+        self.cb_range.bind("<<ComboboxSelected>>", self.on_range_change)
+
+        today = dt.date.today()
+        default_start = (today - dt.timedelta(days=7)).isoformat()
+        default_end = (today - dt.timedelta(days=1)).isoformat()
+        self.e_start = ttk.Entry(r2, width=11)
+        self.e_end = ttk.Entry(r2, width=11)
+        self.e_start.insert(0, self.cfg.get("start") or default_start)
+        self.e_end.insert(0, self.cfg.get("end") or default_end)
+        self.e_start.pack(side="left")
+        ttk.Label(r2, text=" → ").pack(side="left")
+        self.e_end.pack(side="left", padx=(0, 12))
+
+        self.var_cmp = tk.BooleanVar(value=self.cfg.get("compare", True))
+        ttk.Checkbutton(r2, text="Önceki dönemle karşılaştır", variable=self.var_cmp).pack(side="left", padx=8)
+        ttk.Label(r2, text="Trafik:").pack(side="left")
+        self.cb_mode = ttk.Combobox(r2, width=18, state="readonly", values=MODES)
+        mode_idx = self.cfg.get("mode", 0)
+        self.cb_mode.current(mode_idx if mode_idx in (0, 1, 2) else 0)
+        self.cb_mode.pack(side="left", padx=(4, 8))
+
+        self.btn_get = ttk.Button(r2, text="Getir", command=self.on_fetch, state="disabled")
+        self.btn_get.pack(side="left", padx=8)
+        self.btn_exp_md = ttk.Button(
+            r2, text="Hepsini tek dosyaya aktar (.md)", command=self.export_all, state="disabled"
+        )
+        self.btn_exp_md.pack(side="left", padx=4)
+        self.btn_exp_csv = ttk.Button(
+            r2, text="Bu tabloyu CSV kaydet", command=self.export_csv, state="disabled"
+        )
+        self.btn_exp_csv.pack(side="left", padx=4)
+        self.on_range_change()
+
+        self.var_status = tk.StringVar(value="Google bağlı değil — bağlanmak için düğmeye basın.")
+        self.lbl_status = tk.Label(
+            top, textvariable=self.var_status, anchor="w", font=("Segoe UI", 10, "bold"), fg="#444"
+        )
+        self.lbl_status.pack(fill="x", pady=(4, 0), anchor="w")
+        self.pbar = ttk.Progressbar(top, mode="determinate", maximum=100)
+        self.pbar.pack(fill="x", pady=(2, 2))
+        ttk.Label(
+            top,
+            text=(
+                "Not: Search Console verisi 2-3 gün geriden gelir. 'Son N gün' dünle biter. "
+                "'Trafik' menüsü yalnızca Analytics tablolarını etkiler: Temiz = Direct/Unassigned "
+                "(veya ayarlar.json excluded_channels) hariç."
+            ),
+            foreground="#777",
+        ).pack(fill="x", anchor="w")
+
+        body = ttk.Panedwindow(self.metrics_tab, orient="horizontal")
+        body.pack(fill="both", expand=True, padx=8, pady=8)
+        left = ttk.Frame(body)
+        body.add(left, weight=0)
+        self.lb = tk.Listbox(left, width=28, exportselection=False, activestyle="none", font=("Segoe UI", 10))
+        for n in self.names:
+            self.lb.insert("end", n)
+        self.lb.pack(fill="both", expand=True)
+        self.lb.bind("<<ListboxSelect>>", self.on_select)
+
+        right = ttk.Frame(body)
+        body.add(right, weight=1)
+        self.tree = ttk.Treeview(right, show="headings")
+        vsb = ttk.Scrollbar(right, orient="vertical", command=self.tree.yview)
+        hsb = ttk.Scrollbar(right, orient="horizontal", command=self.tree.xview)
+        self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        vsb.grid(row=0, column=1, sticky="ns")
+        hsb.grid(row=1, column=0, sticky="ew")
+        right.rowconfigure(0, weight=1)
+        right.columnconfigure(0, weight=1)
+        self.tree.tag_configure("up", foreground="#0a7d2c")
+        self.tree.tag_configure("down", foreground="#c62828")
+        self.var_count = tk.StringVar(value="")
+        ttk.Label(self.metrics_tab, textvariable=self.var_count).pack(anchor="w", padx=10, pady=(0, 6))
+        self.show_table(None)
+
+    def _set_busy(self, busy):
+        self.busy = busy
+        state = "disabled" if busy else "normal"
+        self.btn_connect.config(state=state)
+        self.btn_get.config(state="normal" if not busy and self.connected else "disabled")
+        self.btn_exp_md.config(state=state)
+        self.btn_exp_csv.config(state=state)
+
+    def on_range_change(self, *_):
+        label = self.cb_range.get()
+        if label == "Özel aralık":
+            self.e_start.config(state="normal")
+            self.e_end.config(state="normal")
+            return
+        try:
+            s, e = resolve_range(label)
+            self.e_start.config(state="normal")
+            self.e_end.config(state="normal")
+            self.e_start.delete(0, "end")
+            self.e_start.insert(0, s.isoformat())
+            self.e_end.delete(0, "end")
+            self.e_end.insert(0, e.isoformat())
+        except Exception:
+            pass
+        self.e_start.config(state="disabled")
+        self.e_end.config(state="disabled")
+
+    def _refresh_ad_sites(self, preferred=None):
+        acct = self.accts.get(self.cb_ad.get())
+        domains = self.ad_sites.get(acct, []) if acct else []
+        values = [ALL_SITES] + domains
+        self.cb_ad_site.config(values=values)
+        if preferred and preferred in values:
+            self.cb_ad_site.set(preferred)
+        else:
+            self.cb_ad_site.set(ALL_SITES)
+
+    def _auto_match_ad_site(self, hint):
+        acct = self.accts.get(self.cb_ad.get())
+        domains = self.ad_sites.get(acct, []) if acct else []
+        if not domains:
+            return
+        matched = match_site_to_prop(hint, domains)
+        if matched:
+            self.cb_ad_site.set(matched)
+
+    def on_prop_change(self, *_):
+        label = self.cb_prop.get()
+        if label == NONE:
+            return
+        matched_sc = match_site_to_prop(label, self.sites)
+        if matched_sc:
+            self.cb_site.set(matched_sc)
+        self._auto_match_ad_site(label)
+
+    def on_site_change(self, *_):
+        site_label = self.cb_site.get()
+        if site_label != NONE:
+            self._auto_match_ad_site(site_label)
+
+    def on_ad_change(self, *_):
+        self._refresh_ad_sites()
+        hint = self.cb_prop.get() if self.cb_prop.get() != NONE else self.cb_site.get()
+        if hint and hint != NONE:
+            self._auto_match_ad_site(hint)
+
+    def on_select(self, *_):
+        sel = self.lb.curselection()
+        if sel:
+            self.show_table(self.names[sel[0]])
+
+    # ---------------- tablo gösterimi ----------------
+    def show_table(self, name):
+        self.cur_name = name
+        t = self.tables.get(name) if name else None
+        self.cur_table = t
+        self.tree.delete(*self.tree.get_children())
+        if not t:
+            self.tree["columns"] = ("m",)
+            self.tree.heading("m", text="Mesaj")
+            self.tree.column("m", width=600, anchor="w")
+            self.tree.insert("", "end", values=("Henüz veri yok. Siteyi ve tarihi seçip 'Getir'e bas.",))
+            self.var_count.set("")
+            return
+        self.render(t)
+
+    def render(self, t):
+        cols = t["cols"]
+        ids = [f"c{i}" for i in range(len(cols))]
+        self.tree.delete(*self.tree.get_children())
+        self.tree["columns"] = ids
+        for i, (lab, kind) in enumerate(cols):
+            self.tree.heading(ids[i], text=lab, command=lambda i=i: self.sort_by(i))
+            self.tree.column(
+                ids[i],
+                width=300 if kind == "text" else 125,
+                anchor="w" if kind == "text" else "e",
+                stretch=False,
+            )
+        di = next((i for i, c in enumerate(cols) if c[1] == "delta"), None)
+        row_invert = t.get("row_invert")
+        invert_all = t.get("invert_delta", False)
+        for idx, r in enumerate(t["rows"]):
+            vals = [fmt(k, v) for (_, k), v in zip(cols, r)]
+            tag = ()
+            if di is not None and r[di] is not None and r[di] != 0:
+                is_inv = row_invert[idx] if (row_invert and idx < len(row_invert)) else invert_all
+                positive = r[di] > 0
+                if is_inv:
+                    positive = not positive
+                tag = ("up",) if positive else ("down",)
+            self.tree.insert("", "end", values=vals, tags=tag)
+        self.var_count.set(f"{len(t['rows'])} satır")
+
+    def sort_by(self, idx):
+        t = self.cur_table
+        if not t or t.get("error"):
+            return
+        cols = t["cols"]
+        if t.get("summary") and cols[idx][1] != "delta" and idx != 0:
+            return
+        rev = not self.sort_state.get((self.cur_name, idx), False)
+        self.sort_state[(self.cur_name, idx)] = rev
+
+        def key(r):
+            v = r[idx]
+            if v is None:
+                return (0, 0)
+            return (1, v.lower() if isinstance(v, str) else v)
+
+        t["rows"].sort(key=key, reverse=rev)
+        self.render(t)
+
+    # ---------------- Getir ----------------
+    def on_fetch(self):
+        if self.busy or not self.connected:
+            return
+        prop = self.props.get(self.cb_prop.get())
+        site = self.sites.get(self.cb_site.get())
+        acct = self.accts.get(self.cb_ad.get())
+        ad_site_label = self.cb_ad_site.get() if acct else ALL_SITES
+        ad_site = None if ad_site_label in ("", NONE, ALL_SITES) else ad_site_label
+        mode = self.cb_mode.current()
+        if not prop and not site and not acct:
+            messagebox.showinfo(
+                "Site seç",
+                "En az bir kaynak seçmelisin (Analytics, Search Console veya AdSense).",
+            )
+            return
+        try:
+            s, e = resolve_range(self.cb_range.get(), self.e_start.get(), self.e_end.get())
+        except Exception as ex:
+            messagebox.showerror("Tarih hatası", f"Tarih okunamadı: {ex}\nBiçim: 2026-10-19")
+            return
+        compare = self.var_cmp.get()
+        ps, pe = prev_range(s, e)
+        info = (
+            f"Dönem: {s} → {e}"
+            + (f"   |   Önceki: {ps} → {pe}" if compare else "")
+            + (f"   |   Trafik: {MODES[mode]}" if mode else "")
+        )
+        self.last_info = {
+            "s": s,
+            "e": e,
+            "ps": ps,
+            "pe": pe,
+            "compare": compare,
+            "prop": self.cb_prop.get(),
+            "site": self.cb_site.get(),
+            "ad": self.cb_ad.get(),
+            "ad_site": ad_site_label,
+            "mode": mode,
+        }
+        self.var_status.set(info)
+        self.cfg.update({
+            "prop": self.cb_prop.get(),
+            "site": self.cb_site.get(),
+            "ad": self.cb_ad.get(),
+            "ad_site": ad_site_label,
+            "mode": mode,
+            "range": self.cb_range.get(),
+            "compare": compare,
+        })
+        if self.cb_range.get() == "Özel aralık":
+            self.cfg["start"] = s.isoformat()
+            self.cfg["end"] = e.isoformat()
+        try:
+            save_config(self.cfg)
+        except Exception:
+            pass
+        self.tables = {}
+        self.show_table(None)
+        self._set_busy(True)
+        excluded_channels = self.cfg.get("excluded_channels")
+        threading.Thread(
+            target=self.fetch_worker,
+            args=(prop, site, acct, ad_site, mode, s, e, ps, pe, compare, info, excluded_channels),
+            daemon=True,
+        ).start()
+
+    def fetch_worker(self, prop, site, acct, ad_site, mode, s, e, ps, pe, compare, info, excluded_channels):
+        todo = []
+        if prop:
+            todo += [("GA · " + r["name"], "ga", r) for r in GA_REPORTS]
+        if site:
+            todo += [("SC · " + r["name"], "sc", r) for r in SC_REPORTS]
+        if acct:
+            todo += [("AD · " + r["name"], "ad", r) for r in AD_REPORTS]
+        if prop and acct:
+            todo.append((COMBO_NAME, "combo", {}))
+        cache = {}
+        for i, (name, kind, rep) in enumerate(todo, 1):
+            self.q.put(("progress", i - 1, len(todo), f"⏳ ÇEKİLİYOR {i}/{len(todo)}: {name}   |   {info}"))
+            try:
+                prev = (ps, pe) if (compare and rep.get("compare", True)) else None
+                if kind == "ga":
+                    t = self.client.make_ga(
+                        rep, prop, (s, e), prev, mode=mode,
+                        excluded_channels=excluded_channels, cache=cache,
+                    )
+                elif kind == "sc":
+                    t = self.client.make_sc(rep, site, (s, e), prev)
+                elif kind == "ad":
+                    t = self.client.make_ad(rep, acct, (s, e), prev, ad_site=ad_site, cache=cache)
+                else:
+                    t = self.client.make_combo(
+                        prop, acct, (s, e), ad_site=ad_site,
+                        excluded_channels=excluded_channels, cache=cache,
+                    )
+            except Exception as ex:
+                t = {"cols": [("Hata", "text")], "rows": [[short_err(ex)]], "error": True}
+            self.q.put(("table", name, t))
+        self.q.put(("done", info))
+
+    # ---------------- başlangıç ----------------
+    def init_worker(self):
+        try:
+            self.q.put((
+                "status",
+                "Google'a bağlanılıyor... (ilk seferde tarayıcı açılır, giriş yap ve izin ver)",
+            ))
+            self.client.connect()
+            props, sites, accts, ad_sites, note = self.client.list_resources()
+            self.q.put(("init", props, sites, note, accts, ad_sites))
+        except ImportError as ex:
+            self.q.put(("importerr", str(ex), sys.executable))
+        except Exception as ex:
+            self.q.put(("fatal", short_err(ex)))
+
+    def install_worker(self):
+        exe = sys.executable
+        if sys.platform == "win32" and exe.lower().endswith("pythonw.exe"):
+            cand = exe[:-len("pythonw.exe")] + "python.exe"
+            if os.path.exists(cand):
+                exe = cand
+        cmd = [exe, "-m", "pip", "install", "--upgrade"]
+        if os.path.exists(REQ):
+            cmd += ["-r", REQ]
+        else:
+            cmd += ["google-api-python-client", "google-auth-oauthlib", "google-auth-httplib2"]
+        kw = {"capture_output": True, "text": True}
+        if sys.platform == "win32":
+            kw["creationflags"] = 0x08000000
+        try:
+            r = subprocess.run(cmd, **kw)
+            if r.returncode != 0:
+                self.q.put(("fatal", "Kurulum başarısız:\n" + (r.stderr or r.stdout)[-600:]))
+                return
+        except Exception as ex:
+            self.q.put(("fatal", "Kurulum çalıştırılamadı: " + short_err(ex)))
+            return
+        import importlib
+        importlib.invalidate_caches()
+        self.init_worker()
+
+    # ---------------- kuyruk ----------------
+    def poll(self):
+        try:
+            while True:
+                self.handle(self.q.get_nowait())
+        except queue.Empty:
+            pass
+        self.after(100, self.poll)
+
+    def handle(self, m):
+        kind = m[0]
+        if kind == "status":
+            self.var_status.set(m[1])
+        elif kind == "init":
+            self.props, self.sites, self.accts, self.ad_sites = m[1], m[2], m[4], m[5]
+            self.cb_prop.config(values=[NONE] + sorted(self.props))
+            self.cb_site.config(values=[NONE] + sorted(self.sites))
+            self.cb_ad.config(values=[NONE] + sorted(self.accts))
+
+            p = self.cfg.get("prop")
+            if p in self.props:
+                self.cb_prop.set(p)
+            elif len(self.props) == 1:
+                self.cb_prop.set(next(iter(self.props)))
+
+            sv = self.cfg.get("site")
+            if sv in self.sites:
+                self.cb_site.set(sv)
+            elif self.cb_prop.get() != NONE:
+                self.on_prop_change()
+
+            av = self.cfg.get("ad")
+            if av in self.accts:
+                self.cb_ad.set(av)
+            elif len(self.accts) == 1:
+                self.cb_ad.set(next(iter(self.accts)))
+
+            self._refresh_ad_sites(preferred=self.cfg.get("ad_site"))
+            if not self.cfg.get("ad_site") and self.cb_ad.get() != NONE:
+                hint = self.cb_prop.get() if self.cb_prop.get() != NONE else self.cb_site.get()
+                if hint and hint != NONE:
+                    self._auto_match_ad_site(hint)
+
+            self.connected = True
+            self._set_busy(False)
+            self.var_status.set(
+                f"Hazır. {len(self.props)} Analytics sitesi, {len(self.sites)} Search Console sitesi, "
+                f"{len(self.accts)} AdSense hesabı bulundu.{m[3]}"
+            )
+        elif kind == "importerr":
+            self.var_status.set("Kütüphane hatası")
+            if self.tried_install:
+                messagebox.showerror(
+                    "Kütüphane hatası",
+                    "Kurulumdan sonra da yüklenemedi:\n" + m[1] + "\n\nKullanılan Python:\n" + m[2],
+                )
+            elif messagebox.askyesno(
+                "Kütüphane eksik",
+                "Bu uygulamanın kullandığı Python'da gerekli kütüphane yüklenemedi:\n"
+                + m[1]
+                + "\n\nKullanılan Python:\n"
+                + m[2]
+                + "\n\nŞimdi otomatik kurulsun mu? (1-2 dakika sürebilir)",
+            ):
+                self.tried_install = True
+                self.var_status.set("Kütüphaneler kuruluyor, bekle...")
+                threading.Thread(target=self.install_worker, daemon=True).start()
+                return
+            self._set_busy(False)
+        elif kind == "fatal":
+            self.var_status.set("Bağlantı hatası")
+            self.connected = False
+            self._set_busy(False)
+            messagebox.showerror("Bağlantı hatası", m[1])
+        elif kind == "progress":
+            self.pbar["maximum"] = m[2]
+            self.pbar["value"] = m[1]
+            self.var_status.set(m[3])
+            self.lbl_status.config(bg="#fff3cd", fg="#7a5d00")
+            self.btn_get.config(text="⏳ Çekiliyor...")
+            self.title(f"⏳ {m[1] + 1}/{m[2]} çekiliyor - Metrivue")
+        elif kind == "table":
+            self.tables[m[1]] = m[2]
+            if self.cur_name == m[1]:
+                self.show_table(m[1])
+        elif kind == "done":
+            self._set_busy(False)
+            self.btn_get.config(text="Getir")
+            self.var_status.set(m[1] + "   |   Bitti ✓")
+            self.pbar["value"] = self.pbar["maximum"]
+            self.lbl_status.config(bg="#d4edda", fg="#155724")
+            self.title("Metrivue")
+            if not self.cur_name or self.cur_name not in self.tables:
+                first = next((n for n in self.names if n in self.tables), None)
+                if first:
+                    self.lb.selection_clear(0, "end")
+                    self.lb.selection_set(self.names.index(first))
+                    self.show_table(first)
+
+    # ---------------- dışa aktarma ----------------
+    def export_csv(self):
+        if self.busy:
+            return
+        t = self.cur_table
+        if not t or t.get("error"):
+            messagebox.showinfo("Veri yok", "Önce 'Getir'e bas ve soldan geçerli bir tablo seç.")
+            return
+        os.makedirs(OUT, exist_ok=True)
+        default = sanitize_filename(
+            (self.cur_name or "tablo").replace(" · ", "_").replace(" ", "_").replace("/", "-"),
+            fallback="tablo",
+        ) + ".csv"
+        path = filedialog.asksaveasfilename(
+            initialdir=OUT, initialfile=default, defaultextension=".csv", filetypes=[("CSV", "*.csv")]
+        )
+        if not path:
+            return
+        export_table_csv(t, path)
+        messagebox.showinfo("Kaydedildi", path)
+
+    def export_all(self):
+        if self.busy:
+            return
+        if not self.tables:
+            messagebox.showinfo("Veri yok", "Önce 'Getir'e bas.")
+            return
+        path = export_markdown_report(self.tables, self.names, self.last_info, out_dir=OUT)
+        messagebox.showinfo(
+            "Kaydedildi",
+            "Rapor şuraya kaydedildi:\n"
+            + path
+            + "\n\nBu dosyayı bir yapay zeka aracına yükleyip soru sorabilirsin.",
+        )
+        _open_folder(OUT)
+
+
+def main():
+    """Uygulama giriş noktası."""
+    App().mainloop()
