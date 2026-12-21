@@ -89,6 +89,34 @@ python metrivue.py --adsense-demo
 
 [Temsili AdSense çıktısı](examples/adsense_merkezi_TEMSILI.txt).
 
+### Teknik SEO
+
+**Teknik SEO** sekmesinde site adresini girin, **URL'leri keşfet** ile robots.txt
+içindeki sitemap bildirimi veya /sitemap.xml ve alt sitemap'leri okuyun.
+Başlangıç URL'si de listede kalır; isterseniz sadece onu seçebilirsiniz.
+Ctrl/Shift ile URL seçin veya **Tümünü seç** düğmesini kullanın.
+**Seçili URL'leri denetle** HTTP durumunu, yönlendirme zincirini, canonical,
+title, description, H1 ve noindex sinyallerini; ham HTML'deki aynı host
+bağlantılarının HTTP sonuçlarını gösterir. 404/410 kırık bağlantı olarak
+işaretlenir; ağ hatası, robots engeli ve bütçe dışı URL bilinmiyor kalır.
+
+Bir işlem için varsayılan 100 HTTP isteği ve istekler arası 0,5 saniye
+bekleme ayarlanabilir. Yönlendirmeler ve robots.txt de bütçeye dahildir.
+İptal devam eden isteğin bitmesini bekler. Farklı hostlar, JavaScript ve
+harici bağlantılar taranmaz; robots.txt için Python standart kütüphanesinin
+yaklaşık değerlendirmesi kullanılır. Bu tam bir Google indeks denetimi değildir.
+Aynı profilin daha önce yüklenmiş gerçek Sayfa Analizi verisi varsa tam
+URL eşleşmesiyle tıklama ve tahmini gelir görünür, teknik öncelik eşitliğinde
+sıralamaya katılır. Eksik metrik bilinmiyor kalır.
+
+Google hesabı olmadan **Temsili örnek** veya:
+
+```sh
+python metrivue.py --seo-demo
+```
+
+[Temsili teknik SEO çıktısı](examples/teknik_seo_TEMSILI.txt).
+
 ### Trafik kaybını incele (pilot dalı)
 
 Uygulama açıldığında **Trafik kaybını incele** sekmesi görünür. İki eşit,

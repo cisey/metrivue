@@ -1,0 +1,72 @@
+import threading
+import unittest
+from decimal import Decimal
+
+from analytics_tool.technical import Crawl, demo, priority, scoped
+
+HOST = "https://pilot.example"
+
+
+class TechnicalTests(unittest.TestCase):
+    def test_demo_broken_and_redirect(self):
+        rows, notes, calls = demo()
+        self.assertEqual(calls, 7)
+        self.assertFalse(notes)
+        home = next(r for r in rows if r["url"] == HOST + "/")
+        self.assertTrue(any("Kırık bağlantı (404)" in msg for _, msg in home["issues"]))
+        old = next(r for r in rows if r["url"].endswith("/eski"))
+        self.assertEqual([code for _, code in old["chain"]], [301, 302, 200])
+        self.assertTrue(any("noindex" in msg for _, msg in old["issues"]))
+
+    def test_nested_sitemap_and_scope(self):
+        data = {
+            HOST + "/robots.txt": (200, {}, b"User-agent: *\nSitemap: https://pilot.example/index.xml"),
+            HOST + "/index.xml": (200, {}, b"<sitemapindex><sitemap><loc>https://pilot.example/child.xml</loc></sitemap><sitemap><loc>https://foreign.example/map.xml</loc></sitemap></sitemapindex>"),
+            HOST + "/child.xml": (200, {}, b"<urlset><url><loc>https://pilot.example/a</loc></url><url><loc>https://pilot.example/a?m=1</loc></url><url><loc>https://foreign.example/a</loc></url></urlset>"),
+        }
+        crawl = Crawl(HOST + "/", delay=0, transport=data.__getitem__)
+        urls, notes = crawl.discover()
+        self.assertEqual(urls, [HOST + "/", HOST + "/a", HOST + "/a?m=1"])
+        self.assertEqual(crawl.calls, 3)
+        self.assertIn("Kapsam dışı sitemap", notes[0])
+        self.assertIsNone(scoped(HOST, "https://pilot.example:8443/a"))
+        self.assertIsNone(scoped(HOST, "https://user@pilot.example/a"))
+
+    def test_redirect_and_robots(self):
+        seen = []
+        data = {HOST + "/robots.txt": (200, {}, b"User-agent: *\nDisallow: /private"),
+                HOST + "/a": (302, {"Location": "https://foreign.example/b"}, b""),
+                HOST + "/loop": (301, {"Location": "/loop"}, b"")}
+        def transport(url):
+            seen.append(url)
+            return data[url]
+        crawl = Crawl(HOST, delay=0, transport=transport)
+        self.assertIn("Kapsam dışı", crawl.audit(HOST + "/a")["error"])
+        self.assertIn("döngüsü", crawl.audit(HOST + "/loop")["error"])
+        self.assertIn("robots.txt", crawl.audit(HOST + "/private")["error"])
+        self.assertEqual(seen, [HOST + "/robots.txt", HOST + "/a", HOST + "/loop"])
+
+    def test_budget_and_unknown(self):
+        data = {HOST + "/robots.txt": (404, {}, b""),
+                HOST + "/": (200, {"Content-Type": "text/html"}, b'<html><a href="/yok">Link</a></html>')}
+        crawl = Crawl(HOST, budget=2, delay=0, transport=data.__getitem__)
+        row = crawl.audit(HOST + "/")
+        self.assertEqual(crawl.calls, 2)
+        self.assertIsNone(row["links"][0][1])
+        self.assertFalse(any("Kırık" in msg for _, msg in row["issues"]))
+        stop = threading.Event()
+        stop.set()
+        crawl = Crawl(HOST, delay=0, stop=stop, transport=data.__getitem__)
+        self.assertEqual(crawl.discover()[0], [HOST])
+        self.assertEqual(crawl.calls, 0)
+
+    def test_priority_exact_and_technical_first(self):
+        a, b, c = [{"url": HOST + suffix, "issues": [(level, "test")]}
+                   for suffix, level in (("/a", 3), ("/b", 3), ("/c", 1))]
+        metrics = {b["url"]: {"clicks": Decimal(5)}, c["url"]: {"clicks": Decimal(999)},
+                   a["url"] + "?m=1": {"clicks": Decimal(10000)}}
+        self.assertEqual(sorted((a, b, c), key=lambda row: priority(row, metrics)), [b, a, c])
+
+
+if __name__ == "__main__":
+    unittest.main()

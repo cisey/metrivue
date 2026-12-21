@@ -15,6 +15,10 @@ def main(argv=None):
         from analytics_tool.publisher import demo_output
         print(demo_output())
         return 0
+    if argv[1:] == ["--seo-demo"]:
+        from analytics_tool.technical import demo_output
+        print(demo_output())
+        return 0
     if len(argv) > 1:
         from SiteHealth import cli
         return cli(argv)

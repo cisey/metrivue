@@ -139,3 +139,28 @@ Resmî kaynaklar: [Politika listesi](https://developers.google.com/adsense/manag
 
 Sonraki geliştirme: sitemap ve teknik SEO önceliklendirme, kırık bağlantı ve
 yönlendirme kontrolü; gerçek hesap kabulünden bağımsız olarak ilerlenebilir.
+
+## 2026-12-21 — Teknik SEO
+
+- Ayrı Teknik SEO sekmesi: seçili site profili veya manuel URL ile robots.txt
+  sitemap bildirimi, /sitemap.xml, iç içe sitemap index ve gzip desteği.
+  Başlangıç URL'si her zaman seçilebilir; farklı hostlar kapsam dışında.
+- Kullanıcı seçimiyle toplu statik HTML denetimi: HTTP, yönlendirme zinciri
+  ve döngüleri, canonical/title/description/H1/noindex sinyalleri, iç bağlantı
+  sonuçları. 404/410 kırık olarak; engellenen, erişilemeyen veya taranmayan
+  hedefler bilinmiyor olarak gösterilir. Dış bağlantılar ve JS kapsam dışı.
+- Ayarlanabilir istek bütçesi (varsayılan 100), bekleme (varsayılan 0,5 sn),
+  iptal, işlem içi URL önbelleği ve boyut sınırı. Robots değerlendirmesi
+  stdlib robotparser ile yaklaşıktır; Googlebot davranışı iddia edilmez.
+- Bulgular sezgisel önem düzeyine göre sıralanır; gerçek Sayfa Analizi
+  yüklüyse aynı profil ve tam URL için tıklama/gelir değerleri de kullanılır.
+  Teknik tarama zamanı ayrı, temsili metrikler kullanılmaz.
+- Örnek: [teknik_seo_TEMSILI.txt](../examples/teknik_seo_TEMSILI.txt).
+  Odaklı test 5/5. İlk çalıştırmada kapsam dışı sitemap sayısına ilişkin
+  durum mesajı eksikti; giderildi. SiteHealth 17/17, etkilenen paket
+  düzeltme sonrası 49/49; toplam 66/66. CI başlatılmadı.
+- Gerçek Windows ekranı, canlı site taraması veya Google hesabı ile kabul
+  yapılmadı. Önceki gerçek pilot/teknik geçmiş kabulü de açık.
+
+Sonraki geliştirme: teknik bulgular, trafik ve gelir değişimlerini birleştiren
+genel bakış ve paylaşılabilir yerel raporlama. Otomatik zamanlama ayrı adım.

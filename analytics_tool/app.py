@@ -36,6 +36,7 @@ from .site_profiles import ProfileStore, MANUAL, resolve_resources
 from .site_profiles_ui import manage_profiles
 from .page_analysis_ui import PageAnalysisTab
 from .publisher_ui import PublisherTab
+from .technical_ui import TechnicalTab
 
 
 def _open_folder(path):
@@ -107,6 +108,8 @@ class App(tk.Tk):
         self.tabs.add(self.page_tab, text="Sayfa Analizi")
         self.publisher_tab = PublisherTab(self.tabs, self)
         self.tabs.add(self.publisher_tab, text="AdSense Merkezi")
+        self.technical_tab = TechnicalTab(self.tabs, self)
+        self.tabs.add(self.technical_tab, text="Teknik SEO")
         self.tabs.pack(fill="both", expand=True)
         self.set_health_url = build_health_gui(self.health_tab, on_result=self.on_health_result)
         self.build_ui()
@@ -161,6 +164,7 @@ class App(tk.Tk):
         self.traffic_tab.set_profile(profile)
         self.page_tab.reset()
         self.publisher_tab.reset()
+        self.technical_tab.reset(profile)
         self.tables = {}
         self.last_info = {}
         self.health_snapshot = None
