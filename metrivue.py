@@ -3,6 +3,29 @@ import sys
 
 def main(argv=None):
     argv = sys.argv if argv is None else argv
+    if argv[1:] == ["--portable-check"] and getattr(sys, "frozen", False):
+        from pathlib import Path
+        from analytics_tool.config import BASE
+        from analytics_tool.traffic_loss import demo_output
+        from analytics_tool.app import App
+        from google.auth.credentials import AnonymousCredentials
+        from googleapiclient.discovery import build
+        import google_auth_oauthlib.flow
+        import google_auth_httplib2
+        assert Path(BASE) == Path(sys.executable).resolve().parent
+        assert "TEMSİLİ" in demo_output()
+        for service, version in (("analyticsdata", "v1beta"), ("analyticsadmin", "v1beta"),
+                                 ("searchconsole", "v1"), ("adsense", "v2")):
+            build(service, version, credentials=AnonymousCredentials(),
+                  static_discovery=True, cache_discovery=False)
+        app = App()
+        try:
+            app.update_idletasks()
+            app.update()
+        finally:
+            app.destroy()
+        print("Portable package: sample CSV, offline Google discovery and Tk startup OK")
+        return 0
     if argv[1:] == ["--traffic-demo"]:
         from analytics_tool.traffic_loss import demo_output
         print(demo_output())

@@ -335,3 +335,13 @@ Resmî kaynaklar:
 https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/ResponseMetaData
 https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/MetricMetadata
 https://support.google.com/adsense/answer/88182?hl=tr
+
+## Windows taşınabilir pilot paketi
+
+Kullanıcı Python kurulu olmayan Windows bilgisayarda deneyecek. PyInstaller
+Windows x64 tek klasör paketi: EXE ve _internal birlikte tutulmalı.
+Gömülü örnekler ve Google istemci kütüphaneleri, ayrı yazılabilir yerel
+ayar/token konumu (EXE'nin yanındaki klasör), eksik kütüphanede pip
+çalıştırmama. Windows runner paket kontrolü çevrimdışı örnek CSV,
+Google keşif belgeleri ve Tk başlangıcını sınar; gerçek Windows kullanıcı
+kabulü ve OAuth/Google verileri hâlâ bekler. Ana dala birleşim yok.

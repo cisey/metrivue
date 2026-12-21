@@ -1,0 +1,54 @@
+name: Windows portable pilot
+
+on:
+  push:
+    branches: [pilot-onceligi]
+    paths:
+      - '.github/workflows/windows-portable.yml'
+      - 'metrivue.py'
+      - 'analytics_tool/**'
+      - 'SiteHealth.py'
+      - 'requirements.txt'
+      - 'examples/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: 'x64'
+      - name: Install build dependencies
+        run: python -m pip install -r requirements.txt pyinstaller==6.11.1
+      - name: Build standalone folder
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --clean --onedir --console --name Metrivue --add-data "examples:examples" --collect-data googleapiclient --collect-data certifi metrivue.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item LICENSE, README.md -Destination dist/Metrivue/
+          Copy-Item docs/PILOT.md -Destination dist/Metrivue/
+          Copy-Item -Recurse examples -Destination dist/Metrivue/
+      - name: Check packaged executable (offline)
+        shell: pwsh
+        run: |
+          $app = (Resolve-Path dist/Metrivue/Metrivue.exe).Path
+          Push-Location $env:RUNNER_TEMP
+          try {
+            & $app --portable-check
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally { Pop-Location }
+          Get-ChildItem dist/Metrivue -File -Recurse | Where-Object { $_.Name -match '^(token|client_secret|ayarlar|ui_settings|site_profiles)\.json$|\.sqlite3?$' } | Remove-Item -Force
+          Get-ChildItem dist/Metrivue -Directory -Filter ciktilar | Remove-Item -Recurse -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Metrivue-Windows-x64
+          path: dist/Metrivue/
+          if-no-files-found: error
+          retention-days: 30

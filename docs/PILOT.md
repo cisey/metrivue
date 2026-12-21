@@ -5,7 +5,11 @@ Python sürümü kullanılmalıdır. Rust dalları ve main değiştirilmeyecek.
 
 ## 1. Google hesabı olmadan (ilk açılış)
 
-1. GitHub'da `pilot-onceligi` dalını seçin; Code → Download ZIP ile indirin.
+1. Python yoksa [Windows portable pilot Actions](https://github.com/cisey/metrivue/actions/workflows/windows-portable.yml)
+   sayfasındaki başarılı pilot derlemesinden `Metrivue-Windows-x64` ZIP'ini
+   indirin, tamamını özel bir klasöre çıkarın ve `Metrivue.exe` açın.
+   `_internal` klasörü gereklidir; Python/pip kurulumu yoktur.
+   Kaynak sürüm için GitHub'da `pilot-onceligi` dalını seçin; Code → Download ZIP ile indirin.
    ZIP'i ayrı bir klasöre çıkarın (eski uygulamanın üzerine yazmayın).
 2. Python 3.9+ ve Tkinter kuruluysa `baslat.bat` dosyasına çift tıklayın.
    Alternatif: `metrivue.pyw`. İlk açılış Google oturumu gerektirmemeli.
@@ -23,7 +27,8 @@ Python sürümü kullanılmalıdır. Rust dalları ve main değiştirilmeyecek.
 
 ## 2. Kendi Google hesabınızla (birincil pilot)
 
-1. Google API paketi gerekiyorsa `kur.bat` çalıştırın.
+1. Kaynak sürümde Google API paketi gerekiyorsa `kur.bat` çalıştırın.
+   EXE paketinde gerekmez; OAuth JSON dosyasını EXE yanına koyun.
    README'deki OAuth masaüstü istemci kurulumunu kullanın. Secret/token
    dosyaları yalnız kendi bilgisayarınızda kalmalı.
 2. Üst çubuk → Google'a Bağlan. Siteleri yönet'de Blogger

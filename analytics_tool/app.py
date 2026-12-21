@@ -790,7 +790,10 @@ class App(tk.Tk):
             )
         elif kind == "importerr":
             self.var_status.set("Kütüphane hatası")
-            if self.tried_install:
+            if getattr(sys, "frozen", False):
+                messagebox.showerror("Paket hatası", "Taşınabilir paketin Google bileşenleri eksik. "
+                                     "ZIP dosyasını yeniden çıkarın.\n" + m[1])
+            elif self.tried_install:
                 messagebox.showerror(
                     "Kütüphane hatası",
                     "Kurulumdan sonra da yüklenemedi:\n" + m[1] + "\n\nKullanılan Python:\n" + m[2],

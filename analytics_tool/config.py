@@ -3,8 +3,10 @@
 
 import json
 import os
+import sys
 
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BASE = (os.path.dirname(os.path.abspath(sys.executable)) if getattr(sys, "frozen", False)
+        else os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SECRET = os.path.join(BASE, "client_secret.json")
 TOKEN = os.path.join(BASE, "token.json")
 CFG = os.path.join(BASE, "ayarlar.json")
