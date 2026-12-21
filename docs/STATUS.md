@@ -80,3 +80,35 @@ ertelendi; uzun vadeli planın site yönetimi adımına geçildi.
 
 Sıradaki geliştirme: ortak site profili üzerinde URL bazlı birleşik tablo;
 kaynak ve dönem kapsamı açık etiketlenmeli, tahmini eşleştirme kullanılmamalı.
+
+## 2026-12-21 — Birleşik sayfa analizi
+
+- Yeni Sayfa Analizi sekmesi: seçili profil ve tarih aralığı için üç bağımsız
+  Google kaynağı + tam URL'ye ait yerel teknik tarama. Kullanıcı açıkça
+  "Sayfaları getir" demeden Google sorgusu yapılmaz.
+- GA4: `pageLocation` / `screenPageViews` (tüm trafik); GSC: `page`, web araması
+  tıklama/gösterim/CTR/sıra; AdSense: `PAGE_URL` / `ESTIMATED_EARNINGS`, yalnız
+  seçili site filtresiyle. Para birimi yanıt başlığından gelir; AdSense
+  tahmini geliri GA geliriyle toplanmaz. Mevcut 33 rapora dokunulmadı.
+- Tam URL eşleşmesi; mobil/sorgulu adresler ve farklı hostlar ayrı,
+  yinelenen veya kapsam dışı satırlar atılır. Eksik veri bilinmiyor olarak
+  kalır; kaynak hataları diğer kaynakları engellemez. Sorgu başına 5.000
+  satır; kapsamın tam olduğu veya farklı kaynakların aynı saat dilimiyle
+  ölçtüğü iddia edilmez.
+- Teknik sonuçlar önceki pilot geçmişinden okunur, zaman açık gösterilir;
+  seçilen URL için isteğe bağlı tekil SiteHealth denetimi yapılabilir.
+  Temsili örnek canlı istek yapmaz veya geçmişe kaydedilmez.
+- Odaklı değişen akış: 5/5. Teslim paketleri birer kez: SiteHealth 17/17,
+  metrik/pilot/profil/sayfa analizi 39/39, toplam 56/56.
+- `python metrivue.py --page-demo` bir kez çalıştırıldı; çıktı:
+  [sayfa_analizi_TEMSILI.txt](../examples/sayfa_analizi_TEMSILI.txt).
+- Windows GUI, gerçek hesap izin/uyumlulukları, gerçek site ve geçmiş
+  kabulü henüz yapılmadı. Yeni GUI ortamı veya CI açılmadı.
+
+Resmi kaynaklar: [GA4 API şeması](https://developers.google.com/analytics/devguides/reporting/data/v1/api-schema),
+[GSC Search Analytics](https://developers.google.com/webmaster-tools/v1/searchanalytics),
+[AdSense boyutları](https://developers.google.com/adsense/management/reference/rest/v2/Dimension),
+[AdSense raporları](https://developers.google.com/adsense/management/reference/rest/v2/accounts.reports/generate).
+
+Sonraki adım: AdSense resmi politika sorunları ve genişletilmiş yayıncı raporları;
+gerçek Blogger kabulü ayrıca bekliyor.

@@ -1,0 +1,189 @@
+"""Single screen for source-separated URL reports and technical observations."""
+from datetime import date, timedelta
+from pathlib import Path
+import queue
+import threading
+import tkinter as tk
+from tkinter import ttk
+
+from .config import OUT
+from .page_analysis import collect, demo, period, row_values, NOTICE
+from .site_profiles import resolve_resources
+from .traffic_loss import inspect_url, remember_scan, technical_text
+
+HISTORY = Path(OUT) / "traffic_pilot.sqlite3"
+
+
+class PageAnalysisTab(ttk.Frame):
+    def __init__(self, parent, app):
+        super().__init__(parent, padding=10)
+        self.app = app
+        self.busy = False
+        self.sample = False
+        self.rows = []
+        self.currency = None
+        self.messages = queue.Queue()
+        today = date.today()
+        self.start = tk.StringVar(value=(today - timedelta(days=10)).isoformat())
+        self.end = tk.StringVar(value=(today - timedelta(days=4)).isoformat())
+        self.status = tk.StringVar(value="Site seçin ve Google'a bağlanın veya temsili örneği açın.")
+        ttk.Label(self, text="Birleşik sayfa analizi", font=("Segoe UI", 17, "bold")).pack(anchor="w")
+        controls = ttk.Frame(self)
+        controls.pack(fill="x", pady=6)
+        ttk.Label(controls, text="Başlangıç").pack(side="left")
+        ttk.Entry(controls, textvariable=self.start, width=12).pack(side="left", padx=4)
+        ttk.Label(controls, text="Bitiş").pack(side="left")
+        ttk.Entry(controls, textvariable=self.end, width=12).pack(side="left", padx=4)
+        self.load_button = ttk.Button(controls, text="Sayfaları getir", command=self.load)
+        self.load_button.pack(side="left", padx=6)
+        self.demo_button = ttk.Button(controls, text="Temsili örnek", command=self.example)
+        self.demo_button.pack(side="left", padx=4)
+        self.scan_button = ttk.Button(controls, text="Seçili URL'yi teknik denetle", command=self.scan, state="disabled")
+        self.scan_button.pack(side="left", padx=4)
+        ttk.Label(self, text=NOTICE, wraplength=1200).pack(fill="x", anchor="w", pady=4)
+        ttk.Label(self, textvariable=self.status, wraplength=1200).pack(fill="x", anchor="w", pady=4)
+        pane = ttk.Panedwindow(self, orient="vertical")
+        pane.pack(fill="both", expand=True)
+        frame = ttk.Frame(pane)
+        details = ttk.Frame(pane)
+        pane.add(frame, weight=3)
+        pane.add(details, weight=1)
+        cols = ("url", "clicks", "impressions", "ctr", "position", "views", "revenue", "http", "scanned")
+        labels = ("Tam URL", "GSC tıklama", "Gösterim", "CTR", "Ort. sıra", "GA4 görüntüleme",
+                  "AdSense tahmini gelir", "HTTP", "Tarama (UTC)")
+        self.tree = ttk.Treeview(frame, columns=cols, show="headings", height=10)
+        for col, label in zip(cols, labels):
+            self.tree.heading(col, text=label)
+            self.tree.column(col, width=410 if col == "url" else 190 if col == "scanned" else 130,
+                             stretch=False, anchor="w" if col in ("url", "scanned") else "e")
+        vs = ttk.Scrollbar(frame, orient="vertical", command=self.tree.yview)
+        hs = ttk.Scrollbar(frame, orient="horizontal", command=self.tree.xview)
+        self.tree.configure(yscrollcommand=vs.set, xscrollcommand=hs.set)
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        vs.grid(row=0, column=1, sticky="ns")
+        hs.grid(row=1, column=0, sticky="ew")
+        frame.columnconfigure(0, weight=1)
+        frame.rowconfigure(0, weight=1)
+        self.tree.bind("<<TreeviewSelect>>", self.show_detail)
+        ttk.Label(details, text="Seçili URL'nin teknik kaydı").pack(anchor="w")
+        self.detail = tk.Text(details, wrap="word", height=7, state="disabled")
+        scrollbar = ttk.Scrollbar(details, orient="vertical", command=self.detail.yview)
+        self.detail.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        self.detail.pack(fill="both", expand=True)
+        self.after(100, self.poll)
+
+    def detail_text(self, text):
+        self.detail.config(state="normal")
+        self.detail.delete("1.0", "end")
+        self.detail.insert("end", text)
+        self.detail.config(state="disabled")
+
+    def reset(self):
+        self.rows = []
+        self.sample = False
+        self.currency = None
+        self.tree.delete(*self.tree.get_children())
+        self.scan_button.config(state="disabled")
+        self.detail_text("")
+        self.status.set("Site değişti. Yeni sayfa raporunu getirin veya temsili örneği açın.")
+
+    def set_busy(self, busy):
+        self.busy = busy
+        self.app._set_busy(busy)
+        for button in (self.load_button, self.demo_button):
+            button.config(state="disabled" if busy else "normal")
+        self.scan_button.config(state="disabled" if busy or self.sample or not self.tree.selection() else "normal")
+
+    def render(self, selected=None):
+        self.tree.delete(*self.tree.get_children())
+        for i, row in enumerate(self.rows):
+            self.tree.insert("", "end", iid=str(i), values=row_values(row, self.currency))
+        if self.rows:
+            self.tree.selection_set(str(selected if selected is not None else 0))
+            self.show_detail()
+        else:
+            self.detail_text("")
+            self.scan_button.config(state="disabled")
+
+    def example(self):
+        if self.app.busy or self.busy:
+            return
+        self.rows, statuses, self.currency = demo()
+        self.sample = True
+        self.status.set("TEMSİLİ · 2026-11-08 – 2026-11-14 · Google ve canlı tarama yok.")
+        self.render()
+
+    def load(self):
+        if self.app.busy or self.busy:
+            return
+        profile = self.app.active_profile()
+        if not profile or not self.app.connected:
+            self.status.set("Önce bir site profili seçin ve Metrikler ve Gelir sekmesinden Google'a bağlanın.")
+            return
+        try:
+            start, end = period(self.start.get(), self.end.get())
+        except ValueError as exc:
+            self.status.set(str(exc))
+            return
+        access = resolve_resources(profile, self.app.props, self.app.sites, self.app.accts, self.app.ad_sites)
+        self.reset()
+        self.set_busy(True)
+        heading = f"{profile['name']} · {start} – {end} · Tüm GA4 trafiği, GSC web araması."
+        self.status.set(heading + " Raporlar alınıyor...")
+        def worker():
+            try:
+                rows, statuses, currency = collect(self.app.client, profile, access, start, end, HISTORY)
+                message = heading + " | " + " | ".join(f"{k}: {v}" for k, v in statuses.items())
+                self.messages.put(("data", rows, currency, message))
+            except Exception as exc:
+                self.messages.put(("error", f"Rapor alınamadı ({type(exc).__name__})."))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def show_detail(self, event=None):
+        selected = self.tree.selection()
+        if not selected:
+            return
+        row = self.rows[int(selected[0])]
+        self.scan_button.config(state="disabled" if self.sample or self.busy else "normal")
+        if row["scan"]:
+            self.detail_text(technical_text(row["scan"], sample=self.sample))
+        else:
+            self.detail_text("Bu URL için teknik tarama kaydı yok. " + ("Temsili veri." if self.sample else "İsterseniz denetleyin."))
+
+    def scan(self):
+        if self.sample or self.app.busy or self.busy or not self.tree.selection():
+            return
+        idx = int(self.tree.selection()[0])
+        url = self.rows[idx]["url"]
+        self.set_busy(True)
+        self.detail_text("Teknik denetim: " + url)
+        def worker():
+            record = inspect_url(url)
+            try:
+                previous = remember_scan(HISTORY, record)
+                text = technical_text(record, previous)
+            except Exception:
+                text = technical_text(record) + "\nKayıt geçmişi yerelde saklanamadı."
+            self.messages.put(("scan", idx, record, text))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def poll(self):
+        try:
+            result = self.messages.get_nowait()
+        except queue.Empty:
+            pass
+        else:
+            self.set_busy(False)
+            if result[0] == "data":
+                _, self.rows, self.currency, status = result
+                self.status.set(status)
+                self.render()
+            elif result[0] == "scan":
+                _, idx, record, text = result
+                self.rows[idx]["scan"] = record
+                self.render(selected=idx)
+                self.detail_text(text)
+            else:
+                self.status.set(result[1])
+        self.after(100, self.poll)

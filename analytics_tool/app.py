@@ -34,6 +34,7 @@ from .integration import scan_snapshot, combined_markdown, sc_row_url
 from .traffic_loss_ui import TrafficLossTab
 from .site_profiles import ProfileStore, MANUAL, resolve_resources
 from .site_profiles_ui import manage_profiles
+from .page_analysis_ui import PageAnalysisTab
 
 
 def _open_folder(path):
@@ -101,6 +102,8 @@ class App(tk.Tk):
         self.tabs.add(self.metrics_tab, text="Metrikler ve Gelir")
         self.traffic_tab = TrafficLossTab(self.tabs)
         self.tabs.add(self.traffic_tab, text="Trafik kaybını incele")
+        self.page_tab = PageAnalysisTab(self.tabs, self)
+        self.tabs.add(self.page_tab, text="Sayfa Analizi")
         self.tabs.pack(fill="both", expand=True)
         self.set_health_url = build_health_gui(self.health_tab, on_result=self.on_health_result)
         self.build_ui()
@@ -153,6 +156,7 @@ class App(tk.Tk):
         profile = self.active_profile()
         self.set_health_url(profile["url"] if profile else "", clear_result=True)
         self.traffic_tab.set_profile(profile)
+        self.page_tab.reset()
         self.tables = {}
         self.last_info = {}
         self.health_snapshot = None

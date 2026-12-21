@@ -44,6 +44,27 @@ raporu çalıştırılmaz. `site_profiles.json` yereldir, Git'e yüklenmez. Manu
 eski işleyişi ve temsili pilot örneğini korur. Site değişimi önceki ekran
 sonuçlarını temizler, kaydedilen rapor ve geçmişi silmez.
 
+### Birleşik sayfa analizi
+
+**Sayfa Analizi** sekmesinde açıkça eşleştirilmiş bir site profili seçin, Google
+hesabınızı bağlayın ve tarih aralığını girin. Metrikler ayrı kaynaklardan alınır:
+GA4 tam `pageLocation` ve görüntüleme, Search Console web araması sayfa istatistikleri,
+AdSense `PAGE_URL` ve tahmini gelir. AdSense sorgusunda kaydedilmiş site filtresi
+zorunludur. Tek bir kaynak hata verirse diğerleri korunur. API kapsamı/kotaları
+nedeniyle eksik satırlar sıfır sayılmaz; her kaynaktan en çok 5.000 satır getirilir.
+Para birimi AdSense başlığından okunur, bilinmiyorsa belirtilir. Farklı URL'ler
+(`?m=1` dahil) birleştirilmez. Teknik durum yerel pilot geçmişinin son kaydıdır;
+seçilen URL için ayrıca canlı denetim yapılabilir.
+
+Google hesabı olmadan **Temsili örnek** düğmesi veya:
+
+```sh
+python metrivue.py --page-demo
+```
+
+[Temsili uygulama çıktısı](examples/sayfa_analizi_TEMSILI.txt); gerçek Google hesabı,
+gerçek gelir veya canlı teknik tarama içermez.
+
 ### Trafik kaybını incele (pilot dalı)
 
 Uygulama açıldığında **Trafik kaybını incele** sekmesi görünür. İki eşit,
