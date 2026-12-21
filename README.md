@@ -33,6 +33,30 @@ Oturum ve ayarlar yerel dosyalarda tutulur. Eski uygulamanızdaki kayıtları si
 taşımaz veya otomatik içe aktarmaz. Kimlik bilgilerinizi veya gelir raporlarınızı
 GitHub'a, AI araçlarına veya başka kullanıcılara yüklemeyin.
 
+### Trafik kaybını incele (pilot dalı)
+
+Uygulama açıldığında **Trafik kaybını incele** sekmesi görünür. İki eşit,
+çakışmayan tarih aralığına ait Search Console sayfa CSV'lerini seçin; ortak
+mülkü yazın ve filtrelerin ortak olduğunu onaylayın. **Tıklamaları karşılaştır**
+en büyük bilinen kaybı üste taşır. Eksik URL'ler sıfır değildir. **En çok
+kayıp yaşayan URL'yi denetle** düğmesi tek URL için HTTP, robots meta,
+X-Robots-Tag ve canonical bilgilerini tarar. Başarılı HTTP gözlemleri yalnızca
+yerel `ciktilar/traffic_pilot.sqlite3` dosyasında tutulur. Gerçek önceki
+kayıt yoksa bu açıkça belirtilir. CSV'nin filtre ve tarih bilgileri
+kullanıcı beyanıdır; bu metadata CSV'den doğrulanmaz.
+
+**Temsili CSV örneğini göster** düğmesi dış ağa bağlanmadan örneği gösterir.
+Komut satırından aynı hesaplama ve temsili teknik yanıt:
+
+```sh
+python metrivue.py --traffic-demo
+```
+
+Gerçek çalıştırmadan üretilen [temsili çıktı](examples/trafik_sonuc_TEMSILI.txt)
+ve [önceki](examples/trafik_onceki_TEMSILI.csv) / [sonraki](examples/trafik_sonraki_TEMSILI.csv)
+CSV dosyaları depodadır. Temsili teknik cevap canlı site taraması değildir ve
+geçmiş veritabanına kaydedilmez.
+
 ### İşlevler
 
 - SiteHealth motoru, CLI, JSON/metin, tema ve pano desteği.

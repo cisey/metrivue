@@ -3,6 +3,10 @@ import sys
 
 def main(argv=None):
     argv = sys.argv if argv is None else argv
+    if argv[1:] == ["--traffic-demo"]:
+        from analytics_tool.traffic_loss import demo_output
+        print(demo_output())
+        return 0
     if len(argv) > 1:
         from SiteHealth import cli
         return cli(argv)

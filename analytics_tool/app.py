@@ -29,6 +29,7 @@ from .formatting import fmt, match_site_to_prop, prev_range, resolve_range, sani
 from .google_api import GoogleClient
 from SiteHealth import build_gui as build_health_gui
 from .integration import scan_snapshot, combined_markdown, sc_row_url
+from .traffic_loss_ui import TrafficLossTab
 
 
 def _open_folder(path):
@@ -78,10 +79,12 @@ class App(tk.Tk):
         self.metrics_tab = ttk.Frame(self.tabs)
         self.tabs.add(self.health_tab, text="Site Sağlığı")
         self.tabs.add(self.metrics_tab, text="Metrikler ve Gelir")
+        self.traffic_tab = TrafficLossTab(self.tabs)
+        self.tabs.add(self.traffic_tab, text="Trafik kaybını incele")
         self.tabs.pack(fill="both", expand=True)
         self.set_health_url = build_health_gui(self.health_tab, on_result=self.on_health_result)
         self.build_ui()
-        self.tabs.select(self.health_tab)
+        self.tabs.select(self.traffic_tab)
         self.after(100, self.poll)
 
     def on_health_result(self, url, mode, findings):

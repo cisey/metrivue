@@ -81,6 +81,7 @@ def fetch(url, timeout=20):
         elapsed = time.perf_counter() - t0
         hdr = r.headers
         final = r.geturl()
+        status = r.getcode()
     enc = (hdr.get("Content-Encoding") or "").strip().lower()
     size_compressed = len(raw)
     if "gzip" in enc:
@@ -97,7 +98,7 @@ def fetch(url, timeout=20):
     except LookupError:
         html = raw.decode("utf-8", "replace")
     return {
-        "html": html, "final": final, "hdr": hdr, "elapsed": elapsed,
+        "html": html, "final": final, "hdr": hdr, "elapsed": elapsed, "status": status,
         "size": len(raw), "size_compressed": size_compressed,
         "gzip": "gzip" in enc,
     }
@@ -307,6 +308,24 @@ def _header_values(hdr, name):
             return list(vals)
     val = hdr.get(name) if hasattr(hdr, "get") else None
     return [val] if val else []
+
+
+def indexing_signals(page, headers):
+    """Shared raw HTML and HTTP indexing signals (not Google's index decision)."""
+    robots = tuple(
+        f"{a.get('name', '').lower()}: {a.get('content', '')}"
+        for tag, a, _, _ in page.tags
+        if tag == "meta" and a.get("name", "").lower() in ("robots", "googlebot")
+    )
+    canonical = tuple(
+        a.get("href", "") for tag, a, _, _ in page.tags
+        if tag == "link" and "canonical" in a.get("rel", "").lower().split()
+    )
+    return {
+        "robots": robots,
+        "x_robots": tuple(_header_values(headers, "X-Robots-Tag")),
+        "canonical": canonical,
+    }
 
 
 def _parse_ads_txt(text):
@@ -561,14 +580,13 @@ def check(url, emit, mode="auto"):
     else:
         emit("warn", "No GA4 / Google tag found (another analytics may be used)")
 
+    signals = indexing_signals(P, r["hdr"])
     noindex_sources = []
-    for a in metas:
-        mname = a.get("name", "").lower()
-        if mname in ("robots", "googlebot"):
-            val = a.get("content", "")
-            if re.search(r"\b(?:noindex|none)\b", val, re.I):
-                noindex_sources.append(f"meta {mname}")
-    for val in _header_values(r["hdr"], "X-Robots-Tag"):
+    for directive in signals["robots"]:
+        name, _, val = directive.partition(":")
+        if re.search(r"\b(?:noindex|none)\b", val, re.I):
+            noindex_sources.append(f"meta {name}")
+    for val in signals["x_robots"]:
         if re.search(r"\b(?:noindex|none)\b", val, re.I):
             noindex_sources.append("X-Robots-Tag header")
     if noindex_sources:
@@ -817,7 +835,7 @@ def check(url, emit, mode="auto"):
         elif not is_article:
             emit("info", "No <h2> on this page (home/list page, normal)")
 
-    if any("canonical" in a.get("rel", "").lower() for a in links):
+    if signals["canonical"]:
         emit("ok", "canonical tag present")
     else:
         emit("warn", "No canonical tag (duplicate-content risk)")
