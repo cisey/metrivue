@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from .page_analysis import row_values, within_site
 from .technical import scoped
+from .index_inspection import NOTICE as INDEX_NOTICE, display as index_display
 
 NOTICE = ("Kaynaklar farklı tarih ve kapsamda olabilir; teknik durum, trafik veya gelir kaybının kesin nedeni değildir. "
           "Eksik veriler sıfır kabul edilmez. Öneriler sezgiseldir. Sayfa verileri kısmi olabilir. "
@@ -18,7 +19,7 @@ CTR_THRESHOLD = Decimal("0.02")
 LOSS_THRESHOLD = 1
 
 
-def build(profile, traffic=None, page=None, publisher=None, technical=None, health=None, sample=False):
+def build(profile, traffic=None, page=None, publisher=None, technical=None, health=None, sample=False, index_records=()):
     """Only explicit profile data, never merge different URLs or periods."""
     sources, actions, sections = [], [], []
     scans = {row["url"]: row for row in (technical or []) if scoped(profile["url"], row["url"])}
@@ -30,6 +31,11 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
 
     def permitted(url):
         return within_site(profile, url)
+
+    indexed = {r["url"]: r for r in index_records if not sample and r["property"] == profile["sc"] and permitted(r["url"])}
+    if indexed:
+        section("Google dizin durumu", INDEX_NOTICE, ("URL", "Mülk", "Sorgu UTC", "Google son tarama UTC", "Kapsam", "Değerlendirme", "Google canonical", "Bildirilen canonical"),
+                [(url, r["property"], r["fetched"], *(index_display(k, r["fields"].get(k)) for k in ("lastCrawlTime", "coverageState", "verdict", "googleCanonical", "userCanonical"))) for url, r in indexed.items()])
 
     if traffic and traffic["property"] == profile["sc"]:
         rows = [row for row in traffic["rows"] if permitted(row[0])]
@@ -48,6 +54,9 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
                 time = "TEMSİLİ" if sample else scan["scanned"]
                 evidence += f" | Aynı URL teknik bulgusu ({time}): " + "; ".join(
                     msg for _, msg in sorted(scan["issues"], key=lambda issue: -issue[0])[:3])
+            if url in indexed:
+                record = indexed[url]
+                evidence += " | Google dizin kaydı (" + record["fetched"] + "): " + index_display("coverageState", record["fields"].get("coverageState"))
             action(2, source, url, evidence,
                    "Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir.", caption)
     else:

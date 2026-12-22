@@ -66,6 +66,17 @@ Beş ana sekme:
 - **Site Denetimi:** Tek sayfa sağlık kontrolü veya çoklu URL teknik SEO taraması.
 - **Gelir:** AdSense politika kayıtları ve gelir kırılımları.
 - **Takip:** Tarama planı ve geçmiş değişiklikler.
+ 
+Trafik → Trafik kaybı veya Sayfa performansı bölümünde satır seçip
+**Google dizin durumu** ile kayıtlı Search Console durumunu inceleyin.
+Erişilebilir, onaylı profil mülkü gerekir; mevcut salt okunur OAuth izni yeterlidir.
+Her tıklama tek sorgu yapar, otomatik toplu sorgu yoktur. Google'ın son taraması,
+canonical seçimleri ve dizin durumu canlı teknik denetimden ayrı gösterilir.
+Sonuçlar oturum boyunca Genel Bakış raporuna dahil edilebilir; canlı indeks
+testi, indeksleme talebi veya geçmiş trafik kaybının kesin nedeni değildir.
+Tek sayfa denetiminde Türkçe görünüm ve metin/pano çıktıları genişletildi;
+JSON ve CLI özgün İngilizce bulguları korur.
+
 
 Ayrıntılı raporlar Markdown'a API'den alınan tüm satırlarla aktarılır;
 API sınırları, para birimleri ve eksiklikler ayrı notlanır. Ayarlar yerel

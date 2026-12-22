@@ -75,6 +75,7 @@ class App(tk.Tk):
         self.ad_sites = {}
         self.busy = False
         self.connected = False
+        self.index_records = {}
         self.health_snapshot = None
         self.tried_install = False
         self.last_info = {}
@@ -318,6 +319,7 @@ class App(tk.Tk):
         return True
 
     def clear_google_views(self):
+        self.index_records.clear()
         self.connected = False
         self.client = GoogleClient()
         self.props, self.sites, self.accts, self.ad_sites = {}, {}, {}, {}
@@ -839,6 +841,7 @@ class App(tk.Tk):
         if kind == "status":
             self.var_status.set(m[1])
         elif kind == "init":
+            self.index_records.clear()
             self.props, self.sites, self.accts, self.ad_sites = m[1], m[2], m[4], m[5]
             self.cb_prop.config(values=[NONE] + sorted(self.props))
             self.cb_site.config(values=[NONE] + sorted(self.sites))

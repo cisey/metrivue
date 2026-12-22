@@ -128,5 +128,5 @@ jobs:
           gh release create "$tag" Metrivue-Windows-x64.zip SHA256SUMS.txt \
             --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "Metrivue Windows x64 — Pilot (${GITHUB_SHA:0:7})" \
-            --notes "Konsolsuz grafik arayüz, ayrı Metrivue-CLI.exe ve yerel teşhis kaydı. ZIP'in tamamını çıkarın; Metrivue.exe'yi açın. _internal klasörünü koruyun. Gerçek kullanıcı ve Google metrik kabulü bekliyor. Ana dala birleştirilmedi."
+            --notes "Google dizin sorgusu, seçili URL denetimi, Türkçe rapor görünümü; konsolsuz grafik arayüz ve yerel teşhis kaydı. ZIP'in tamamını çıkarın; Metrivue.exe'yi açın. _internal klasörünü koruyun. Gerçek kullanıcı ve Google metrik kabulü bekliyor. Ana dala birleştirilmedi."
           gh release view "$tag" --json url,isPrerelease,assets

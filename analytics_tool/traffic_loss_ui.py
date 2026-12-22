@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog
 
 from .config import OUT
+from .index_inspection_ui import open_inspection
 from .traffic_loss import (
     SAMPLE_PREV, SAMPLE_CUR, SAMPLE_DATES, SAMPLE_PROPERTY, SCOPE_NOTICE,
     load_comparison, top_loss, inspect_url, sample_scan, remember_scan,
@@ -76,8 +77,10 @@ class TrafficLossTab(ttk.Frame):
         self.compare_button.pack(side="left")
         self.example_button = ttk.Button(actions, text="Temsili CSV örneğini göster", command=self.example)
         self.example_button.pack(side="left", padx=6)
-        self.scan_button = ttk.Button(actions, text="En çok kayıp yaşayan URL'yi denetle", state="disabled", command=self.scan)
+        self.scan_button = ttk.Button(actions, text="Seçili URL'yi teknik denetle", state="disabled", command=self.scan)
         self.scan_button.pack(side="left")
+        self.index_button = ttk.Button(actions, text="Google dizin durumu", command=self.index, state="disabled")
+        self.index_button.pack(side="left", padx=6)
         self.progress = ttk.Progressbar(self, mode="indeterminate")
         self.progress.pack(fill="x", pady=(0, 3))
         ttk.Label(self, textvariable=self.status, wraplength=1150).pack(fill="x", anchor="w", pady=(2, 4))
@@ -103,7 +106,7 @@ class TrafficLossTab(ttk.Frame):
         hs.grid(row=1, column=0, sticky="ew")
         table.columnconfigure(0, weight=1)
         table.rowconfigure(0, weight=1)
-        ttk.Label(detail, text="En çok kayıp yaşayan URL — teknik durum ve geçmiş").pack(anchor="w", pady=(5, 2))
+        ttk.Label(detail, text="Seçili URL — teknik durum ve geçmiş").pack(anchor="w", pady=(5, 2))
         self.detail = tk.Text(detail, height=8, wrap="word", state="disabled", font=("Segoe UI", 10))
         scrollbar = ttk.Scrollbar(detail, orient="vertical", command=self.detail.yview)
         self.detail.configure(yscrollcommand=scrollbar.set)
@@ -143,6 +146,7 @@ class TrafficLossTab(ttk.Frame):
         self.rows = []
         self.sample = False
         self.scan_button.config(state="disabled")
+        self.index_button.config(state="disabled")
         self.set_detail("Teknik denetim henüz yapılmadı.")
 
     def choose(self, i):
@@ -225,6 +229,13 @@ class TrafficLossTab(ttk.Frame):
             if first_item is None and delta is not None and delta < 0:
                 first_item = item
         self.first = top_loss(self.rows)
+        if self.rows:
+            self.scan_button.config(state="normal")
+        if self.rows:
+            if not self.sample:
+                self.index_button.config(state="normal")
+            if first_item is None:
+                self.tree.selection_set(self.tree.get_children()[0])
         prop, dates = self.loaded_scope
         self.status.set(("TEMSİLİ veri. " if self.sample else "") + f"{prop} · {dates[0]}–{dates[1]} / {dates[2]}–{dates[3]} · "
                         + str(len(self.rows)) + " URL. " + self.loaded_notice)
@@ -275,10 +286,18 @@ class TrafficLossTab(ttk.Frame):
                 self.results.put(("google_error", message))
         threading.Thread(target=worker, daemon=True).start()
 
-    def scan(self):
-        if self.busy or not self.first or (self.app and self.app.busy):
+    def index(self):
+        selection = self.tree.selection()
+        if not self.app or self.busy or self.sample or not selection or not self.loaded_scope:
             return
-        url = self.first[0]
+        url = self.tree.item(selection[0], "values")[0]
+        open_inspection(self.app, url, self.loaded_scope[0])
+
+    def scan(self):
+        selection = self.tree.selection()
+        if self.busy or not selection or (self.app and self.app.busy):
+            return
+        url = self.tree.item(selection[0], "values")[0]
         if self.sample:
             self.set_detail(technical_text(sample_scan(url), sample=True))
             return

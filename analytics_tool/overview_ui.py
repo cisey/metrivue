@@ -107,7 +107,8 @@ class OverviewTab(ttk.Frame):
         if not page.sample and page.loaded_caption:
             pg = dict(rows=page.rows, currency=page.currency, caption=page.loaded_caption)
         return build(profile, tr, pg, publisher.data if not publisher.sample else None,
-                     list(tech.results.values()) if not tech.sample else None, self.app.health_snapshot)
+                     list(tech.results.values()) if not tech.sample else None, self.app.health_snapshot,
+                     index_records=self.app.index_records.values())
 
     def refresh(self):
         if self.app.busy or self.app.traffic_tab.busy or self.app.set_health_url.is_busy():

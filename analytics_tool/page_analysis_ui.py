@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from .config import OUT
+from .index_inspection_ui import open_inspection
 from .page_analysis import collect, demo, period, row_values, NOTICE
 from .site_profiles import resolve_resources
 from .traffic_loss import inspect_url, remember_scan, technical_text
@@ -41,6 +42,10 @@ class PageAnalysisTab(ttk.Frame):
         self.demo_button.pack(side="left", padx=4)
         self.scan_button = ttk.Button(controls, text="Seçili URL'yi teknik denetle", command=self.scan, state="disabled")
         self.scan_button.pack(side="left", padx=4)
+        self.index_button = ttk.Button(controls, text="Google dizin durumu", command=self.index, state="disabled")
+        self.index_button.pack(side="left", padx=4)
+        self.progress = ttk.Progressbar(self, mode="indeterminate")
+        self.progress.pack(fill="x", pady=(0, 3))
         ttk.Label(self, text=NOTICE, wraplength=1200).pack(fill="x", anchor="w", pady=4)
         ttk.Label(self, textvariable=self.status, wraplength=1200).pack(fill="x", anchor="w", pady=4)
         pane = ttk.Panedwindow(self, orient="vertical")
@@ -54,9 +59,10 @@ class PageAnalysisTab(ttk.Frame):
                   "AdSense tahmini gelir", "HTTP", "Tarama (UTC)")
         self.tree = ttk.Treeview(frame, columns=cols, show="headings", height=10)
         for col, label in zip(cols, labels):
-            self.tree.heading(col, text=label)
+            anchor = "w" if col == "url" else "center"
+            self.tree.heading(col, text=label, anchor=anchor)
             self.tree.column(col, width=410 if col == "url" else 190 if col == "scanned" else 130,
-                             stretch=False, anchor="w" if col in ("url", "scanned") else "e")
+                             stretch=False, anchor=anchor)
         vs = ttk.Scrollbar(frame, orient="vertical", command=self.tree.yview)
         hs = ttk.Scrollbar(frame, orient="horizontal", command=self.tree.xview)
         self.tree.configure(yscrollcommand=vs.set, xscrollcommand=hs.set)
@@ -87,15 +93,18 @@ class PageAnalysisTab(ttk.Frame):
         self.loaded_caption = None
         self.tree.delete(*self.tree.get_children())
         self.scan_button.config(state="disabled")
+        self.index_button.config(state="disabled")
         self.detail_text("")
         self.status.set("Site değişti. Yeni sayfa raporunu getirin veya temsili örneği açın.")
 
     def set_busy(self, busy):
         self.busy = busy
         self.app._set_busy(busy)
+        self.progress.start(15) if busy else self.progress.stop()
         for button in (self.load_button, self.demo_button):
             button.config(state="disabled" if busy else "normal")
-        self.scan_button.config(state="disabled" if busy or self.sample or not self.tree.selection() else "normal")
+        for button in (self.scan_button, self.index_button):
+            button.config(state="disabled" if busy or self.sample or not self.tree.selection() else "normal")
 
     def render(self, selected=None):
         self.tree.delete(*self.tree.get_children())
@@ -107,6 +116,7 @@ class PageAnalysisTab(ttk.Frame):
         else:
             self.detail_text("")
             self.scan_button.config(state="disabled")
+            self.index_button.config(state="disabled")
 
     def example(self):
         if self.app.busy or self.busy:
@@ -147,11 +157,17 @@ class PageAnalysisTab(ttk.Frame):
         if not selected:
             return
         row = self.rows[int(selected[0])]
-        self.scan_button.config(state="disabled" if self.sample or self.busy else "normal")
+        for button in (self.scan_button, self.index_button):
+            button.config(state="disabled" if self.sample or self.busy else "normal")
         if row["scan"]:
             self.detail_text(technical_text(row["scan"], sample=self.sample))
         else:
             self.detail_text("Bu URL için teknik tarama kaydı yok. " + ("Temsili veri." if self.sample else "İsterseniz denetleyin."))
+
+    def index(self):
+        selected = self.tree.selection()
+        if selected and not self.sample and not self.busy:
+            open_inspection(self.app, self.rows[int(selected[0])]["url"])
 
     def scan(self):
         if self.sample or self.app.busy or self.busy or not self.tree.selection():

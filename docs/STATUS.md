@@ -426,3 +426,29 @@ tek derleme ve çevrimdışı paket kontrolü; gerçek Google metrik testi yok.
 - Odaklı 3/3, SiteHealth 17/17, diğer paket 93 başarılı + 1 ekran testi
   ekransız ortamda atlandı. Gerçek kullanıcının Windows açılışı ve canlı
   Google hesabı henüz doğrulanmadı. Main dalına birleştirme yok.
+
+ 
+## 2026-12-22 — Google dizin sorgusu ve denetim görünümü
+ 
+- Trafik kaybı ve sayfa performansında seçilen tam URL için tek tıklamayla
+  Search Console URL Inspection; yalnız erişilebilir açık profil mülkü ve
+  kapsam içi URL, mevcut readonly izni. Otomatik/toplu istek ve indeksleme
+  talebi yok; yeniden deneme yok. Son tarama, kapsam, değerlendirme,
+  canonical ve erişim durumları ayrı; eksik alan bilinmiyor.
+- Aynı mülk/tam URL için son başarılı oturum içi dizin kaydı Genel Bakış
+  Markdown/HTML ve trafik kaybı kanıtında gösterilir. Tarih ayrı, canlı
+  test veya kesin nedensellik iddiası yok. Oturum silince ve yeniden
+  bağlanınca kayıtlar temizlenir; diskte yeni dizin geçmişi yok.
+- Trafik kaybında seçili satır denetlenebilir (en büyük kayıp varsayılan);
+  sayfa performansında ilerleme göstergesi ve başlık/değer hizası.
+- Tek sayfa SiteHealth'in yaygın bulgularına Türkçe ekran, pano ve TXT
+  sunumu; dil değişince mevcut sonuç güncellenir. Ham CLI/JSON değişmez;
+  nadir bulgular ve ham hata ayrıntıları İngilizce kalabilir.
+- Odaklı 5/5; teslimde paketler birer kez: SiteHealth 17/17, diğer
+  98 başarılı + 1 gerçek Tk testi ekransız ortamda atlandı. Gerçek Google
+  indeks cevabı ve yeni Windows kullanıcı kabulü yapılmadı. Main değişmedi.
+ 
+Resmî referanslar:
+https://developers.google.com/webmaster-tools/v1/urlInspection.index/inspect
+https://developers.google.com/webmaster-tools/v1/urlInspection.index/UrlInspectionResult
+https://developers.google.com/webmaster-tools/limits

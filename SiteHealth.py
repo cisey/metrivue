@@ -994,6 +994,121 @@ def cli(argv):
 
 
 # ───────────────────────── GUI ─────────────────────────
+# Presentation only: preserve original findings for CLI, JSON and analysis.
+_HEALTH_TR = {
+    "── BASIC ──": "── TEMEL KONTROLLER ──",
+    "── SPEED ──": "── HIZ ──",
+    "── POLICY RISK (heuristic, not a verdict) ──": "── POLİTİKA RİSKİ (tahmini, resmî karar değil) ──",
+    "── POLICY RISK ──": "── POLİTİKA RİSKİ ──",
+    "── STRUCTURE / SEO ──": "── YAPI / SEO ──",
+    "Page type: article page": "Sayfa türü: makale",
+    "Page type: looks like a home/list page. Scan an article URL for content checks.": "Sayfa türü: ana sayfa/liste gibi görünüyor. İçerik kontrolleri için makale adresini denetleyin.",
+    "HTTPS in use": "HTTPS kullanılıyor",
+    "Site is not HTTPS": "Site HTTPS kullanmıyor",
+    "No viewport meta tag (broken on mobile)": "Viewport etiketi yok (mobil görünüm bozulabilir)",
+    "viewport correct (width=device-width)": "Viewport doğru (width=device-width)",
+    "html lang attribute missing (a11y/SEO)": "HTML dil etiketi eksik (erişilebilirlik/SEO)",
+    "No GA4 / Google tag found (another analytics may be used)": "Ham HTML'de GA4/Google etiketi bulunamadı; başka ölçüm aracı veya JavaScript kullanılabilir.",
+    "Google Tag Manager present but no GA4 ID (G-...) found": "Google Tag Manager var, ham HTML'de GA4 kimliği (G-...) bulunamadı.",
+    "No noindex": "noindex bulunmadı",
+    "<title> present": "<title> etiketi var",
+    "<title> missing": "<title> etiketi eksik",
+    "meta description present": "Meta açıklama var",
+    "meta description missing": "Meta açıklama eksik",
+    "No Open Graph tags (bad social previews)": "Open Graph etiketleri yok (sosyal medya önizlemeleri)",
+    "JSON-LD structured data present": "JSON-LD yapılandırılmış veri var",
+    "No JSON-LD structured data": "JSON-LD yapılandırılmış veri yok",
+    "All images have alt text": "Tüm görsellerde alternatif metin var",
+    "No images found on page": "Sayfada görsel bulunamadı",
+    "Blogger subdomain: ads.txt usually not required": "Blogger alt alan adı: ads.txt genellikle gerekli değil",
+    "adsbygoogle.js not found (no AdSense script). Fine if the site doesn't use AdSense.": "Ham HTML'de AdSense betiği bulunamadı; dinamik yükleniyor olabilir.",
+    "AdSense script URL looks fine": "AdSense betiğinin adresi uygun görünüyor",
+    "No ad unit (<ins>). Harmless if auto ads are on (they get injected after load).": "Reklam birimi (<ins>) yok; otomatik reklamlar sonradan yüklenebilir.",
+    "AdSense detected but mode is 'general' — skipping AdSense-specific checks.": "AdSense tespit edildi; genel modda AdSense kontrolleri atlanıyor.",
+    "ads.txt present with matching publisher ID": "ads.txt mevcut ve yayıncı kimliği eşleşiyor",
+    "ads.txt missing (URL returns an HTML page)": "ads.txt yok (adres HTML sayfası döndürüyor)",
+    "ads.txt present but no active google.com line": "ads.txt var ancak etkin google.com kaydı yok",
+    "ads.txt not found (404)": "ads.txt bulunamadı (404)",
+    "ads.txt could not be read (connection error, retry)": "ads.txt okunamadı (bağlantı hatası, tekrar deneyin)",
+    "Server does not send gzip (wasted traffic)": "Sunucu gzip sıkıştırması göndermiyor",
+    "Most images lack width/height/srcset (may cause layout shift)": "Çoğu görselde boyut bilgisi yok (yerleşim kayabilir)",
+    "Ad density not computed (no <ins> ad unit visible)": "Reklam yoğunluğu ölçülmedi (görünür <ins> reklam birimi yok)",
+    "Text length and ad density not measured on a home/list page. Scan an article URL.": "Ana sayfa/liste için metin uzunluğu ve reklam yoğunluğu ölçülmedi. Makale adresini denetleyin.",
+    "Skipped — site does not use AdSense (general mode). Use --mode adsense to force.": "Genel mod: AdSense tespit edilmediği için atlandı. İsterseniz AdSense modunu seçin.",
+    "One <h1> heading": "Bir adet <h1> başlığı var",
+    "No <h1> (heading hierarchy looks incomplete)": "<h1> yok (başlık hiyerarşisi eksik görünüyor)",
+    "No <h2> subheadings (SEO/structure)": "<h2> alt başlıkları yok (SEO/yapı)",
+    "No <h2> on this page (home/list page, normal)": "Bu sayfada <h2> yok (ana sayfa/liste için normal)",
+    "canonical tag present": "Canonical etiketi var",
+    "No canonical tag (duplicate-content risk)": "Canonical etiketi yok (yinelenen içerik riski)",
+    "robots.txt blocks Googlebot (Disallow: /)": "robots.txt Googlebot'u engelliyor (Disallow: /)",
+    "robots.txt blocks the whole site (Disallow: /)": "robots.txt tüm siteyi engelliyor (Disallow: /)",
+    "robots.txt does not block the site": "robots.txt tüm siteyi engellemiyor",
+    "robots.txt missing (nothing blocked either)": "robots.txt bulunamadı",
+    "robots.txt could not be read (connection error, retry)": "robots.txt okunamadı (bağlantı hatası, tekrar deneyin)",
+    "★ SPEED SCORE: NOT MEASURED — page could not be opened": "★ HIZ PUANI: ÖLÇÜLEMEDİ — sayfa açılamadı",
+    "★ POLICY RISK: NOT MEASURED — page could not be opened": "★ POLİTİKA RİSKİ: ÖLÇÜLEMEDİ — sayfa açılamadı",
+    "★ POLICY RISK: SKIPPED — general mode": "★ POLİTİKA RİSKİ: ATLANDI — genel mod",
+    "★ POLICY RISK: N/A — no AdSense detected": "★ POLİTİKA RİSKİ: DEĞERLENDİRİLMEDİ — AdSense tespit edilmedi",
+    "★ POLICY RISK: NOT MEASURED — home/list page, scan an article URL": "★ POLİTİKA RİSKİ: ÖLÇÜLMEDİ — makale adresini denetleyin",
+    "★ POLICY RISK: N/A": "★ POLİTİKA RİSKİ: DEĞERLENDİRİLMEDİ",
+    **{f"★ POLICY RISK: {en} (heuristic)": f"★ POLİTİKA RİSKİ: {tr} (tahmini)" for en, tr in (("HIGH", "YÜKSEK"), ("MEDIUM", "ORTA"), ("LOW", "DÜŞÜK"))},
+}
+_HEALTH_PATTERNS = (
+    (r"→ Redirected: (.*)", r"→ Yönlendirildi: \1"),
+    (r"Mode: (.*)", r"Mod: \1"),
+    (r"✖ Could not open page: (.*)", r"✖ Sayfa açılamadı: \1"),
+    (r"✖ Unexpected error: (.*)", r"✖ Beklenmeyen hata: \1"),
+    (r"✖ SSL certificate invalid: (.*)", r"✖ SSL sertifikası doğrulanamadı: \1"),
+    (r"SSL certificate could not be read: (.*)", r"SSL sertifikası okunamadı: \1"),
+    (r"SSL certificate valid until (.*?) \((\d+) days left\)", r"SSL sertifikası \1 tarihine kadar geçerli (\2 gün kaldı)"),
+    (r"SSL issued to: (.*?); issuer: (.*)", r"SSL sahibi: \1; sağlayıcı: \2"),
+    (r"✖ SSL certificate EXPIRED \((\d+) days ago\).*", r"✖ SSL sertifikasının süresi \1 gün önce dolmuş"),
+    (r"(?:✖ )?SSL certificate expires in (\d+) day\(s\) \((.*?)\).*", r"SSL sertifikası \2 tarihinde sona eriyor (\1 gün)"),
+    (r"SSL certificate expires in (\d+) days \((.*?)\).*", r"SSL sertifikası \2 tarihinde sona eriyor (\1 gün)"),
+    (r"html lang attribute present: (.*)", r"HTML dil etiketi: \1"),
+    (r"viewport has fixed width: (.*)", r"Viewport sabit genişlikte: \1"),
+    (r"Publisher ID found: (.*)", r"Yayıncı kimliği bulundu: \1"),
+    (r"GA4 tag present: (.*)", r"GA4 etiketi bulundu: \1"),
+    (r"AdSense script URL broken: (.*)", r"AdSense betik adresi hatalı: \1"),
+    (r"(\d+) ad unit\(s\) found on page", r"Sayfada \1 reklam birimi bulundu"),
+    (r"Page has 'noindex' \((.*?)\) — hidden from Google", r"Sayfada noindex var (\1); indekslemeyi engelleyebilir"),
+    (r"Title too long \((\d+) chars, ~60 recommended\): (.*)", r"Başlık uzun (\1 karakter, yaklaşık 60 önerilir): \2"),
+    (r"Open Graph tags present \((\d+)\)", r"Open Graph etiketleri var (\1)"),
+    (r"(\d+/\d+) images missing alt text.*", r"\1 görselde alternatif metin eksik"),
+    (r"Page download time \(median (.*?)s; samples: (.*?); from your connection, rough estimate\)", r"Sayfa indirme süresi (medyan \1 sn; örnekler: \2; bağlantınızdan yaklaşık ölçüm)"),
+    (r"Compression on: HTML (.*)", r"Sıkıştırma açık: HTML \1"),
+    (r"HTML too large \((.*?)\)", r"HTML çok büyük (\1)"),
+    (r"HTML large \((.*?)\)", r"HTML büyük (\1)"),
+    (r"Page cache setting: (.*?) \(usually fine for HTML\)", r"Sayfa önbellek ayarı: \1 (HTML için genellikle uygun)"),
+    (r"Few render-blocking resources \((\d+)\)", r"Sayfa oluşturmayı engelleyen kaynak az (\1)"),
+    (r"(\d+) render-blocking resources .*", r"\1 oluşturmayı engelleyen kaynak; async/defer değerlendirin"),
+    (r"High request count \((.*?)\)", r"İstek sayısı yüksek (\1)"),
+    (r"Request count a bit high \((.*?)\)", r"İstek sayısı biraz yüksek (\1)"),
+    (r"Request count reasonable \((.*?)\)", r"İstek sayısı makul (\1)"),
+    (r"Few images \((\d+)\), skipping lazy/size checks", r"Görsel sayısı az (\1); yükleme/boyut kontrolleri atlandı"),
+    (r"(\d+/\d+) images lazy-loaded \(first excluded\)", r"\1 görsel gecikmeli yükleniyor (ilk görsel hariç)"),
+    (r"Only (\d+/\d+) images lazy-loaded", r"Yalnız \1 görsel gecikmeli yükleniyor"),
+    (r"No images lazy-loaded except the first \((\d+) images\)", r"İlk görsel dışındaki \1 görselde gecikmeli yükleme yok"),
+    (r"(\d+/\d+) images declare size \(width/height/srcset\)", r"\1 görsel boyut bilgisi içeriyor (width/height/srcset)"),
+    (r"Tracking pixel images not counted as hidden text \((.*)\)", r"Takip pikselleri gizli metin sayılmadı (\1)"),
+    (r"(\d+) <h1> tags \(theme-related, usually harmless\)", r"\1 adet <h1> etiketi (tema nedeniyle olabilir)"),
+    (r"(ads.txt|robots.txt) could not be read \(HTTP (\d+)\)", r"\1 okunamadı (HTTP \2)"),
+    (r"★ SPEED SCORE: (\d+/100)", r"★ HIZ PUANI: \1"),
+)
+
+
+def display_finding(text, language):
+    if language != "tr":
+        return text
+    if text in _HEALTH_TR:
+        return _HEALTH_TR[text]
+    for pattern, replacement in _HEALTH_PATTERNS:
+        if re.fullmatch(pattern, text):
+            return re.sub(pattern, replacement, text, count=1)
+    return text
+
+
 def build_gui(parent=None, on_result=None):
     try:
         import tkinter as tk
@@ -1104,10 +1219,10 @@ def build_gui(parent=None, on_result=None):
             if lvl in ("section", "score_green", "score_yellow",
                        "score_red", "score_gray"):
                 box.insert("end", "\n")
-            box.insert("end", txt + "\n", lvl)
+            box.insert("end", display_finding(txt, state["language"]) + "\n", lvl)
         errs = sum(1 for t, _ in findings if t == "bad")
         warns = sum(1 for t, _ in findings if t == "warn")
-        box.insert("end", f"\nSUMMARY: {errs} error(s), {warns} warning(s)\n",
+        box.insert("end", label(f"\nSUMMARY: {errs} error(s), {warns} warning(s)\n", f"\nÖZET: {errs} hata, {warns} uyarı\n"),
                    "title")
         box.config(state="disabled")
         btn.config(state="normal", text=label("Check", "Denetle"))
@@ -1115,7 +1230,7 @@ def build_gui(parent=None, on_result=None):
     def copy_report():
         if not state["last_findings"]:
             return
-        text = "\n".join(m for _, m in state["last_findings"])
+        text = "\n".join(display_finding(m, state["language"]) for _, m in state["last_findings"])
         root.clipboard_clear()
         root.clipboard_append(text)
         messagebox.showinfo(APP_NAME, "Report copied to clipboard.")
@@ -1138,7 +1253,7 @@ def build_gui(parent=None, on_result=None):
         else:
             with open(path, "w", encoding="utf-8") as f:
                 for _, m in state["last_findings"]:
-                    f.write(m + "\n")
+                    f.write(display_finding(m, state["language"]) + "\n")
         messagebox.showinfo(APP_NAME, "Saved: " + path)
 
     def set_theme(dark, palette=None):
@@ -1206,6 +1321,8 @@ def build_gui(parent=None, on_result=None):
         btn.config(text=label("Checking...", "Denetleniyor...") if state["busy"] else label("Check", "Denetle"))
         copy_button.config(text=label("Copy report", "Raporu kopyala"))
         save_button.config(text=label("Save report", "Raporu kaydet"))
+        if state["last_findings"] and not state["busy"]:
+            show(state["last_findings"])
 
     btn.config(command=start)
     entry.bind("<Return>", lambda e: start())
