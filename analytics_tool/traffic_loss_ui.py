@@ -19,6 +19,7 @@ class TrafficLossTab(ttk.Frame):
     def __init__(self, parent, app=None):
         super().__init__(parent, padding=12)
         self.app = app
+        self.scan_records = {}
         self.loaded_source = None
         self.loaded_notice = ""
         self.rows = []
@@ -162,6 +163,7 @@ class TrafficLossTab(ttk.Frame):
         self.detail.config(state="disabled")
 
     def set_profile(self, profile):
+        self.scan_records.clear()
         self.profile_name = profile["name"] if profile else None
         for var in (*self.paths, *self.dates):
             var.set("")
@@ -302,6 +304,8 @@ class TrafficLossTab(ttk.Frame):
             self.set_detail(technical_text(sample_scan(url), sample=True))
             return
         self.busy = True
+        if self.app:
+            self.app._set_busy(True)
         self.progress.start(15)
         for button in self.source_buttons:
             button.config(state="disabled")
@@ -314,9 +318,11 @@ class TrafficLossTab(ttk.Frame):
             try:
                 old = remember_scan(Path(OUT) / "traffic_pilot.sqlite3", result)
                 text = technical_text(result, old)
+                if old:
+                    result["previous"] = old
             except Exception as exc:
                 text = technical_text(result) + "\nYerel geçmiş okunamadı/kaydedilemedi: " + str(exc)
-            self.results.put(("scan", text))
+            self.results.put(("scan", text, result))
         threading.Thread(target=worker, daemon=True).start()
 
     def poll(self):
@@ -340,6 +346,9 @@ class TrafficLossTab(ttk.Frame):
                 else:
                     self.status.set("Karşılaştırılamadı: " + text[1])
             else:
+                if self.app:
+                    self.app._set_busy(False)
+                self.scan_records[text[2]["url"]] = text[2]
                 self.set_detail(text[1])
                 for button in (self.compare_button, self.example_button, self.scan_button):
                     button.config(state="normal")

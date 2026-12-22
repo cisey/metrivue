@@ -109,7 +109,7 @@ class App(tk.Tk):
         bar.pack(fill="x")
         ttk.Label(bar, text="Site:", style="BrandMuted.TLabel").pack(side="left")
         self.profile_combo = ttk.Combobox(bar, width=32, state="readonly")
-        self.profile_combo.pack(side="left", padx=8)
+        self.profile_combo.pack(side="left", padx=8, fill="x", expand=True)
         self.profile_combo.bind("<<ComboboxSelected>>", self.select_profile)
         self.profile_button = ttk.Button(bar, text="Siteleri yönet", command=self.open_profiles)
         self.profile_button.pack(side="left")
@@ -461,14 +461,16 @@ class App(tk.Tk):
         self.e_end.pack(side="left", padx=(0, 12))
 
         self.var_cmp = tk.BooleanVar(value=self.cfg.get("compare", True))
-        ttk.Checkbutton(r2, text="Önceki dönemle karşılaştır", variable=self.var_cmp).pack(side="left", padx=8)
-        ttk.Label(r2, text="Trafik:").pack(side="left")
-        self.cb_mode = ttk.Combobox(r2, width=18, state="readonly", values=MODES)
+        r3 = ttk.Frame(top)
+        r3.pack(fill="x", pady=2)
+        ttk.Checkbutton(r3, text="Önceki dönemle karşılaştır", variable=self.var_cmp).pack(side="left", padx=8)
+        ttk.Label(r3, text="Trafik:").pack(side="left")
+        self.cb_mode = ttk.Combobox(r3, width=18, state="readonly", values=MODES)
         mode_idx = self.cfg.get("mode", 0)
         self.cb_mode.current(mode_idx if mode_idx in (0, 1, 2) else 0)
         self.cb_mode.pack(side="left", padx=(4, 8))
 
-        self.btn_get = ttk.Button(r2, text="Getir", command=self.on_fetch, state="disabled", style="Primary.TButton")
+        self.btn_get = ttk.Button(r3, text="Getir", command=self.on_fetch, state="disabled", style="Primary.TButton")
         self.btn_get.pack(side="left", padx=8)
         self.btn_exp_md = ttk.Button(
             connection, text="Hepsini tek dosyaya aktar (.md)", command=self.export_all, state="disabled"

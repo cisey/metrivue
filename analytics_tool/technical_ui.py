@@ -31,16 +31,18 @@ class TechnicalTab(ttk.Frame):
         bar.pack(fill="x", pady=6)
         ttk.Label(bar, text="Site URL").pack(side="left")
         self.entry = ttk.Entry(bar, textvariable=self.url, width=42)
-        self.entry.pack(side="left", padx=4)
-        ttk.Label(bar, text="İstek bütçesi").pack(side="left")
-        self.budget_entry = ttk.Entry(bar, textvariable=self.budget, width=6)
+        self.entry.pack(side="left", padx=4, fill="x", expand=True)
+        actions = ttk.Frame(self)
+        actions.pack(fill="x", pady=(0, 4))
+        ttk.Label(actions, text="İstek bütçesi").pack(side="left")
+        self.budget_entry = ttk.Entry(actions, textvariable=self.budget, width=6)
         self.budget_entry.pack(side="left", padx=4)
-        ttk.Label(bar, text="Bekleme (sn)").pack(side="left")
-        self.delay_entry = ttk.Entry(bar, textvariable=self.delay, width=5)
+        ttk.Label(actions, text="Bekleme (sn)").pack(side="left")
+        self.delay_entry = ttk.Entry(actions, textvariable=self.delay, width=5)
         self.delay_entry.pack(side="left", padx=4)
-        self.discover_button = ttk.Button(bar, text="URL'leri keşfet", style="Primary.TButton", command=self.discover)
+        self.discover_button = ttk.Button(actions, text="URL'leri keşfet", style="Primary.TButton", command=self.discover)
         self.discover_button.pack(side="left", padx=4)
-        self.example_button = ttk.Button(bar, text="Temsili örnek", command=self.example)
+        self.example_button = ttk.Button(actions, text="Temsili örnek", command=self.example)
         self.example_button.pack(side="left")
         actions = ttk.Frame(self)
         actions.pack(fill="x", pady=4)
@@ -50,8 +52,12 @@ class TechnicalTab(ttk.Frame):
         self.scan_button.pack(side="left", padx=5)
         self.cancel_button = ttk.Button(actions, text="İptal", command=self.stop_job, state="disabled")
         self.cancel_button.pack(side="left")
-        ttk.Label(self, text=NOTICE, wraplength=1150).pack(fill="x", pady=4)
-        ttk.Label(self, textvariable=self.status, wraplength=1150).pack(fill="x", pady=4)
+        notice_label = ttk.Label(self, text=NOTICE, wraplength=750)
+        notice_label.pack(fill="x", pady=4)
+        status_label = ttk.Label(self, textvariable=self.status, wraplength=750)
+        status_label.pack(fill="x", pady=4)
+        self.bind("<Configure>", lambda e: [label.configure(wraplength=max(240, e.width - 24))
+                  for label in (notice_label, status_label)] if e.widget is self else None)
         self.progress.pack(fill="x", pady=(0, 4))
         pane = ttk.Panedwindow(self, orient="vertical")
         pane.pack(fill="both", expand=True)
@@ -154,11 +160,12 @@ class TechnicalTab(ttk.Frame):
         threading.Thread(target=worker, daemon=True).start()
 
     def metric_snapshot(self):
+        self.metrics, self.currency, self.metric_caption = {}, None, " | Metrik kaynağı: yok."
         page = self.app.page_tab
         if self.app.active_profile() and not page.sample and page.loaded_caption and page.rows:
             self.metrics = {row["url"]: row for row in page.rows if scoped(self.base, row["url"])}
             self.currency = page.currency
-            self.metric_caption = " | Metrik kaynağı: " + page.loaded_caption.split(" | ")[0]
+            self.metric_caption = " | Metrik kaynağı: " + page.loaded_caption
 
     def insert(self, url, row=None):
         level = max((n for n, _ in row["issues"]), default=0) if row else None
@@ -205,6 +212,7 @@ class TechnicalTab(ttk.Frame):
             self.status.set("URL değişti; önce yeniden keşfedin.")
             return
         selected = [self.tree.item(i, "values")[0] for i in self.tree.selection()]
+        self.metric_snapshot()
         selected.sort(key=lambda url: priority({"url": url, "issues": []}, self.metrics))
         if not selected:
             self.status.set("Önce taranacak URL'leri seçin.")
@@ -214,7 +222,12 @@ class TechnicalTab(ttk.Frame):
         except (ValueError, TypeError) as exc:
             self.status.set(str(exc))
             return
-        self.status.set("Teknik tarama sürüyor...")
+        for item in self.tree.get_children():
+            hits = self.metrics.get(self.tree.item(item, "values")[0], {})
+            revenue = hits.get("earnings")
+            self.tree.set(item, "GSC tıklama", show_number(hits.get("clicks")))
+            self.tree.set(item, "AdSense geliri", show_number(revenue) + (" " + self.currency if revenue is not None and self.currency else ""))
+        self.status.set("Teknik tarama sürüyor..." + self.metric_caption)
         def job():
             rows = []
             total = len(selected)

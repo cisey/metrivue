@@ -32,6 +32,7 @@
 <th>Kaynak</th>
 <th>Durum / dönem</th>
 </tr></thead><tbody>
+<tr><td>Tekil teknik denetimler</td><td>Ham HTML; canlı tarama zamanı Google metrik döneminden ayrı. Önceki kayıt yoksa değişiklik bilinmiyor.</td></tr>
 <tr><td>Trafik kaybı</td><td>sc-domain:pilot.example | 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 | CSV tarih/filtre kullanıcı beyanı | 3 düşen, 2 bilinmeyen URL</td></tr>
 <tr><td>Sayfa analizi</td><td>TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21</td></tr>
 <tr><td>AdSense gelir</td><td>TEMSİLİ · pilot.example | 2026-11-08–14 / 2026-11-01–07 | Seçili dönem: 6.00 USD | Önceki dönem: 10.00 USD | Fark: -4.00 USD (-40.00%) | GELİR DÜŞÜŞÜ (en az %30) | Politika: TEMSİLİ | Gelir: TEMSİLİ</td></tr>
@@ -51,7 +52,7 @@
 <tr><td>3</td><td>Teknik SEO</td><td>https://pilot.example/</td><td>Kırık bağlantı (404): https://pilot.example/yok</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
 <tr><td>3</td><td>Teknik SEO</td><td>https://pilot.example/eski</td><td>Meta noindex sinyali</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
 <tr><td>3</td><td>Teknik SEO</td><td>https://pilot.example/rehber</td><td>Meta noindex sinyali</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
-<tr><td>2</td><td>Search Console CSV</td><td>https://pilot.example/rehber</td><td>1200 → 700 tıklama (-500) · %41.67 düşüş | Aynı URL tahmini gelir: 8.25 USD (ayrı sayfa analizi dönemi: TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21; gelir kaybı değil) | Aynı URL teknik bulgusu (TEMSİLİ): Meta noindex sinyali; Title eksik; Meta description eksik</td><td>Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir.</td><td>sc-domain:pilot.example | 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 | CSV tarih/filtre kullanıcı beyanı</td></tr>
+<tr><td>2</td><td>Search Console CSV</td><td>https://pilot.example/rehber</td><td>1200 → 700 tıklama (-500) · %41.67 düşüş | Aynı URL tahmini gelir: 8.25 USD (ayrı sayfa analizi dönemi: TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21; gelir kaybı değil) | Aynı URL teknik bulgusu (TEMSİLİ): Meta noindex sinyali; Title eksik; Meta description eksik | Aynı URL tekil teknik kayıt (TEMSİLİ): HTTP son yanıt: 200; Son URL: https://pilot.example/rehber; Robots meta: robots: noindex; X-Robots-Tag: noindex; Canonical (ham): https://pilot.example/rehber</td><td>Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir.</td><td>sc-domain:pilot.example | 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 | CSV tarih/filtre kullanıcı beyanı</td></tr>
 <tr><td>2</td><td>Search Console CSV</td><td>https://pilot.example/kelimeler</td><td>100 → 0 tıklama (-100) · %100.00 düşüş | Aynı URL tahmini gelir: 0.00 USD (ayrı sayfa analizi dönemi: TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21; gelir kaybı değil)</td><td>Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir.</td><td>sc-domain:pilot.example | 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 | CSV tarih/filtre kullanıcı beyanı</td></tr>
 <tr><td>2</td><td>AdSense gelir</td><td>https://pilot.example/</td><td>Seçili dönem: 6.00 USD | Önceki dönem: 10.00 USD | Fark: -4.00 USD (-40.00%) | GELİR DÜŞÜŞÜ (en az %30)</td><td>Trafik, reklam gösterimi ve gelir kırılımlarını ayrı ayrı incele.</td><td>TEMSİLİ · pilot.example | 2026-11-08–14 / 2026-11-01–07</td></tr>
 <tr><td>2</td><td>Teknik SEO</td><td>https://pilot.example/eski</td><td>2 yönlendirme</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
@@ -66,6 +67,15 @@
 <tr><td>1</td><td>Teknik SEO</td><td>https://pilot.example/eski</td><td>Canonical eksik</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
 <tr><td>1</td><td>Teknik SEO</td><td>https://pilot.example/rehber</td><td>Meta description eksik</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
 <tr><td>1</td><td>Teknik SEO</td><td>https://pilot.example/rehber</td><td>Canonical eksik</td><td>URL&#x27;nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele.</td><td>TEMSİLİ</td></tr>
+</tbody></table></div></section>
+<section><h2>Tekil teknik denetimler</h2><p>Ham HTML; canlı tarama zamanı Google metrik döneminden ayrı. Önceki kayıt yoksa değişiklik bilinmiyor.</p><div class='scroll'><table><thead><tr>
+<th>Tam URL</th>
+<th>Tarama UTC</th>
+<th>Canlı bulgular</th>
+<th>Önceki tarama UTC</th>
+<th>Önceki bulgular</th>
+</tr></thead><tbody>
+<tr><td>https://pilot.example/rehber</td><td>TEMSİLİ</td><td>HTTP son yanıt: 200; Son URL: https://pilot.example/rehber; Robots meta: robots: noindex; X-Robots-Tag: noindex; Canonical (ham): https://pilot.example/rehber</td><td>Bilinmiyor</td><td>Bilinmiyor</td></tr>
 </tbody></table></div></section>
 <section><h2>Trafik kaybı</h2><p>sc-domain:pilot.example | 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 | CSV tarih/filtre kullanıcı beyanı | 3 düşen, 2 bilinmeyen URL</p><div class='scroll'><table><thead><tr>
 <th>Tam URL</th>

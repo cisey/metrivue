@@ -45,6 +45,16 @@ class DotFixes(unittest.TestCase):
         self.assertIsNone(table["rows"][0][-1])
         self.assertEqual(len(table["notes"]), 3)
 
+    def test_ga_date_truncation_suppresses_change(self):
+        response = {"metadata": {"dataTruncationReasons": [{"truncationType": "DATA_TRUNCATION_TYPE_DATE_RANGE"}]},
+                    "dimensionHeaders": [{"name": "dateRange"}],
+                    "rows": [{"dimensionValues": [{"value": period}], "metricValues": [{"value": value}]}
+                             for period, value in (("cur", "20"), ("prev", "100"))]}
+        cur, prev = parse_ga_response(response, [], dual=True, metric_names=["sessions"])
+        table = compose({"dims": [], "mets": ["sessions"]}, [], [MS["sessions"]], cur, prev)
+        self.assertIsNone(table["rows"][0][-1])
+        self.assertIn("veri kesintisi", " ".join(table["notes"]))
+
     def test_adsense_warning_propagation(self):
         ads = MagicMock()
         ads.accounts.return_value.reports.return_value.generate.return_value.execute.return_value = {

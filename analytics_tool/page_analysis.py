@@ -69,10 +69,13 @@ def latest_history(path, profile):
     result = {}
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         for url, payload in db.execute("SELECT url, payload FROM scans ORDER BY scanned_at DESC"):
-            if url not in result and within_site(profile, url):
+            if (url not in result or "previous" not in result[url]) and within_site(profile, url):
                 entry = json.loads(payload)
                 if entry.get("url") == url:
-                    result[url] = entry
+                    if url not in result:
+                        result[url] = entry
+                    elif entry.get("scanned_at", "") < result[url]["scanned_at"]:
+                        result[url]["previous"] = entry
     return result
 
 
@@ -125,10 +128,8 @@ def collect(client, profile, access, start, end, history_path):
                 "limit": LIMIT}
         r = client.data.properties().runReport(property=profile["ga"], body=body).execute()
         result = r.get("rows", [])
-        note = "Kesilmiş sonuç olabilir" if r.get("rowCount", len(result)) > len(result) else ""
-        meta = r.get("metadata", {})
-        if meta.get("subjectToThresholding") or meta.get("dataLossFromOtherRow") or meta.get("samplingMetadatas"):
-            note = (note + " · " if note else "") + "GA4 örnekleme/eşik/veri kaybı işareti"
+        from .google_api import ga_completeness_notes
+        note = " · ".join(ga_completeness_notes(r))
         return [(row["dimensionValues"][0]["value"], [row["metricValues"][0]["value"]]) for row in result], note
 
     def sc():
@@ -146,6 +147,9 @@ def collect(client, profile, access, start, end, history_path):
 
     def ads():
         nonlocal currency
+        from .publisher import recent_period
+        if recent_period(end):
+            return [], "Bilinmiyor: bitiş en az 3 gün önce olmalı (UTC); güncel tahmini gelir önceliklendirilmez."
         if not profile["ad_domain"]:
             raise ValueError("Site alan adı gerekli")
         r = client.ads.accounts().reports().generate(

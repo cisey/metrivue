@@ -117,6 +117,23 @@ def get_creds(secret_path=SECRET, token_path=TOKEN):
     return creds
 
 
+def ga_completeness_notes(resp):
+    """Shared GA4 completeness signals for all report consumers."""
+    meta = resp.get("metadata") or {}
+    notes = []
+    if meta.get("subjectToThresholding"):
+        notes.append("GA4 eşikleme uygulayabilir; veri eksik olabilir.")
+    if meta.get("dataLossFromOtherRow"):
+        notes.append("GA4 satır gruplaması nedeniyle veri kaybı bildiriyor.")
+    if meta.get("samplingMetadatas"):
+        notes.append("GA4 örneklenmiş veri döndürdü.")
+    if meta.get("dataTruncationReasons"):
+        notes.append("GA4 veri kesintisi bildiriyor; tarih aralığı eksik olabilir.")
+    if int(resp.get("rowCount", 0)) > len(resp.get("rows", [])):
+        notes.append("GA4 satır sınırı: sonuçlar eksik.")
+    return notes
+
+
 def parse_ga_response(resp, dims, dual=False, metric_names=None):
     """GA4 runReport yanıtını tek veya çift tarih aralığı sözlüklerine ayrıştırır."""
     meta = resp.get("metadata") or {}
@@ -127,15 +144,9 @@ def parse_ga_response(resp, dims, dual=False, metric_names=None):
     notes = []
     if restricted:
         notes.append("Yetki yok: " + ", ".join(MS.get(m, (m,))[0] for m in sorted(restricted)))
-    if meta.get("subjectToThresholding"):
-        notes.append("GA4 eşikleme uygulayabilir; veri eksik olabilir.")
-    if meta.get("dataLossFromOtherRow"):
-        notes.append("GA4 satır gruplaması nedeniyle veri kaybı bildiriyor.")
-    if meta.get("samplingMetadatas"):
-        notes.append("GA4 örneklenmiş veri döndürdü.")
-    if int(resp.get("rowCount", 0)) > len(resp.get("rows", [])):
-        notes.append("GA4 satır sınırı: sonuçlar eksik.")
-    incomplete = len(notes) > int(bool(restricted))
+    completeness = ga_completeness_notes(resp)
+    notes.extend(completeness)
+    incomplete = bool(completeness)
     def result():
         return ReportRows(notes, restricted, incomplete, currency=meta.get("currencyCode"))
     def metrics(row):

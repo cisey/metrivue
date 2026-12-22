@@ -20,6 +20,7 @@ Yüklenen sonuçların kapsamı
 
 | Kaynak | Durum / dönem |
 | --- | --- |
+| Tekil teknik denetimler | Ham HTML; canlı tarama zamanı Google metrik döneminden ayrı. Önceki kayıt yoksa değişiklik bilinmiyor. |
 | Trafik kaybı | sc-domain:pilot.example \| 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 \| CSV tarih/filtre kullanıcı beyanı \| 3 düşen, 2 bilinmeyen URL |
 | Sayfa analizi | TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21 |
 | AdSense gelir | TEMSİLİ · pilot.example \| 2026-11-08–14 / 2026-11-01–07 \| Seçili dönem: 6.00 USD \| Önceki dönem: 10.00 USD \| Fark: -4.00 USD (-40.00%) \| GELİR DÜŞÜŞÜ (en az %30) \| Politika: TEMSİLİ \| Gelir: TEMSİLİ |
@@ -37,7 +38,7 @@ Yüklenen sonuçların kapsamı
 | 3 | Teknik SEO | https://pilot.example/ | Kırık bağlantı (404): https://pilot.example/yok | URL'nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele. | TEMSİLİ |
 | 3 | Teknik SEO | https://pilot.example/eski | Meta noindex sinyali | URL'nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele. | TEMSİLİ |
 | 3 | Teknik SEO | https://pilot.example/rehber | Meta noindex sinyali | URL'nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele. | TEMSİLİ |
-| 2 | Search Console CSV | https://pilot.example/rehber | 1200 → 700 tıklama (-500) · %41.67 düşüş \| Aynı URL tahmini gelir: 8.25 USD (ayrı sayfa analizi dönemi: TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21; gelir kaybı değil) \| Aynı URL teknik bulgusu (TEMSİLİ): Meta noindex sinyali; Title eksik; Meta description eksik | Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir. | sc-domain:pilot.example \| 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 \| CSV tarih/filtre kullanıcı beyanı |
+| 2 | Search Console CSV | https://pilot.example/rehber | 1200 → 700 tıklama (-500) · %41.67 düşüş \| Aynı URL tahmini gelir: 8.25 USD (ayrı sayfa analizi dönemi: TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21; gelir kaybı değil) \| Aynı URL teknik bulgusu (TEMSİLİ): Meta noindex sinyali; Title eksik; Meta description eksik \| Aynı URL tekil teknik kayıt (TEMSİLİ): HTTP son yanıt: 200; Son URL: https://pilot.example/rehber; Robots meta: robots: noindex; X-Robots-Tag: noindex; Canonical (ham): https://pilot.example/rehber | Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir. | sc-domain:pilot.example \| 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 \| CSV tarih/filtre kullanıcı beyanı |
 | 2 | Search Console CSV | https://pilot.example/kelimeler | 100 → 0 tıklama (-100) · %100.00 düşüş \| Aynı URL tahmini gelir: 0.00 USD (ayrı sayfa analizi dönemi: TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21; gelir kaybı değil) | Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir. | sc-domain:pilot.example \| 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 \| CSV tarih/filtre kullanıcı beyanı |
 | 2 | AdSense gelir | https://pilot.example/ | Seçili dönem: 6.00 USD \| Önceki dönem: 10.00 USD \| Fark: -4.00 USD (-40.00%) \| GELİR DÜŞÜŞÜ (en az %30) | Trafik, reklam gösterimi ve gelir kırılımlarını ayrı ayrı incele. | TEMSİLİ · pilot.example \| 2026-11-08–14 / 2026-11-01–07 |
 | 2 | Teknik SEO | https://pilot.example/eski | 2 yönlendirme | URL'nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele. | TEMSİLİ |
@@ -52,6 +53,14 @@ Yüklenen sonuçların kapsamı
 | 1 | Teknik SEO | https://pilot.example/eski | Canonical eksik | URL'nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele. | TEMSİLİ |
 | 1 | Teknik SEO | https://pilot.example/rehber | Meta description eksik | URL'nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele. | TEMSİLİ |
 | 1 | Teknik SEO | https://pilot.example/rehber | Canonical eksik | URL'nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele. | TEMSİLİ |
+
+## Tekil teknik denetimler
+
+Ham HTML; canlı tarama zamanı Google metrik döneminden ayrı. Önceki kayıt yoksa değişiklik bilinmiyor.
+
+| Tam URL | Tarama UTC | Canlı bulgular | Önceki tarama UTC | Önceki bulgular |
+| --- | --- | --- | --- | --- |
+| https://pilot.example/rehber | TEMSİLİ | HTTP son yanıt: 200; Son URL: https://pilot.example/rehber; Robots meta: robots: noindex; X-Robots-Tag: noindex; Canonical (ham): https://pilot.example/rehber | Bilinmiyor | Bilinmiyor |
 
 ## Trafik kaybı
 

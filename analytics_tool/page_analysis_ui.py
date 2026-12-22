@@ -40,9 +40,11 @@ class PageAnalysisTab(ttk.Frame):
         self.load_button.pack(side="left", padx=6)
         self.demo_button = ttk.Button(controls, text="Temsili örnek", command=self.example)
         self.demo_button.pack(side="left", padx=4)
-        self.scan_button = ttk.Button(controls, text="Seçili URL'yi teknik denetle", command=self.scan, state="disabled")
+        inspect_controls = ttk.Frame(self)
+        inspect_controls.pack(fill="x", pady=(0, 4))
+        self.scan_button = ttk.Button(inspect_controls, text="Seçili URL'yi teknik denetle", command=self.scan, state="disabled")
         self.scan_button.pack(side="left", padx=4)
-        self.index_button = ttk.Button(controls, text="Google dizin durumu", command=self.index, state="disabled")
+        self.index_button = ttk.Button(inspect_controls, text="Google dizin durumu", command=self.index, state="disabled")
         self.index_button.pack(side="left", padx=4)
         self.progress = ttk.Progressbar(self, mode="indeterminate")
         self.progress.pack(fill="x", pady=(0, 3))
@@ -181,6 +183,8 @@ class PageAnalysisTab(ttk.Frame):
             try:
                 previous = remember_scan(HISTORY, record)
                 text = technical_text(record, previous)
+                if previous:
+                    record["previous"] = previous
             except Exception:
                 text = technical_text(record) + "\nKayıt geçmişi yerelde saklanamadı."
             self.messages.put(("scan", idx, record, text))

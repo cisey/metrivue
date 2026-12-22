@@ -23,6 +23,24 @@ class OverviewTests(unittest.TestCase):
         self.assertNotIn("Aynı URL teknik bulgusu", next(r[3] for r in losses if r[2].endswith("?lang=en")))
         self.assertIn("Kesin neden değildir", losses[0][4])
 
+    def test_single_scan_exact_url_and_previous_separate(self):
+        from analytics_tool.traffic_loss import sample_scan
+        url = PROFILE["url"] + "rehber"
+        record = sample_scan(url)
+        record["previous"] = dict(record, scanned_at="2026-11-01T00:00:00+00:00", robots=(), x_robots=())
+        traffic = dict(property=PROFILE["sc"], dates=("a","b","c","d"),
+                       rows=[(url,100,20,-80),(url+"?m=1",100,20,-80)])
+        report = build(PROFILE, traffic=traffic, single_records=[record])
+        loss = {r[2]:r[3] for r in report["actions"]}
+        self.assertIn("noindex", loss[url])
+        self.assertNotIn("noindex", loss[url+"?m=1"])
+        self.assertIn("noindex", markdown(report))
+        self.assertIn("Önceki tarama UTC", markdown(report))
+        self.assertIn("2026-11-01T00:00:00", html_report(report))
+        rows, _, currency = page_demo()
+        report = build(PROFILE, traffic=traffic, page=dict(rows=rows,currency=currency,caption="Ayrı"))
+        self.assertIn("noindex", next(r[3] for r in report["actions"] if r[2]==url))
+
     def test_missing_and_wrong_scope(self):
         pub = publisher_demo()
         pub["site"] = "other.example"

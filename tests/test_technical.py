@@ -11,6 +11,24 @@ from analytics_tool.technical import Crawl, demo, priority, scoped
 HOST = "https://pilot.example"
 
 
+class MetricSnapshotTests(unittest.TestCase):
+    def test_refresh_and_clear_snapshot_with_full_warnings(self):
+        from types import SimpleNamespace
+        from analytics_tool.technical_ui import TechnicalTab
+        page = SimpleNamespace(sample=False, loaded_caption="Yeni dönem | GA4: eksik | AdSense: 3 gün",
+                               rows=[{"url":"https://pilot.example/a", "clicks": 10}], currency=None)
+        tab = SimpleNamespace(app=SimpleNamespace(page_tab=page, active_profile=lambda: {"url":"https://pilot.example/"}),
+                              base="https://pilot.example/", metrics={"old": {}}, currency="USD", metric_caption="Eski dönem")
+        TechnicalTab.metric_snapshot(tab)
+        self.assertEqual(list(tab.metrics), ["https://pilot.example/a"])
+        self.assertIn("GA4: eksik | AdSense: 3 gün", tab.metric_caption)
+        page.sample = True
+        TechnicalTab.metric_snapshot(tab)
+        self.assertEqual(tab.metrics, {})
+        self.assertIsNone(tab.currency)
+        self.assertNotIn("Yeni dönem", tab.metric_caption)
+
+
 class TechnicalTests(unittest.TestCase):
     def test_demo_broken_and_redirect(self):
         rows, notes, calls = demo()

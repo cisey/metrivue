@@ -492,3 +492,28 @@ https://developers.google.com/webmaster-tools/limits
   sanal ekran sunucusu açılamadı. Windows paket kontrolüne iki tema
   geçişi, özel öğeler, temsili özet ve bütün sekmelere geçiş eklendi.
   Görsel kullanıcı kabulü / gerçek Google testi bekliyor; main değişmedi.
+
+## 2026-12-22 — İkinci bağımsız denetim düzeltmeleri (ab0b728)
+
+- MV-08: Ortak GA4 metadata denetimi `dataTruncationReasons` geldiğinde
+  eksik dönem sayar. Ayrıntılı raporlarda fark/değişim bastırılır; sayfa
+  analizi kaynak durumuna ve raporlara kesinti notu aktarılır.
+- MV-09: Trafik kaybı ve Sayfa performansındaki tekil taramalar, aynı
+  tam URL ve ayrı UTC zamanıyla Genel Bakış kanıtına ve HTML/Markdown
+  kaynak tablosuna taşınır; bilinen önceki kayıt ayrı gösterilir.
+  Çoklu URL SEO ve Google dizin kayıtlarının tarih/kapsamı bağımsızdır.
+  Tarama başarısızlığı veya eski kayıt kesin neden kabul edilmez.
+- MV-10: Son 3 günlük AdSense sayfa geliri (UTC) sorgulanmaz; bilinmiyor
+  bırakılır. Kısmi gelirle sayfa önceliği üretilmez; kaynak notu rapordadır.
+- MV-11: Çoklu URL taraması başlangıcında mevcut sayfa metrikleri ve
+  dönem/kaynak uyarıları yeniden alınır; temsili/eksik kaynak eski
+  metrikleri temizler. Metrik sütunları ve sıralama güncellenir.
+- MV-12: Genel Bakış kısaltılmış araç çubuğu, Rapor işlemleri menüsü,
+  ilk kullanım adımları, dar pencerede seçilebilir tek grafik; teknik
+  SEO URL girişi ile seçenekler ve ayrıntılı rapor tarih/filtre satırları
+  ayrıldı. Kaynak uyarıları seçili satırda okunabilir. Tkinter korunuyor.
+- Hedefli regresyonlar geçti; teslim paketleri birer kez: SiteHealth
+  17/17, diğer 110 başarılı + 1 gerçek ekran testi yerelde atlandı.
+  Windows paket kontrolüne 840x650 grafik seçimi eklendi. Fiziksel Windows
+  1366x768/%125 görsel kabul, gerçek Google değer karşılaştırması ve gerçek
+  geçmiş akışı henüz doğrulanmadı. Main birleştirmesi yok.

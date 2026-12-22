@@ -4,6 +4,9 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 from .config import OUT
+from .page_analysis import latest_history
+from .page_analysis_ui import HISTORY
+import sqlite3
 from .overview import build, demo, save_reports, NOTICE, metric_value, bar_fractions
 
 REPORTS = Path(OUT) / "analiz"
@@ -22,20 +25,41 @@ class OverviewTab(ttk.Frame):
         ttk.Label(self, text="Genel Bakış", font=("Segoe UI", 17, "bold")).pack(anchor="w")
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=6)
-        for label, callback in (("Sonuçları birleştir", self.refresh), ("Temsili örnek", self.example),
-                                ("Markdown + HTML kaydet", self.save), ("AI analiz sorusunu kopyala", self.copy_prompt), ("Rapor klasörü", self.folder)):
-            ttk.Button(bar, text=label, command=callback,
-                       style="Primary.TButton" if callback == self.refresh else "TButton").pack(side="left", padx=(0, 6))
-        ttk.Label(self, textvariable=self.summary, font=("Segoe UI", 12, "bold"), wraplength=1150).pack(fill="x")
-        ttk.Label(self, textvariable=self.status, wraplength=1150).pack(fill="x", pady=4)
+        ttk.Button(bar, text="Sonuçları birleştir", command=self.refresh,
+                   style="Primary.TButton").pack(side="left", padx=(0, 6))
+        ttk.Button(bar, text="Trafik kaybını incele", command=lambda: app.open_section(app.traffic_tab)).pack(side="left", padx=(0, 6))
+        ttk.Button(bar, text="Temsili örnek", command=self.example).pack(side="left")
+        self.more = ttk.Menubutton(bar, text="Rapor işlemleri")
+        self.more.pack(side="right")
+        menu = tk.Menu(self.more, tearoff=False)
+        self.more.configure(menu=menu)
+        def populate_menu():
+            menu.delete(0, "end")
+            for label, callback in (("Markdown + HTML kaydet", self.save),
+                                    ("AI analiz sorusunu kopyala", self.copy_prompt), ("Rapor klasörü", self.folder)):
+                menu.add_command(label=app.tr(label), command=callback)
+        menu.configure(postcommand=populate_menu)
+        self.guide = ttk.Label(self, text="1. Üstten site seçin · 2. Trafik kaybında iki dönemi getirin · 3. Kayıp URL’yi denetleyin · 4. Sonuçları birleştirin",
+                               style="Muted.TLabel", wraplength=700)
+        self.guide.pack(fill="x", pady=(0, 4))
+        self.summary_label = ttk.Label(self, textvariable=self.summary, font=("Segoe UI", 12, "bold"), wraplength=700)
+        self.summary_label.pack(fill="x")
+        self.status_label = ttk.Label(self, textvariable=self.status, wraplength=700)
+        self.status_label.pack(fill="x", pady=4)
         self.comparison_strip = ttk.Frame(self)
+        self.chart_choice = tk.IntVar(value=0)
+        self.chart_picker = ttk.Frame(self.comparison_strip)
+        for i, label in enumerate(("Search Console", "AdSense")):
+            ttk.Radiobutton(self.chart_picker, text=label, variable=self.chart_choice, value=i,
+                            command=self.layout_charts).pack(side="left", padx=6)
         self.comparison_charts = []
+        self.compact_charts = None
         for i in range(2):
             canvas = tk.Canvas(self.comparison_strip, height=158, width=280, highlightthickness=0)
-            canvas.grid(row=0, column=i, sticky="ew", padx=(0, 6) if i == 0 else (0, 0))
             self.comparison_strip.columnconfigure(i, weight=1, uniform="comparison")
             canvas.bind("<Configure>", lambda _: self.draw_comparisons())
             self.comparison_charts.append(canvas)
+        self.bind("<Configure>", self.resize_overview)
         self.notebook = notebook = ttk.Notebook(self)
         notebook.pack(fill="both", expand=True)
         actions = ttk.Frame(notebook)
@@ -62,13 +86,50 @@ class OverviewTab(ttk.Frame):
         controls = ttk.Frame(actions)
         controls.pack(fill="x", pady=3)
         ttk.Button(controls, text="Kaynak sekmesine git", command=self.jump).pack(side="left")
-        self.detail = tk.Text(actions, height=6, wrap="word", state="disabled")
-        self.detail.pack(fill="x")
-        self.source_tree = self.table(sources, ("Kaynak", "Durum ve dönem"), (210, 1060))
+        detail_frame = ttk.Frame(actions)
+        detail_frame.pack(fill="x")
+        self.detail = tk.Text(detail_frame, height=4, wrap="word", state="disabled")
+        detail_scroll = ttk.Scrollbar(detail_frame, orient="vertical", command=self.detail.yview)
+        self.detail.configure(yscrollcommand=detail_scroll.set)
+        detail_scroll.pack(side="right", fill="y")
+        self.detail.pack(side="left", fill="x", expand=True)
+        source_frame = ttk.Frame(sources)
+        source_frame.pack(fill="both", expand=True)
+        self.source_tree = self.table(source_frame, ("Kaynak", "Durum ve dönem"), (210, 1060))
+        self.source_detail = tk.StringVar()
+        source_label = ttk.Label(sources, textvariable=self.source_detail, wraplength=700)
+        source_label.pack(fill="x", pady=4)
+        sources.bind("<Configure>", lambda e: source_label.configure(wraplength=max(240, e.width-24)))
+        def show_source(_):
+            selected = self.source_tree.selection()
+            self.source_detail.set(" | ".join(self.source_tree.item(selected[0], "values")) if selected else "")
+        self.source_tree.bind("<<TreeviewSelect>>", show_source)
         ttk.Button(library, text="Listeyi yenile", command=self.refresh_library).pack(anchor="w", pady=4)
         library_table = ttk.Frame(library)
         library_table.pack(fill="both", expand=True)
         self.library_tree = self.table(library_table, ("Rapor dosyası", "Boyut (bayt)"), (650, 160))
+
+    def resize_overview(self, event):
+        if event.widget is not self:
+            return
+        for label in (self.guide, self.summary_label, self.status_label):
+            label.configure(wraplength=max(240, event.width - 32))
+        compact = event.width < 900
+        if compact != self.compact_charts:
+            self.compact_charts = compact
+            self.layout_charts()
+
+    def layout_charts(self):
+        for canvas in self.comparison_charts:
+            canvas.grid_remove()
+        if self.compact_charts:
+            self.chart_picker.grid(row=0, column=0, columnspan=2, sticky="w")
+            self.comparison_charts[self.chart_choice.get()].grid(row=1, column=0, columnspan=2, sticky="ew")
+        else:
+            self.chart_picker.grid_remove()
+            for i, canvas in enumerate(self.comparison_charts):
+                canvas.grid(row=0, column=i, columnspan=1, sticky="ew", padx=(0, 6) if i == 0 else 0)
+        self.draw_comparisons()
 
     @staticmethod
     def table(frame, columns, widths):
@@ -95,8 +156,10 @@ class OverviewTab(ttk.Frame):
     def reset(self):
         self.data = None
         self.comparison_strip.pack_forget()
+        self.guide.pack(fill="x", pady=(0, 4), before=self.summary_label)
         self.tree.delete(*self.tree.get_children())
         self.source_tree.delete(*self.source_tree.get_children())
+        self.source_detail.set("")
         self.summary.set("")
         self.status.set("Site değişti; sonuçları yeniden birleştirin.")
         self.write_detail("")
@@ -114,9 +177,22 @@ class OverviewTab(ttk.Frame):
         pg = None
         if not page.sample and page.loaded_caption:
             pg = dict(rows=page.rows, currency=page.currency, caption=page.loaded_caption)
+        # Read past exact-URL observations only for loaded traffic rows; latest
+        # in-memory scan also covers failed fetches or a failed history write.
+        records = {}
+        if tr:
+            try:
+                urls = {row[0] for row in tr["rows"]}
+                records = {url: r for url, r in latest_history(HISTORY, profile).items() if url in urls}
+            except (OSError, ValueError, sqlite3.Error):
+                pass
+        if not traffic.sample:
+            for url, record in traffic.scan_records.items():
+                if url not in records or record["scanned_at"] >= records[url]["scanned_at"]:
+                    records[url] = record
         return build(profile, tr, pg, publisher.data if not publisher.sample else None,
                      list(tech.results.values()) if not tech.sample else None, self.app.health_snapshot,
-                     index_records=self.app.index_records.values())
+                     index_records=self.app.index_records.values(), single_records=records.values())
 
     def refresh(self):
         if self.app.busy or self.app.traffic_tab.busy or self.app.set_health_url.is_busy():
@@ -136,16 +212,19 @@ class OverviewTab(ttk.Frame):
     def render(self, data):
         self.reset()
         self.data = data
+        if data["actions"] or data.get("comparisons"):
+            self.guide.pack_forget()
         if data.get("comparisons"):
             self.comparison_strip.pack(fill="x", before=self.notebook, pady=(0, 5))
-            self.draw_comparisons()
+            self.layout_charts()
         counts = {n: sum(row[0] == n for row in data["actions"]) for n in (3, 2, 1)}
         self.summary.set(("TEMSİLİ · " if data["sample"] else "") + data["profile"] +
                          f" | {counts[3]} yüksek · {counts[2]} inceleme · {counts[1]} fırsat/kontrol")
-        self.status.set(f"{len(data['actions'])} eylem; ilk 300 ekranda, tümü raporda. " + NOTICE)
+        self.status.set(f"{len(data['actions'])} eylem; ilk 300 ekranda, tümü raporda.")
         self.render_actions()
         for m in data.get("comparisons", []):
             self.source_tree.insert("", "end", values=(m["title"], m["note"]))
+        self.source_tree.insert("", "end", values=("Yorumlama", NOTICE))
         for row in data["sources"]:
             self.source_tree.insert("", "end", values=row)
         self.refresh_library()
@@ -203,7 +282,7 @@ class OverviewTab(ttk.Frame):
         for idx, row in matches[:300]:
             self.tree.insert("", "end", iid=str(idx), values=(LEVELS[row[0]], *row[1:4]),
                              tags=("high",) if row[0] == 3 else ())
-        self.status.set(f"{len(matches)}/{len(self.data['actions'])} eylem filtreye uyuyor; ekranda en fazla 300, raporda tümü. " + NOTICE)
+        self.status.set(f"{len(matches)}/{len(self.data['actions'])} eylem filtreye uyuyor; ekranda en fazla 300, raporda tümü. " + " Teknik bulgular kesin neden değildir.")
         if matches:
             self.tree.selection_set(str(matches[0][0]))
             self.select()

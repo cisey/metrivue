@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from .page_analysis import row_values, within_site, number
 from .technical import scoped
+from .traffic_loss import FIELDS, display_value
 from .index_inspection import NOTICE as INDEX_NOTICE, display as index_display
 
 NOTICE = ("Kaynaklar farklı tarih ve kapsamda olabilir; teknik durum, trafik veya gelir kaybının kesin nedeni değildir. "
@@ -85,7 +86,7 @@ def bar_fractions(metric):
 
 
 
-def build(profile, traffic=None, page=None, publisher=None, technical=None, health=None, sample=False, index_records=()):
+def build(profile, traffic=None, page=None, publisher=None, technical=None, health=None, sample=False, index_records=(), single_records=()):
     """Only explicit profile data, never merge different URLs or periods."""
     sources, actions, sections, comparisons = [], [], [], []
     scans = {row["url"]: row for row in (technical or []) if scoped(profile["url"], row["url"])}
@@ -104,6 +105,25 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
                 [(url, r["property"], r["fetched"], *(index_display(k, r["fields"].get(k)) for k in ("lastCrawlTime", "coverageState", "verdict", "googleCanonical", "userCanonical"))) for url, r in indexed.items()])
 
     page_by_url = {r["url"]: r for r in page["rows"] if permitted(r["url"])} if page else {}
+    # One exact-URL evidence layer, retaining separate scan types and timestamps.
+    single = {}
+    for record in [*(r["scan"] for r in page_by_url.values() if r.get("scan")), *single_records]:
+        url = record["url"]
+        if permitted(url) and (url not in single or record["scanned_at"] >= single[url]["scanned_at"]):
+            single[url] = record
+
+    def single_fields(record):
+        return "; ".join(f"{label}: {display_value(record.get(key))}" for key, label in FIELDS) + (
+            " | Uyarı: " + record["error"] if record.get("error") else "")
+
+    if single:
+        section("Tekil teknik denetimler", "Ham HTML; canlı tarama zamanı Google metrik döneminden ayrı. Önceki kayıt yoksa değişiklik bilinmiyor.",
+                ("Tam URL", "Tarama UTC", "Canlı bulgular", "Önceki tarama UTC", "Önceki bulgular"),
+                [(url, "TEMSİLİ" if sample else r["scanned_at"], single_fields(r),
+                  r["previous"]["scanned_at"] if r.get("previous") else None,
+                  single_fields(r["previous"]) if r.get("previous") else None)
+                 for url, r in single.items()])
+
     if traffic and traffic["property"] == profile["sc"]:
         rows = [row for row in traffic["rows"] if permitted(row[0])]
         dates = traffic["dates"]
@@ -128,6 +148,10 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
                 time = "TEMSİLİ" if sample else scan["scanned"]
                 evidence += f" | Aynı URL teknik bulgusu ({time}): " + "; ".join(
                     msg for _, msg in sorted(scan["issues"], key=lambda issue: -issue[0])[:3])
+            if url in single:
+                record = single[url]
+                evidence += (" | Aynı URL tekil teknik kayıt (" + ("TEMSİLİ" if sample else record["scanned_at"])
+                             + "): " + single_fields(record))
             if url in indexed:
                 record = indexed[url]
                 evidence += " | Google dizin kaydı (" + record["fetched"] + "): " + index_display("coverageState", record["fields"].get("coverageState"))

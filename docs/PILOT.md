@@ -21,7 +21,7 @@ Python kaynak sürümü veya Windows taşınabilir EXE kullanılabilir. Rust dal
    dinamik sonuçlar Türkçe kalır. Trafik → Trafik kaybı → CSV dosyaları ve Genel Bakış bölümlerinde
    temsili örneği açın.
    Temsili trafik farkı, politika kaydı ve gelir düşüşü görünmeli.
-4. Genel Bakış → Markdown + HTML kaydet. Rapor kütüphanesinde iki dosya
+4. Genel Bakış → Rapor işlemleri → Markdown + HTML kaydet. Rapor kütüphanesinde iki dosya
    görünmeli; HTML tarayıcıda yerel olarak açılmalı, Markdown okunabilmeli.
 5. Kendi Blogger sitenizin URL'sini Site Denetimi → Çoklu URL bölümüne girin; sitemap keşfi
    yapın ve önce yalnız birkaç URL seçin. Varsayılan istek bütçesini gerekirse
@@ -45,7 +45,7 @@ Python kaynak sürümü veya Windows taşınabilir EXE kullanılabilir. Rust dal
    dönemi karşılaştırın; resmî panelde aynı web araması ve sayfa bazındaki
    sayıları kontrol edin. İki gerçek CSV ile çevrimdışı yolu da deneyin. En büyük kayıp yaşayan URL'yi teknik denetleyin. Eksik
    satırların sıfır sayılmadığını ve teknik tarihin ayrı olduğunu kontrol edin.
-5. Genel Bakış → Sonuçları birleştir → kaydet. Farklı tarihlerin ayrı
+5. Genel Bakış → Sonuçları birleştir → Rapor işlemleri → Markdown + HTML kaydet. Farklı tarihlerin ayrı
    etiketlendiğini, temsili kaydın karışmadığını, filtrelerin çalıştığını
    doğrulayın. İkinci site profiline geçin; önceki ekran verisinin
    temizlendiğini, yerel raporların silinmediğini kontrol edin.
@@ -91,3 +91,14 @@ Windows, gerçek Google ve gerçek geçmiş kabulünden önce main'e birleştirm
 - AD+GA gelir/oturum oranı doğrulanmış kapsam ve saat dilimi olmadan
   gösterilmez. İlk pilot kabul ölçütü değildir. Yeni özellikler ve
   ana dala birleşim bu gerçek kabulden önce yapılmaz.
+
+### İkinci bağımsız denetim sonrası tek kabul akışı
+
+- 1366×768 ve mümkünse %125 ölçekli Windows ekranında açık/koyu görünümü,
+  dar genişlikte grafik seçimini ve her ana eylemin görünürlüğünü kontrol edin.
+- Aynı Blogger tam URL için kapanmış iki GSC dönemi, tekil teknik denetim
+  ve Google dizin durumu → Genel Bakış → Markdown + HTML kaydet. Teknik
+  bulguların ve zamanlarının yeniden toplu tarama olmadan taşındığını kontrol edin.
+- Sayfa performansında son 3 günlük AdSense geliri bilinmiyor kalmalı.
+  Olgun bir dönemdeki GSC tıklaması ve AdSense site toplamını Google
+  panelleriyle karşılaştırın; reklam birimi alternatifini yalnız bir kez deneyin.

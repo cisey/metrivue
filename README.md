@@ -233,7 +233,7 @@ Kaynak sekmesine geçişte varsa tam URL satırı seçilir. Grafikler HTML ve
 sayısal karşılaştırma tablosu Markdown raporuna da aktarılır.
 
 
-**Markdown + HTML kaydet** tüm eylemleri ve kullanılan kaynak tablolarını
+**Rapor işlemleri → Markdown + HTML kaydet** tüm eylemleri ve kullanılan kaynak tablolarını
 yerel `ciktilar/analiz/` klasörüne benzersiz dosya adlarıyla kaydeder.
 **Rapor kütüphanesi** kayıtlı dosyaları listeler; rapor klasörü açılabilir.
 **AI analiz sorusunu kopyala** raporla birlikte kullanılabilecek soruyu

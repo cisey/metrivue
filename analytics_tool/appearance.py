@@ -51,6 +51,8 @@ def write_preferences(path, values):
 
 # UI text only. Existing exports, metric names, API keys, and dynamic evidence stay intact.
 EN = {
+    "Rapor işlemleri": "Report actions",
+    "1. Üstten site seçin · 2. Trafik kaybında iki dönemi getirin · 3. Kayıp URL’yi denetleyin · 4. Sonuçları birleştirin": "1. Select a site · 2. Compare traffic periods · 3. Inspect a lost URL · 4. Combine results",
     "Search Console · eşleşen URL'ler": "Search Console · matched URLs",
     "AdSense · site geliri": "AdSense · site earnings",
     "Seçili URL — teknik durum ve geçmiş": "Selected URL — technical status and history",
@@ -141,7 +143,7 @@ def walk(widget):
 def localize(root, language):
     """Remember original static display labels, never mutate combobox data or IDs."""
     for w in walk(root):
-        if isinstance(w, (tk.Label, tk.Button, ttk.Label, ttk.Button, ttk.Checkbutton, ttk.Radiobutton)):
+        if isinstance(w, (tk.Label, tk.Button, ttk.Label, ttk.Button, ttk.Checkbutton, ttk.Radiobutton, ttk.Menubutton)):
             if "textvariable" in w.keys() and w.cget("textvariable"):
                 continue
             raw = w.cget("text")

@@ -66,6 +66,23 @@ class PageAnalysisTests(unittest.TestCase):
         self.assertEqual(ads.call_args.kwargs["filters"], ["OWNED_SITE_DOMAIN_NAME==pilot.example"])
         self.assertEqual(ads.call_args.kwargs["dimensions"], ["PAGE_URL"])
 
+    def test_truncated_ga_and_recent_adsense(self):
+        from datetime import datetime, timezone
+        today = datetime.now(timezone.utc).date()
+        client = Mock()
+        url = self.profile["url"]
+        client.data.properties.return_value.runReport.return_value.execute.return_value = {
+            "metadata": {"dataTruncationReasons": [{"truncationType": "DATA_TRUNCATION_TYPE_DATE_RANGE"}]},
+            "rows": [{"dimensionValues": [{"value": url}], "metricValues": [{"value": "20"}]}]}
+        with tempfile.TemporaryDirectory() as d:
+            rows, statuses, currency = collect(client, self.profile, ("g", None, "a", "pilot.example"),
+                                               today, today, Path(d) / "absent.sqlite")
+        self.assertIn("veri kesintisi", statuses["GA4"])
+        self.assertIn("3 gün", statuses["AdSense"])
+        self.assertIsNone(rows[0]["earnings"])
+        self.assertIsNone(currency)
+        client.ads.accounts.assert_not_called()
+
     def test_no_unconfirmed_api_calls(self):
         client = Mock()
         with tempfile.TemporaryDirectory() as d:
