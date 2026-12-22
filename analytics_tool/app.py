@@ -173,6 +173,7 @@ class App(tk.Tk):
         self.set_health_url.set_language(self.ui_preferences["language"])
         self.theme_button.config(text=self.tr("Açık tema" if self.ui_preferences["theme"] == "dark" else "Koyu tema"))
         self.tracking_tab.draw()
+        self.overview_tab.draw_comparisons()
 
     def persist_appearance(self):
         try:

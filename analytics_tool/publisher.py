@@ -159,7 +159,9 @@ def demo():
                 breakdown=[("Trafik kaynağı", "Organic", "4.00 USD"), ("Trafik kaynağı", "Other", "2.00 USD"),
                            ("Tarayıcı", "Chrome", "5.00 USD"), ("Tarayıcı", "Safari", "1.00 USD"),
                            ("İşletim sistemi", "Android", "4.50 USD"), ("İşletim sistemi", "Windows", "1.50 USD")],
-                statuses={"Politika": "TEMSİLİ", "Gelir": "TEMSİLİ"}, change=Decimal("-40"), fetched="TEMSİLİ; Google isteği yok")
+                statuses={"Politika": "TEMSİLİ", "Gelir": "TEMSİLİ"}, change=Decimal("-40"),
+                periods=(("2026-11-08", "2026-11-14", (Decimal("6"), "USD", False)),
+                         ("2026-11-01", "2026-11-07", (Decimal("10"), "USD", False))), fetched="TEMSİLİ; Google isteği yok")
 
 
 def demo_output():

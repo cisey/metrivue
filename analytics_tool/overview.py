@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from uuid import uuid4
 
-from .page_analysis import row_values, within_site
+from .page_analysis import row_values, within_site, number
 from .technical import scoped
 from .index_inspection import NOTICE as INDEX_NOTICE, display as index_display
 
@@ -17,11 +17,77 @@ NOTICE = ("Kaynaklar farklı tarih ve kapsamda olabilir; teknik durum, trafik ve
 CTR_IMPRESSIONS = 100
 CTR_THRESHOLD = Decimal("0.02")
 LOSS_THRESHOLD = 1
+# Review thresholds are product heuristics, not Google criteria.
+REVIEW_CLICKS = 10
+REVIEW_BASE = 20
+REVIEW_PERCENT = Decimal("30")
+
+
+def loss_priority(old, delta):
+    return 2 if -delta >= REVIEW_CLICKS or (old >= REVIEW_BASE and -delta * 100 >= old * REVIEW_PERCENT) else 1
+
+
+def metric_summary(title, before, current, unit, previous_period, current_period, note):
+    before, current = number(before), number(current)
+    delta = current - before if before is not None and current is not None else None
+    percent = delta * 100 / before if delta is not None and before > 0 else None
+    return dict(title=title, before=before, current=current, unit=unit,
+                previous_period=previous_period, current_period=current_period, note=note,
+                delta=delta, percent=percent)
+
+
+def traffic_summary(rows, dates):
+    # Use only URLs with both values, never sum the two different sets of known rows.
+    paired = [r for r in rows if r[1] is not None and r[2] is not None and r[3] is not None]
+    lost = sum(-r[3] for r in paired if r[3] < 0)
+    gained = sum(r[3] for r in paired if r[3] > 0)
+    note = (f"{len(paired)}/{len(rows)} URL karşılaştırılabilir; {len(rows)-len(paired)} bilinmiyor. "
+            f"Brüt kayıp {lost}, artış {gained} tıklama. Site toplamı değildir."
+            if paired else f"{len(rows)} URL; karşılaştırılabilir çift yok. Site toplamı bilinmiyor.")
+    return metric_summary("Search Console · eşleşen URL'ler",
+                          sum(r[1] for r in paired) if paired else None,
+                          sum(r[2] for r in paired) if paired else None, "tıklama",
+                          f"{dates[0]} – {dates[1]}", f"{dates[2]} – {dates[3]}", note)
+
+
+def revenue_summary(publisher):
+    periods = publisher.get("periods")
+    if not periods:
+        return metric_summary("AdSense · site geliri", None, None, "", "", "", "Dönem toplamları yüklenmedi.")
+    (cs, ce, current), (ps, pe, previous) = periods
+    now, cur, incomplete_now = current
+    before, prev, incomplete_prev = previous
+    valid = (not incomplete_now and not incomplete_prev and cur and cur == prev
+             and number(now) is not None and number(before) is not None)
+    return metric_summary("AdSense · site geliri", before if valid else None, now if valid else None,
+                          cur if valid else "", f"{ps} – {pe}", f"{cs} – {ce}",
+                          "API site toplamları; tahmini gelir." if valid else
+                          "Güvenilir karşılaştırma yok: eksik değer, para birimi veya API uyarısı. Ham sonuçlar kaynak bölümünde.")
+
+
+def metric_value(metric, key):
+    val = metric[key]
+    if val is None:
+        return "Bilinmiyor"
+    if key == "percent":
+        return f"{val:+.2f}%"
+    fmt = "+.0f" if key == "delta" and metric["unit"] == "tıklama" else ".0f" if metric["unit"] == "tıklama" else "+.2f" if key == "delta" else ".2f"
+    return f"{val:{fmt}} {metric['unit']}".strip()
+
+
+def bar_fractions(metric):
+    # Negative earnings adjustments cannot be represented by a zero-based positive bar.
+    a, b = metric["before"], metric["current"]
+    if a is None or b is None or a < 0 or b < 0:
+        return None
+    maximum = max(a, b)
+    return (float(a / maximum), float(b / maximum)) if maximum else (0.0, 0.0)
+
 
 
 def build(profile, traffic=None, page=None, publisher=None, technical=None, health=None, sample=False, index_records=()):
     """Only explicit profile data, never merge different URLs or periods."""
-    sources, actions, sections = [], [], []
+    sources, actions, sections, comparisons = [], [], [], []
     scans = {row["url"]: row for row in (technical or []) if scoped(profile["url"], row["url"])}
     def action(level, source, url, evidence, next_step, timing):
         actions.append((level, source, url, evidence, next_step, timing))
@@ -37,12 +103,14 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
         section("Google dizin durumu", INDEX_NOTICE, ("URL", "Mülk", "Sorgu UTC", "Google son tarama UTC", "Kapsam", "Değerlendirme", "Google canonical", "Bildirilen canonical"),
                 [(url, r["property"], r["fetched"], *(index_display(k, r["fields"].get(k)) for k in ("lastCrawlTime", "coverageState", "verdict", "googleCanonical", "userCanonical"))) for url, r in indexed.items()])
 
+    page_by_url = {r["url"]: r for r in page["rows"] if permitted(r["url"])} if page else {}
     if traffic and traffic["property"] == profile["sc"]:
         rows = [row for row in traffic["rows"] if permitted(row[0])]
         dates = traffic["dates"]
         source = "Search Console API" if traffic.get("source") == "google" else "Search Console CSV"
         notice = traffic.get("notice") or "CSV tarih/filtre kullanıcı beyanı"
         caption = f"{traffic['property']} | {dates[0]}–{dates[1]} / {dates[2]}–{dates[3]} | {notice}"
+        comparisons.append(traffic_summary(rows, dates))
         known = [r for r in rows if r[3] is not None]
         losses = sorted((r for r in known if r[3] <= -LOSS_THRESHOLD), key=lambda r: (r[3], r[0]))
         section("Trafik kaybı", caption + f" | {len(losses)} düşen, {len(rows)-len(known)} bilinmeyen URL",
@@ -50,6 +118,12 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
         for url, old, new, delta in losses:
             scan = scans.get(url)
             evidence = f"{old} → {new} tıklama ({delta:+})"
+            if old > 0:
+                evidence += f" · %{abs(delta * 100 / old):.2f} düşüş"
+            related = page_by_url.get(url)
+            if related and related.get("earnings") is not None and page.get("currency"):
+                evidence += (f" | Aynı URL tahmini gelir: {related['earnings']:.2f} {page['currency']} "
+                             f"(ayrı sayfa analizi dönemi: {page['caption']}; gelir kaybı değil)")
             if scan and scan["issues"]:
                 time = "TEMSİLİ" if sample else scan["scanned"]
                 evidence += f" | Aynı URL teknik bulgusu ({time}): " + "; ".join(
@@ -57,7 +131,7 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
             if url in indexed:
                 record = indexed[url]
                 evidence += " | Google dizin kaydı (" + record["fetched"] + "): " + index_display("coverageState", record["fields"].get("coverageState"))
-            action(2, source, url, evidence,
+            action(loss_priority(old, delta), source, url, evidence,
                    "Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir.", caption)
     else:
         sources.append(("Trafik kaybı", "Veri yüklenmedi veya profil mülkü eşleşmedi."))
@@ -80,6 +154,7 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
         sources.append(("Sayfa analizi", "Veri yüklenmedi."))
 
     if publisher and publisher.get("site") == profile["ad_domain"] and publisher.get("account") == profile["ad_account"] and profile["ad_domain"]:
+        comparisons.append(revenue_summary(publisher))
         caption = publisher["caption"]
         statuses = " | ".join(f"{key}: {value}" for key, value in publisher["statuses"].items())
         section("AdSense gelir", caption + " | " + publisher["comparison"] + " | " + statuses,
@@ -128,7 +203,7 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
     actions.sort(key=lambda row: -row[0])
     return dict(profile=profile["name"], url=profile["url"], sample=sample,
                 generated="TEMSİLİ" if sample else datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                sources=sources, actions=actions, sections=sections)
+                sources=sources, actions=actions, sections=sections, comparisons=comparisons)
 
 
 def value(x):
@@ -141,8 +216,14 @@ def md_cell(x):
 
 
 def blocks(data):
+    if data.get("comparisons"):
+        yield "Dönem karşılaştırmaları", "Ayrı kaynaklar ve dönemler; birbirine oranlanmaz.", (
+            "Metrik", "Önceki dönem", "Önceki", "Seçili dönem", "Seçili", "Fark", "Değişim", "Kapsam"), [
+            (m["title"], m["previous_period"], metric_value(m, "before"), m["current_period"],
+             metric_value(m, "current"), metric_value(m, "delta"), metric_value(m, "percent"), m["note"])
+            for m in data["comparisons"]]
     yield "Kaynaklar", "Yüklenen sonuçların kapsamı", ("Kaynak", "Durum / dönem"), data["sources"]
-    yield "Öncelikli eylemler", "3: yüksek, 2: inceleme önceliği, 1: fırsat/kontrol. Kesin Google kararı değildir.", (
+    yield "Öncelikli eylemler", "3: yüksek, 2: inceleme önceliği, 1: fırsat/kontrol. Trafik kaybında en az 10 tıklama veya önceki en az 20 tıklamada %30 düşüş inceleme önceliğidir. Kesin Google kararı değildir.", (
         "Öncelik", "Kaynak", "URL", "Kanıt", "Önerilen adım", "Dönem / zaman"), data["actions"]
     yield from data["sections"]
 
@@ -163,8 +244,19 @@ def markdown(data):
 def html_report(data):
     title = ("TEMSİLİ — " if data["sample"] else "") + "Metrivue genel bakış"
     parts = ['<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
-             "<title>" + title + "</title><style>body{font:15px system-ui;color:#182638;background:#f6f8fa;margin:24px}h1,h2{color:#143b58}section{background:white;padding:18px;margin:18px 0;border:1px solid #dce4ea;border-radius:10px}table{border-collapse:collapse;width:100%}td,th{padding:8px;text-align:left;border-bottom:1px solid #dce4ea;overflow-wrap:anywhere}th{background:#eef4f8}div.scroll{overflow:auto}@media print{body{background:white;margin:0}section{break-inside:auto}}</style>",
+             "<title>" + title + "</title><style>body{font:15px system-ui;color:#182638;background:#f6f8fa;margin:24px}h1,h2{color:#143b58}section{background:white;padding:18px;margin:18px 0;border:1px solid #dce4ea;border-radius:10px}table{border-collapse:collapse;width:100%}td,th{padding:8px;text-align:left;border-bottom:1px solid #dce4ea;overflow-wrap:anywhere}th{background:#eef4f8}div.scroll{overflow:auto}.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px}.metric{border:1px solid #dce4ea;padding:12px;border-radius:8px}.bar-track{height:9px;background:#e8edf1;margin:4px 0 10px}.bar-fill{height:100%;background:#176b98}.previous{background:#788d9e}@media print{body{background:white;margin:0}section{break-inside:auto}}</style>",
              "<body><h1>" + title + "</h1><p>" + escape(data["profile"] + " · " + data["url"]) + "</p><p>UTC: " + escape(data["generated"]) + "</p><p>" + escape(NOTICE) + "</p>"]
+    if data.get("comparisons"):
+        parts.append('<section><h2>Dönem karşılaştırmaları</h2><div class="charts">')
+        for m in data["comparisons"]:
+            parts.append('<div class="metric"><h3>' + escape(m["title"]) + '</h3>')
+            fractions = bar_fractions(m)
+            for i, (key, period) in enumerate((("before", "previous_period"), ("current", "current_period"))):
+                parts.append("<p>" + escape(m[period] + " · " + metric_value(m, key)) + "</p>")
+                if fractions is not None:
+                    parts.append(f'<div class="bar-track"><div class="bar-fill {"previous" if i == 0 else ""}" style="width:{fractions[i]*100:.4f}%"></div></div>')
+            parts.append("<p>" + escape("Fark: " + metric_value(m, "delta") + " · " + metric_value(m, "percent")) + "</p><p>" + escape(m["note"]) + "</p></div>")
+        parts.append("</div></section>")
     for name, caption, headings, rows in blocks(data):
         parts.append("<section><h2>" + escape(name) + "</h2><p>" + escape(caption) + "</p><div class='scroll'><table><thead><tr>")
         parts.extend("<th>" + escape(value(h)) + "</th>" for h in headings)

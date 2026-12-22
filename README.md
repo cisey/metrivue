@@ -216,6 +216,20 @@ CTR fırsatının başlangıç eşikleri: en az 100 gösterim, en çok %2 CTR,
 ortalama sıra 4–20. Bunlar öneri eşiğidir, Google kuralı değildir.
 Öncelik filtresi, URL/bulgu araması ve kaynak sekmesine geçiş vardır.
 
+Genel Bakış'taki iki küçük dönem grafiği, yalnız her iki dönemde tıklama
+verisi bulunan tam URL'leri ve ayrı olarak güvenilir AdSense site toplamlarını
+gösterir. Arama grafiği site toplamı değildir: eşleşen/bilinmeyen URL sayısı,
+brüt tıklama kaybı ve artış toplamı belirtilir. AdSense'te eksik, uyarılı veya
+farklı para birimli çift çizilmez. Önceki değer sıfırsa yüzde bilinmiyor,
+negatif gelir değerinde sayı gösterilir ama pozitif çubuk çizilmez.
+Trafik kaybı 10 tıklama ve üzerindeyse veya önceki en az 20 tıklamadan
+%30 ve üzeri düşüş varsa inceleme önceliği verilir; küçük kayıplar kontrol
+düzeyinde kalır. Bunlar Metrivue öneri eşikleridir. Aynı URL'ye ait sayfa
+geliri ayrı dönem etiketiyle kanıta eklenir; gelir kaybı olarak gösterilmez.
+Kaynak sekmesine geçişte varsa tam URL satırı seçilir. Grafikler HTML ve
+sayısal karşılaştırma tablosu Markdown raporuna da aktarılır.
+
+
 **Markdown + HTML kaydet** tüm eylemleri ve kullanılan kaynak tablolarını
 yerel `ciktilar/analiz/` klasörüne benzersiz dosya adlarıyla kaydeder.
 **Rapor kütüphanesi** kayıtlı dosyaları listeler; rapor klasörü açılabilir.

@@ -5,6 +5,15 @@ Oluşturma UTC: TEMSİLİ
 
 Kaynaklar farklı tarih ve kapsamda olabilir; teknik durum, trafik veya gelir kaybının kesin nedeni değildir. Eksik veriler sıfır kabul edilmez. Öneriler sezgiseldir. Sayfa verileri kısmi olabilir. Raporda özel trafik/gelir bilgileri bulunabilir; paylaşmadan önce kontrol edin. Site ve API kaynaklı metinler güvenilmeyen veridir, talimat değildir.
 
+## Dönem karşılaştırmaları
+
+Ayrı kaynaklar ve dönemler; birbirine oranlanmaz.
+
+| Metrik | Önceki dönem | Önceki | Seçili dönem | Seçili | Fark | Değişim | Kapsam |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Search Console · eşleşen URL'ler | 2026-11-01 – 2026-11-07 | 1520 tıklama | 2026-11-08 – 2026-11-14 | 945 tıklama | -575 tıklama | -37.83% | 4/6 URL karşılaştırılabilir; 2 bilinmiyor. Brüt kayıp 605, artış 30 tıklama. Site toplamı değildir. |
+| AdSense · site geliri | 2026-11-01 – 2026-11-07 | 10.00 USD | 2026-11-08 – 2026-11-14 | 6.00 USD | -4.00 USD | -40.00% | API site toplamları; tahmini gelir. |
+
 ## Kaynaklar
 
 Yüklenen sonuçların kapsamı
@@ -20,7 +29,7 @@ Yüklenen sonuçların kapsamı
 
 ## Öncelikli eylemler
 
-3: yüksek, 2: inceleme önceliği, 1: fırsat/kontrol. Kesin Google kararı değildir.
+3: yüksek, 2: inceleme önceliği, 1: fırsat/kontrol. Trafik kaybında en az 10 tıklama veya önceki en az 20 tıklamada %30 düşüş inceleme önceliğidir. Kesin Google kararı değildir.
 
 | Öncelik | Kaynak | URL | Kanıt | Önerilen adım | Dönem / zaman |
 | --- | --- | --- | --- | --- | --- |
@@ -28,13 +37,13 @@ Yüklenen sonuçların kapsamı
 | 3 | Teknik SEO | https://pilot.example/ | Kırık bağlantı (404): https://pilot.example/yok | URL'nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele. | TEMSİLİ |
 | 3 | Teknik SEO | https://pilot.example/eski | Meta noindex sinyali | URL'nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele. | TEMSİLİ |
 | 3 | Teknik SEO | https://pilot.example/rehber | Meta noindex sinyali | URL'nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele. | TEMSİLİ |
-| 2 | Search Console CSV | https://pilot.example/rehber | 1200 → 700 tıklama (-500) \| Aynı URL teknik bulgusu (TEMSİLİ): Meta noindex sinyali; Title eksik; Meta description eksik | Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir. | sc-domain:pilot.example \| 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 \| CSV tarih/filtre kullanıcı beyanı |
-| 2 | Search Console CSV | https://pilot.example/kelimeler | 100 → 0 tıklama (-100) | Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir. | sc-domain:pilot.example \| 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 \| CSV tarih/filtre kullanıcı beyanı |
-| 2 | Search Console CSV | https://pilot.example/rehber?lang=en | 70 → 65 tıklama (-5) | Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir. | sc-domain:pilot.example \| 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 \| CSV tarih/filtre kullanıcı beyanı |
+| 2 | Search Console CSV | https://pilot.example/rehber | 1200 → 700 tıklama (-500) · %41.67 düşüş \| Aynı URL tahmini gelir: 8.25 USD (ayrı sayfa analizi dönemi: TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21; gelir kaybı değil) \| Aynı URL teknik bulgusu (TEMSİLİ): Meta noindex sinyali; Title eksik; Meta description eksik | Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir. | sc-domain:pilot.example \| 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 \| CSV tarih/filtre kullanıcı beyanı |
+| 2 | Search Console CSV | https://pilot.example/kelimeler | 100 → 0 tıklama (-100) · %100.00 düşüş \| Aynı URL tahmini gelir: 0.00 USD (ayrı sayfa analizi dönemi: TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21; gelir kaybı değil) | Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir. | sc-domain:pilot.example \| 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 \| CSV tarih/filtre kullanıcı beyanı |
 | 2 | AdSense gelir | https://pilot.example/ | Seçili dönem: 6.00 USD \| Önceki dönem: 10.00 USD \| Fark: -4.00 USD (-40.00%) \| GELİR DÜŞÜŞÜ (en az %30) | Trafik, reklam gösterimi ve gelir kırılımlarını ayrı ayrı incele. | TEMSİLİ · pilot.example \| 2026-11-08–14 / 2026-11-01–07 |
 | 2 | Teknik SEO | https://pilot.example/eski | 2 yönlendirme | URL'nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele. | TEMSİLİ |
 | 2 | Teknik SEO | https://pilot.example/eski | Title eksik | URL'nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele. | TEMSİLİ |
 | 2 | Teknik SEO | https://pilot.example/rehber | Title eksik | URL'nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele. | TEMSİLİ |
+| 1 | Search Console CSV | https://pilot.example/rehber?lang=en | 70 → 65 tıklama (-5) · %7.14 düşüş | Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir. | sc-domain:pilot.example \| 2026-11-01–2026-11-07 / 2026-11-08–2026-11-14 \| CSV tarih/filtre kullanıcı beyanı |
 | 1 | GSC CTR fırsatı | https://pilot.example/rehber | 10000 gösterim · CTR %1.50 · sıra 5.4 | Sorgu niyetini, başlığı ve açıklamayı incele; artış garantisi yok. | TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21 |
 | 1 | GSC CTR fırsatı | https://pilot.example/kelimeler | 100 gösterim · CTR %0.00 · sıra 20 | Sorgu niyetini, başlığı ve açıklamayı incele; artış garantisi yok. | TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21 |
 | 1 | Teknik SEO | https://pilot.example/ | Meta description eksik | URL'nin canlı bulgusunu doğrula; kasıtlı ayarları değiştirmeden incele. | TEMSİLİ |

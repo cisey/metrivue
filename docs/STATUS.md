@@ -452,3 +452,25 @@ Resmî referanslar:
 https://developers.google.com/webmaster-tools/v1/urlInspection.index/inspect
 https://developers.google.com/webmaster-tools/v1/urlInspection.index/UrlInspectionResult
 https://developers.google.com/webmaster-tools/limits
+
+
+## 2026-12-22 — Genel Bakış dönem grafikleri ve öncelikler
+
+- Mevcut Genel Bakış üzerinde ayrı Search Console ve AdSense karşılaştırma
+  grafikleri. GSC yalnız iki dönemde de değer bulunan tam URL'leri toplar;
+  brüt kayıp, artış, eksik URL sayısı, net fark ve yüzde açık; site toplamı
+  değildir. Sıfır ile eksik ayrı, önceki sıfırda yüzde bilinmiyor.
+- AdSense yalnız aynı para biriminde, uyarısız ve bilinen iki site toplamını
+  karşılaştırır; negatif düzeltmeler sayı olarak görünür, pozitif çubuk
+  çizilmez. Dönemler ayrı gösterilir. Yeni ağ sorgusu yok.
+- 10+ tıklama kaybı veya en az 20 önceki tıklamada en az %30 düşüş
+  inceleme önceliği; küçük kayıplar kontrol düzeyi, tüm satırlar raporda.
+  Resmî politika kayıtları ayrı yüksek önceliğini korur. Tam URL sayfa
+  geliri biliniyorsa ayrı dönemle ilişkilendirilir, gelir kaybı iddiası yok.
+- Kaynak sekmesine geçerken tam URL satırını seçme; farklı URL veya
+  temsili veriyle eşleştirme yok. HTML çubuk grafikleri ve MD karşılaştırma
+  tablosu, temsili örnek güncellendi. Tema renkleri mevcut palete bağlı.
+- Odaklı 6/6; teslim paketleri birer kez: SiteHealth 17/17,
+  diğer 104 başarılı + 1 gerçek Tk testi ekransız ortamda atlandı.
+  Gerçek Google sonuçları, fiziksel Windows ekranı ve yeni grafiklerin
+  kullanıcı kabulü yapılmadı. Main dalına birleştirme yok.

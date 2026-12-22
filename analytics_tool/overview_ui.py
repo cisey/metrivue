@@ -4,7 +4,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 from .config import OUT
-from .overview import build, demo, save_reports, NOTICE
+from .overview import build, demo, save_reports, NOTICE, metric_value, bar_fractions
 
 REPORTS = Path(OUT) / "analiz"
 LEVELS = {3: "Yüksek", 2: "İncele", 1: "Fırsat / kontrol"}
@@ -29,7 +29,15 @@ class OverviewTab(ttk.Frame):
             ttk.Button(bar, text=label, command=callback).pack(side="left", padx=(0, 6))
         ttk.Label(self, textvariable=self.summary, font=("Segoe UI", 12, "bold"), wraplength=1150).pack(fill="x")
         ttk.Label(self, textvariable=self.status, wraplength=1150).pack(fill="x", pady=4)
-        notebook = ttk.Notebook(self)
+        self.comparison_strip = ttk.Frame(self)
+        self.comparison_charts = []
+        for i in range(2):
+            canvas = tk.Canvas(self.comparison_strip, height=158, width=280, highlightthickness=0)
+            canvas.grid(row=0, column=i, sticky="ew", padx=(0, 6) if i == 0 else (0, 0))
+            self.comparison_strip.columnconfigure(i, weight=1, uniform="comparison")
+            canvas.bind("<Configure>", lambda _: self.draw_comparisons())
+            self.comparison_charts.append(canvas)
+        self.notebook = notebook = ttk.Notebook(self)
         notebook.pack(fill="both", expand=True)
         actions = ttk.Frame(notebook)
         sources = ttk.Frame(notebook)
@@ -87,6 +95,7 @@ class OverviewTab(ttk.Frame):
 
     def reset(self):
         self.data = None
+        self.comparison_strip.pack_forget()
         self.tree.delete(*self.tree.get_children())
         self.source_tree.delete(*self.source_tree.get_children())
         self.summary.set("")
@@ -128,15 +137,52 @@ class OverviewTab(ttk.Frame):
     def render(self, data):
         self.reset()
         self.data = data
+        if data.get("comparisons"):
+            self.comparison_strip.pack(fill="x", before=self.notebook, pady=(0, 5))
+            self.draw_comparisons()
         counts = {n: sum(row[0] == n for row in data["actions"]) for n in (3, 2, 1)}
         self.summary.set(("TEMSİLİ · " if data["sample"] else "") + data["profile"] +
                          f" | {counts[3]} yüksek · {counts[2]} inceleme · {counts[1]} fırsat/kontrol")
         self.status.set(f"{len(data['actions'])} eylem; ilk 300 ekranda, tümü raporda. " + NOTICE)
         self.render_actions()
+        for m in data.get("comparisons", []):
+            self.source_tree.insert("", "end", values=(m["title"], m["note"]))
         for row in data["sources"]:
             self.source_tree.insert("", "end", values=row)
         self.refresh_library()
 
+    def draw_comparisons(self):
+        by_title = {m["title"]: m for m in self.data.get("comparisons", [])} if self.data else {}
+        palette = self.app.palette
+        titles = ("Search Console · eşleşen URL'ler", "AdSense · site geliri")
+        for canvas, title in zip(self.comparison_charts, titles):
+            canvas.delete("all")
+            canvas.configure(background=palette["surface"])
+            width = max(canvas.winfo_width(), 280)
+            canvas.create_text(12, 9, text=self.app.tr(title), anchor="nw", fill=palette["text"],
+                               font=("Segoe UI", 11, "bold"))
+            m = by_title.get(title)
+            if not m:
+                canvas.create_text(12, 40, text=self.app.tr("Bilinen veri yok"), anchor="nw", fill=palette["muted"])
+                continue
+            fractions = bar_fractions(m)
+            for i, (key, period) in enumerate((("before", "previous_period"), ("current", "current_period"))):
+                y = 31 + i * 29
+                canvas.create_text(12, y, text=m[period], anchor="nw", fill=palette["muted"], font=("Segoe UI", 9))
+                canvas.create_text(width - 12, y, text=metric_value(m, key), anchor="ne",
+                                   fill=palette["text"], font=("Segoe UI", 9, "bold"))
+                if fractions is not None:
+                    canvas.create_rectangle(12, y+17, width-12, y+23, fill=palette["border"], outline="")
+                    end = 12 + (width-24) * fractions[i]
+                    if end > 12:
+                        canvas.create_rectangle(12, y+17, end, y+23,
+                                                fill=palette["accent"] if i else palette["muted"], outline="")
+            delta = m["delta"]
+            color = palette["bad"] if delta is not None and delta < 0 else palette["good"] if delta is not None and delta > 0 else palette["muted"]
+            canvas.create_text(12, 91, text=f'{self.app.tr("Fark")}: {metric_value(m, "delta")} · {metric_value(m, "percent")}',
+                               anchor="nw", fill=color, font=("Segoe UI", 10, "bold"))
+            canvas.create_text(12, 111, text=m["note"], anchor="nw", width=width-24, fill=palette["muted"], font=("Segoe UI", 8))
+            # Long notes remain accessible in the report and source panel.
     def render_actions(self):
         if not self.data:
             return
@@ -187,12 +233,29 @@ class OverviewTab(ttk.Frame):
         if not self.data or self.data["sample"] or not self.tree.selection():
             self.status.set("Kaynak sekmesine geçmek için gerçek bir eylem seçin.")
             return
-        source = self.data["actions"][int(self.tree.selection()[0])][1]
+        _, source, url, *_ = self.data["actions"][int(self.tree.selection()[0])]
         target = (self.app.publisher_tab if source.startswith("AdSense") else
                   self.app.traffic_tab if source in ("Search Console CSV", "Search Console API") else
                   self.app.page_tab if source == "GSC CTR fırsatı" else
                   self.app.health_tab if source == "Site Sağlığı" else self.app.technical_tab)
         self.app.open_section(target)
+        if target in (self.app.traffic_tab, self.app.page_tab, self.app.technical_tab):
+            if getattr(target, "sample", False):
+                self.status.set("Kaynakta temsili veri açık; gerçek sonuçları yeniden yükleyin.")
+                return
+            if not self.select_exact_url(target.tree, url):
+                self.status.set("URL güncel kaynak tablosunda yok; kaynak dönemini kontrol edin.")
+    @staticmethod
+    def select_exact_url(tree, url):
+        """Navigate only to a row with the exact URL, never a guessed variant."""
+        for item in tree.get_children():
+            values = tree.item(item, "values")
+            if values and values[0] == url:
+                tree.selection_set(item)
+                tree.focus(item)
+                tree.see(item)
+                return True
+        return False
 
     def save(self):
         if self.app.busy or self.app.traffic_tab.busy or self.app.set_health_url.is_busy():
