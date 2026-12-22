@@ -7,12 +7,16 @@ import tkinter as tk
 from tkinter import ttk
 
 PALETTES = {
-    "light": dict(bg="#f3f5f7", surface="#ffffff", text="#162331", muted="#546575",
-                  border="#ccd5dd", accent="#176b98", selected="#dbeaf4", selected_text="#123b55",
-                  good="#16733b", bad="#b42318", warn="#935400", disabled="#778590"),
-    "dark": dict(bg="#20262e", surface="#27313b", text="#edf2f6", muted="#acbac7",
-                 border="#475460", accent="#70b9e5", selected="#36536c", selected_text="#ffffff",
-                 good="#8fe2ae", bad="#ff9c9a", warn="#ffcc85", disabled="#98a4ad"),
+    "light": dict(bg="#f4f6fa", surface="#ffffff", text="#192438", muted="#526174",
+                  border="#d9e1eb", accent="#2457bd", selected="#e5edff", selected_text="#19469b",
+                  good="#16733b", bad="#b42318", warn="#935400", disabled="#778590",
+                  primary="#2457bd", primary_hover="#1a479f", primary_pressed="#153a84",
+                  on_primary="#ffffff", header="#ffffff"),
+    "dark": dict(bg="#141c29", surface="#1e2939", text="#eef2fa", muted="#b2bed1",
+                 border="#39475b", accent="#91b8ff", selected="#2e466c", selected_text="#ffffff",
+                 good="#8fe2ae", bad="#ff9c9a", warn="#ffcc85", disabled="#98a4ad",
+                 primary="#2855ae", primary_hover="#3267c5", primary_pressed="#1d428d",
+                 on_primary="#ffffff", header="#1e2939"),
 }
 
 DEFAULTS = {"theme": "light", "language": "tr"}
@@ -164,32 +168,117 @@ def localize(root, language):
             w._mv_headings = originals
 
 
+def window_geometry(screen_width, screen_height):
+    """Fit the initial window within a small desktop, allowing for taskbar/title."""
+    return f"{min(1440, max(640, screen_width - 32))}x{min(850, max(480, screen_height - 90))}"
+
+
+def rounded_rows(size=18, radius=6):
+    """Pixel spans for a rounded rectangle. Small image is stretched by ttk."""
+    spans = []
+    for y in range(size):
+        distance = max(radius - y - 0.5, y - (size - radius - 0.5), 0)
+        inset = max(0, round(radius - (max(0, radius * radius - distance * distance) ** 0.5)))
+        spans.append((inset, size - inset))
+    return spans
+
+
+def _rounded_image(root, fill, border):
+    image = tk.PhotoImage(master=root, width=18, height=18)
+    spans = rounded_rows()
+    for y, (left, right) in enumerate(spans):
+        image.put(border, to=(left, y, right, y + 1))
+        if 0 < y < 17:
+            inside_left = max(left + 1, spans[y-1][0], spans[y+1][0])
+            inside_right = min(right - 1, spans[y-1][1], spans[y+1][1])
+            if inside_right > inside_left:
+                image.put(fill, to=(inside_left, y, inside_right, y + 1))
+    return image
+
+
+def _modern_theme(root, style, theme, p):
+    """Native ttk controls with stretchable custom surfaces, no new dependencies."""
+    name = "Metrivue_" + theme
+    if "clam" not in style.theme_names():
+        return
+    owner = root._root()
+    images = getattr(owner, "_metrivue_theme_images", None)
+    if images is None:
+        images = owner._metrivue_theme_images = {}
+    if name not in style.theme_names():
+        style.theme_create(name, parent="clam")
+        style.theme_use(name)
+        keep = images[name] = []
+        def surface(element, default, states):
+            def img(colors):
+                value = _rounded_image(owner, *colors)
+                keep.append(value)
+                return value
+            style.element_create(element, "image", img(default),
+                                 *((state, img(colors)) for state, colors in states),
+                                 border=7, sticky="nsew")
+        def button_layout(element):
+            return [(element, {"sticky": "nsew", "children": [
+                ("Button.padding", {"sticky": "nsew", "children": [
+                    ("Button.label", {"sticky": "nsew"})]})]})]
+        surface("MV.Button", (p["surface"], p["border"]), [
+            ("disabled", (p["bg"], p["border"])), ("pressed", (p["selected"], p["accent"])),
+            ("focus", (p["surface"], p["accent"])), ("active", (p["selected"], p["border"]))])
+        surface("MV.Primary", (p["primary"], p["primary"]), [
+            ("disabled", (p["border"], p["border"])), ("pressed", (p["primary_pressed"], p["primary_pressed"])),
+            ("focus", (p["primary"], p["accent"])), ("active", (p["primary_hover"], p["primary_hover"]))])
+        surface("MV.Tab", (p["bg"], p["bg"]), [
+            ("selected", (p["selected"], p["selected"])), ("active", (p["surface"], p["border"]))])
+        style.layout("TButton", button_layout("MV.Button"))
+        style.layout("Primary.TButton", button_layout("MV.Primary"))
+        style.layout("TNotebook.Tab", [("MV.Tab", {"sticky": "nsew", "children": [
+            ("Notebook.padding", {"side": "top", "sticky": "nsew", "children": [
+                ("Notebook.focus", {"side": "top", "sticky": "nsew", "children": [
+                    ("Notebook.label", {"side": "top", "sticky": ""})]})]})]})])
+    else:
+        style.theme_use(name)
+
+
 def apply_palette(root, theme):
     p = PALETTES[theme]
     style = ttk.Style(root)
-    if "clam" in style.theme_names():
-        style.theme_use("clam")
-    style.configure(".", background=p["bg"], foreground=p["text"], font=("Segoe UI", 10))
+    _modern_theme(root, style, theme, p)
+    style.configure(".", background=p["bg"], foreground=p["text"], font=("Segoe UI", 10),
+                    bordercolor=p["border"], lightcolor=p["border"], darkcolor=p["border"],
+                    troughcolor=p["bg"], focuscolor=p["accent"], relief="flat")
+    style.configure("Brand.TFrame", background=p["header"])
+    style.configure("Brand.TLabel", background=p["header"], foreground=p["text"],
+                    font=("Segoe UI", 19, "bold"))
+    style.configure("BrandMuted.TLabel", background=p["header"], foreground=p["muted"])
+    style.configure("Primary.TButton", foreground=p["on_primary"], background=p["primary"],
+                    font=("Segoe UI", 10, "bold"), padding=(12, 6))
+    style.map("Primary.TButton", foreground=[("disabled", p["muted"]), ("!disabled", p["on_primary"])])
     style.configure("TFrame", background=p["bg"])
     style.configure("TLabel", background=p["bg"], foreground=p["text"])
     style.configure("Muted.TLabel", foreground=p["muted"])
     style.configure("Alert.TLabel", foreground=p["warn"])
-    style.configure("TButton", background=p["surface"], foreground=p["text"], padding=(8, 4))
+    style.configure("TButton", background=p["surface"], foreground=p["text"], padding=(10, 5))
     style.map("TButton", background=[("active", p["selected"])], foreground=[("disabled", p["disabled"]), ("active", p["selected_text"])])
     for name in ("TEntry", "TCombobox"):
         style.configure(name, fieldbackground=p["surface"], foreground=p["text"], insertcolor=p["text"],
-                        bordercolor=p["border"], selectbackground=p["selected"], selectforeground=p["selected_text"])
+                        bordercolor=p["border"], padding=(6, 4), insertwidth=2, selectbackground=p["selected"], selectforeground=p["selected_text"])
         style.map(name, fieldbackground=[("readonly", p["surface"]), ("disabled", p["bg"])],
                   foreground=[("disabled", p["disabled"]), ("readonly", p["text"])])
-    style.configure("TNotebook", background=p["bg"], borderwidth=0)
-    style.configure("TNotebook.Tab", padding=(12, 7), background=p["bg"], foreground=p["muted"])
-    style.map("TNotebook.Tab", background=[("selected", p["surface"]), ("active", p["selected"])],
-              foreground=[("selected", p["accent"]), ("active", p["selected_text"])])
-    style.configure("Treeview", background=p["surface"], fieldbackground=p["surface"], foreground=p["text"], rowheight=25)
+    style.configure("TNotebook", background=p["bg"], borderwidth=0, tabmargins=(0, 2, 0, 6))
+    style.configure("TNotebook.Tab", padding=(14, 8), background=p["bg"], foreground=p["muted"])
+    style.map("TNotebook.Tab", background=[("selected", p["selected"]), ("active", p["selected"])],
+              foreground=[("selected", p["selected_text"]), ("active", p["selected_text"])])
+    style.configure("Shell.TNotebook.Tab", font=("Segoe UI", 11, "bold"), padding=(20, 10))
+    style.configure("Treeview", borderwidth=0, relief="flat", background=p["surface"], fieldbackground=p["surface"], foreground=p["text"], rowheight=28)
     style.map("Treeview", background=[("selected", p["selected"])], foreground=[("selected", p["selected_text"])])
-    style.configure("Treeview.Heading", background=p["bg"], foreground=p["text"], relief="flat", padding=4)
+    style.configure("Treeview.Heading", background=p["bg"], foreground=p["muted"], relief="flat", padding=(8, 7), font=("Segoe UI", 10, "bold"))
     style.map("Treeview.Heading", background=[("active", p["selected"])])
-    style.configure("TProgressbar", background=p["accent"], troughcolor=p["surface"])
+    style.configure("TProgressbar", background=p["accent"], troughcolor=p["surface"], borderwidth=0, thickness=6)
+    for orient in ("Vertical", "Horizontal"):
+        style.configure(orient + ".TScrollbar", background=p["border"], troughcolor=p["bg"],
+                        borderwidth=0, arrowsize=12, relief="flat")
+        style.map(orient + ".TScrollbar", background=[("active", p["muted"])])
+    style.configure("TLabelframe", borderwidth=1, relief="solid")
     for name in ("TCheckbutton", "TRadiobutton", "Health.TRadiobutton"):
         style.configure(name, background=p["bg"], foreground=p["text"])
         style.map(name, background=[("active", p["bg"])], foreground=[("disabled", p["disabled"]), ("active", p["text"])])
@@ -211,12 +300,12 @@ def apply_palette(root, theme):
             if isinstance(w, tk.Label):
                 w.configure(foreground=p["text"])
         elif isinstance(w, (tk.Entry, tk.Text, tk.Listbox)):
-            w.configure(background=p["surface"], foreground=p["text"], selectbackground=p["selected"],
+            w.configure(background=p["surface"], foreground=p["text"], relief="flat", borderwidth=0, highlightthickness=1, highlightbackground=p["border"], highlightcolor=p["accent"], selectbackground=p["selected"],
                         selectforeground=p["selected_text"])
             if isinstance(w, (tk.Entry, tk.Text)):
                 w.configure(insertbackground=p["text"])
         elif isinstance(w, tk.Button):
-            w.configure(background=p["surface"], foreground=p["text"], activebackground=p["selected"],
+            w.configure(background=p["surface"], foreground=p["text"], relief="flat", borderwidth=0, highlightthickness=1, highlightbackground=p["border"], highlightcolor=p["accent"], padx=10, pady=5, activebackground=p["selected"],
                         activeforeground=p["selected_text"], disabledforeground=p["disabled"])
         elif isinstance(w, tk.Canvas):
             w.configure(background=p["surface"])

@@ -12,7 +12,7 @@ LEVELS = {3: "Yüksek", 2: "İncele", 1: "Fırsat / kontrol"}
 
 class OverviewTab(ttk.Frame):
     def __init__(self, parent, app, open_folder):
-        super().__init__(parent, padding=10)
+        super().__init__(parent, padding=(14, 10))
         self.app, self.open_folder = app, open_folder
         self.data = None
         self.status = tk.StringVar(value="Kendi verileriniz için Google’a bağlanıp üstten site seçin; Google olmadan Site Denetimi yapabilirsiniz.")
@@ -20,13 +20,12 @@ class OverviewTab(ttk.Frame):
         self.filter = tk.StringVar(value="Tümü")
         self.query = tk.StringVar()
         ttk.Label(self, text="Genel Bakış", font=("Segoe UI", 17, "bold")).pack(anchor="w")
-        ttk.Label(self, text="Trafik: ziyaret ve arama  ·  Site Denetimi: teknik sorunlar  ·  Gelir: AdSense  ·  Takip: değişimler",
-                  style="Muted.TLabel", wraplength=1100).pack(anchor="w", pady=(2, 0))
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=6)
         for label, callback in (("Sonuçları birleştir", self.refresh), ("Temsili örnek", self.example),
                                 ("Markdown + HTML kaydet", self.save), ("AI analiz sorusunu kopyala", self.copy_prompt), ("Rapor klasörü", self.folder)):
-            ttk.Button(bar, text=label, command=callback).pack(side="left", padx=(0, 6))
+            ttk.Button(bar, text=label, command=callback,
+                       style="Primary.TButton" if callback == self.refresh else "TButton").pack(side="left", padx=(0, 6))
         ttk.Label(self, textvariable=self.summary, font=("Segoe UI", 12, "bold"), wraplength=1150).pack(fill="x")
         ttk.Label(self, textvariable=self.status, wraplength=1150).pack(fill="x", pady=4)
         self.comparison_strip = ttk.Frame(self)

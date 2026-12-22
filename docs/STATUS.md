@@ -474,3 +474,21 @@ https://developers.google.com/webmaster-tools/limits
   diğer 104 başarılı + 1 gerçek Tk testi ekransız ortamda atlandı.
   Gerçek Google sonuçları, fiziksel Windows ekranı ve yeni grafiklerin
   kullanıcı kabulü yapılmadı. Main dalına birleştirme yok.
+
+
+## 2026-12-22 — Modern masaüstü görünümü
+
+- Tkinter/ttk korunarak bağımsız açık/koyu tema, özel çizilmiş ölçeklenebilir
+  yuvarlak düğme ve sekme yüzeyleri; ana eylem vurgusu, klavye odağı,
+  nötr yüzeyler ve düz tablo/giriş/metin alanları. Yeni bağımlılık yok.
+- Metrivue marka başlığı, site ve Google kontrolleri ayrı araç satırında;
+  beş ana bölüm ve bütün alt işlevler aynı. Dar ekranlarda başlangıç
+  pencere boyutu ekrandan hesaplanır (1366x768 için 1334x678).
+  Tüm olası DPI ve küçük ekran kombinasyonlarının kabulü yapılmadı.
+- Gömülü SiteHealth düğmeleri ortak ttk görünümüne geçti; bağımsız
+  SiteHealth ve CLI/JSON, Google sorguları ve veriler değişmedi.
+- Odaklı görünüm testleri 6/6. Teslim paketleri birer kez: SiteHealth
+  17/17, diğer 106 başarılı + 1 ekran testi yerelde atlandı. Yerel
+  sanal ekran sunucusu açılamadı. Windows paket kontrolüne iki tema
+  geçişi, özel öğeler, temsili özet ve bütün sekmelere geçiş eklendi.
+  Görsel kullanıcı kabulü / gerçek Google testi bekliyor; main değişmedi.

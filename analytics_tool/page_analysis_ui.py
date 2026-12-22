@@ -36,7 +36,7 @@ class PageAnalysisTab(ttk.Frame):
         ttk.Entry(controls, textvariable=self.start, width=12).pack(side="left", padx=4)
         ttk.Label(controls, text="Bitiş").pack(side="left")
         ttk.Entry(controls, textvariable=self.end, width=12).pack(side="left", padx=4)
-        self.load_button = ttk.Button(controls, text="Sayfaları getir", command=self.load)
+        self.load_button = ttk.Button(controls, text="Sayfaları getir", style="Primary.TButton", command=self.load)
         self.load_button.pack(side="left", padx=6)
         self.demo_button = ttk.Button(controls, text="Temsili örnek", command=self.example)
         self.demo_button.pack(side="left", padx=4)

@@ -73,7 +73,7 @@ class TrafficLossTab(ttk.Frame):
         self.confirm_button.pack(anchor="w", pady=4)
         self.actions = actions = ttk.Frame(self)
         actions.pack(fill="x", pady=4)
-        self.compare_button = ttk.Button(actions, text="Tıklamaları karşılaştır", command=self.compare)
+        self.compare_button = ttk.Button(actions, text="Tıklamaları karşılaştır", style="Primary.TButton", command=self.compare)
         self.compare_button.pack(side="left")
         self.example_button = ttk.Button(actions, text="Temsili CSV örneğini göster", command=self.example)
         self.example_button.pack(side="left", padx=6)

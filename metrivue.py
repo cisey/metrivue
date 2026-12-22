@@ -25,6 +25,25 @@ def _main(argv=None):
             app.update_idletasks()
             app.update()
             assert len(app.tabs.tabs()) == 5
+            from tkinter import ttk
+            style = ttk.Style(app)
+            for theme in ("light", "dark", "light"):
+                app.ui_preferences["theme"] = theme
+                app.apply_appearance()
+                app.update_idletasks()
+                assert style.theme_use() == "Metrivue_" + theme
+                assert style.layout("TButton")[0][0] == "MV.Button"
+                assert style.layout("Primary.TButton")[0][0] == "MV.Primary"
+                assert style.layout("TNotebook.Tab")[0][0] == "MV.Tab"
+                app.open_section(app.overview_tab)
+                app.overview_tab.example()
+                app.update_idletasks()
+                assert app.overview_tab.comparison_charts[0].find_all()
+                for child in (app.page_tab, app.traffic_tab, app.metrics_tab,
+                              app.health_tab, app.technical_tab, app.publisher_tab, app.tracking_tab):
+                    app.open_section(child)
+                    app.update_idletasks()
+                    assert app.tabs.select() == str(child if child.master == app.tabs else child.master)
             for child in (app.page_tab, app.traffic_tab, app.metrics_tab,
                           app.health_tab, app.technical_tab, app.publisher_tab, app.tracking_tab):
                 app.open_section(child)

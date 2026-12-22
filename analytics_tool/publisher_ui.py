@@ -28,7 +28,7 @@ class PublisherTab(ttk.Frame):
         for label, var in (("Başlangıç", self.start), ("Bitiş", self.end)):
             ttk.Label(bar, text=label).pack(side="left")
             ttk.Entry(bar, textvariable=var, width=12).pack(side="left", padx=4)
-        self.load_button = ttk.Button(bar, text="Raporları getir", command=self.load)
+        self.load_button = ttk.Button(bar, text="Raporları getir", style="Primary.TButton", command=self.load)
         self.load_button.pack(side="left", padx=6)
         self.demo_button = ttk.Button(bar, text="Temsili örnek", command=self.example)
         self.demo_button.pack(side="left")

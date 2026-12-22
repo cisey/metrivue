@@ -37,7 +37,8 @@ class TrackingTab(ttk.Frame):
         for label, callback in (("Şimdi tara", self.manual), ("Planı etkinleştir", self.enable),
                                 ("Planı durdur", self.disable), ("İptal", self.cancel),
                                 ("Temsili örnek", self.example)):
-            ttk.Button(toolbar, text=label, command=callback).pack(side="left", padx=(0, 5))
+            ttk.Button(toolbar, text=label, command=callback,
+                       style="Primary.TButton" if callback == self.manual else "TButton").pack(side="left", padx=(0, 5))
         ttk.Label(self, textvariable=self.status, wraplength=1150).pack(fill="x")
         ttk.Label(self, textvariable=self.alert, style="Alert.TLabel", wraplength=1150).pack(fill="x")
         frame = ttk.Frame(self)

@@ -4,7 +4,7 @@ import tempfile
 import unittest
 import zipfile
 
-from analytics_tool.appearance import PALETTES, preferences, read_preferences, write_preferences, translate
+from analytics_tool.appearance import PALETTES, preferences, read_preferences, write_preferences, translate, window_geometry, rounded_rows
 from tools.build_pilot import build
 
 
@@ -23,6 +23,17 @@ class AppearanceTests(unittest.TestCase):
         self.assertEqual(translate("Genel Bakış", "en"), "Overview")
         self.assertEqual(translate("Genel Bakış", "tr"), "Genel Bakış")
         self.assertEqual(translate("properties/123", "en"), "properties/123")
+
+    def test_small_screen_geometry(self):
+        self.assertEqual(window_geometry(1366, 768), "1334x678")
+        self.assertEqual(window_geometry(1920, 1080), "1440x850")
+
+    def test_rounded_surface_spans(self):
+        spans = rounded_rows()
+        self.assertEqual(spans, spans[::-1])
+        self.assertEqual(spans[9], (0, 18))
+        self.assertGreater(spans[0][0], 0)
+        self.assertTrue(all(0 <= a < b <= 18 for a,b in spans))
 
     def test_palette_contrast(self):
         def luminance(color):

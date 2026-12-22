@@ -38,7 +38,7 @@ class TechnicalTab(ttk.Frame):
         ttk.Label(bar, text="Bekleme (sn)").pack(side="left")
         self.delay_entry = ttk.Entry(bar, textvariable=self.delay, width=5)
         self.delay_entry.pack(side="left", padx=4)
-        self.discover_button = ttk.Button(bar, text="URL'leri keşfet", command=self.discover)
+        self.discover_button = ttk.Button(bar, text="URL'leri keşfet", style="Primary.TButton", command=self.discover)
         self.discover_button.pack(side="left", padx=4)
         self.example_button = ttk.Button(bar, text="Temsili örnek", command=self.example)
         self.example_button.pack(side="left")

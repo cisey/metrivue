@@ -81,7 +81,7 @@ def manage_profiles(app, google_site=None):
     actions = ttk.Frame(frame)
     actions.grid(row=8, column=0, columnspan=2, sticky="ew")
     ttk.Button(actions, text="Yeni", command=new).pack(side="left")
-    ttk.Button(actions, text="Kaydet ve seç", command=save).pack(side="left", padx=6)
+    ttk.Button(actions, text="Kaydet ve seç", style="Primary.TButton", command=save).pack(side="left", padx=6)
     ttk.Button(actions, text="Sil", command=delete).pack(side="left")
     ttk.Button(actions, text="Kapat", command=dialog.destroy).pack(side="right")
     chooser.bind("<<ComboboxSelected>>", load)

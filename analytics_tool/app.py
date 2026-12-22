@@ -41,7 +41,7 @@ from .publisher_ui import PublisherTab
 from .technical_ui import TechnicalTab
 from .overview_ui import OverviewTab
 from .tracking_ui import TrackingTab
-from .appearance import read_preferences, write_preferences, apply_palette, localize, translate, PALETTES
+from .appearance import read_preferences, write_preferences, apply_palette, localize, translate, PALETTES, window_geometry
 
 
 def _open_folder(path):
@@ -63,7 +63,7 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Metrivue")
-        self.geometry("1360x790")
+        self.geometry(window_geometry(self.winfo_screenwidth(), self.winfo_screenheight()))
         self.q = queue.Queue()
         self.tables = {}
         self.cur_table = None
@@ -96,32 +96,35 @@ class App(tk.Tk):
         except (OSError, ValueError, TypeError) as exc:
             self.profile_store = None
             self.profile_error = str(exc)
-        bar = ttk.Frame(self, padding=(10, 6))
+        header = ttk.Frame(self, style="Brand.TFrame", padding=(16, 9, 16, 5))
+        header.pack(fill="x")
+        ttk.Label(header, text="Metrivue", style="Brand.TLabel").pack(side="left")
+        self.theme_button = ttk.Button(header, command=self.toggle_theme)
+        self.theme_button.pack(side="right", padx=(8, 0))
+        self.language_var = tk.StringVar(value="EN (beta)" if self.ui_preferences["language"] == "en" else "TR")
+        language = ttk.Combobox(header, width=10, state="readonly", textvariable=self.language_var, values=("TR", "EN (beta)"))
+        language.pack(side="right")
+        language.bind("<<ComboboxSelected>>", self.switch_language)
+        bar = ttk.Frame(self, style="Brand.TFrame", padding=(16, 2, 16, 7))
         bar.pack(fill="x")
-        ttk.Label(bar, text="Site:").pack(side="left")
+        ttk.Label(bar, text="Site:", style="BrandMuted.TLabel").pack(side="left")
         self.profile_combo = ttk.Combobox(bar, width=32, state="readonly")
-        self.profile_combo.pack(side="left", padx=6)
+        self.profile_combo.pack(side="left", padx=8)
         self.profile_combo.bind("<<ComboboxSelected>>", self.select_profile)
         self.profile_button = ttk.Button(bar, text="Siteleri yönet", command=self.open_profiles)
         self.profile_button.pack(side="left")
-        self.btn_connect = ttk.Button(bar, text="Google'a Bağlan", command=self.connect_google)
-        self.btn_connect.pack(side="left", padx=6)
+        self.btn_connect = ttk.Button(bar, text="Google'a Bağlan", command=self.connect_google, style="Primary.TButton")
+        self.btn_connect.pack(side="left", padx=8)
         self.btn_forget = ttk.Button(bar, text="Yerel oturumu sil", command=self.disconnect_google)
-        self.btn_forget.pack(side="left", padx=(0, 6))
+        self.btn_forget.pack(side="left")
         self.btn_forget.config(state="normal" if Path(TOKEN).is_file() else "disabled")
-        self.theme_button = ttk.Button(bar, command=self.toggle_theme)
-        self.theme_button.pack(side="right", padx=(6, 0))
-        self.language_var = tk.StringVar(value="EN (beta)" if self.ui_preferences["language"] == "en" else "TR")
-        language = ttk.Combobox(bar, width=10, state="readonly", textvariable=self.language_var, values=("TR", "EN (beta)"))
-        language.pack(side="right")
-        language.bind("<<ComboboxSelected>>", self.switch_language)
         status_bar = ttk.Frame(self, padding=(10, 0, 10, 4))
         status_bar.pack(fill="x")
         self.profile_status = tk.StringVar(value="")
         ttk.Label(status_bar, textvariable=self.profile_status, style="Muted.TLabel").pack(side="left")
         self.tracking_notice = tk.StringVar(value="")
         ttk.Label(status_bar, textvariable=self.tracking_notice, style="Alert.TLabel").pack(side="right")
-        self.tabs = ttk.Notebook(self)
+        self.tabs = ttk.Notebook(self, style="Shell.TNotebook")
         self.overview_tab = OverviewTab(self.tabs, self, _open_folder)
         self.tabs.add(self.overview_tab, text="Genel Bakış")
         self.traffic_group = ttk.Notebook(self.tabs)
@@ -142,7 +145,7 @@ class App(tk.Tk):
         self.tabs.add(self.publisher_tab, text="Gelir")
         self.tracking_tab = TrackingTab(self.tabs, self)
         self.tabs.add(self.tracking_tab, text="Takip")
-        self.tabs.pack(fill="both", expand=True)
+        self.tabs.pack(fill="both", expand=True, padx=10, pady=(4, 8))
         self.set_health_url = build_health_gui(self.health_tab, on_result=self.on_health_result)
         self.build_ui()
         self.apply_appearance()
@@ -465,7 +468,7 @@ class App(tk.Tk):
         self.cb_mode.current(mode_idx if mode_idx in (0, 1, 2) else 0)
         self.cb_mode.pack(side="left", padx=(4, 8))
 
-        self.btn_get = ttk.Button(r2, text="Getir", command=self.on_fetch, state="disabled")
+        self.btn_get = ttk.Button(r2, text="Getir", command=self.on_fetch, state="disabled", style="Primary.TButton")
         self.btn_get.pack(side="left", padx=8)
         self.btn_exp_md = ttk.Button(
             connection, text="Hepsini tek dosyaya aktar (.md)", command=self.export_all, state="disabled"

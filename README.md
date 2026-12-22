@@ -56,7 +56,10 @@ GitHub'a, AI araçlarına veya başka kullanıcılara yüklemeyin.
 ### Görünüm ve dil
 
 Üst çubukta tek site seçici, Google bağlantısı, TR/EN seçimi ve açık/koyu
-tema düğmesi bulunur. Google kaynakları yüklendiğinde Site listesindeki
+tema düğmesi bulunur. Metrivue özel açık/koyu masaüstü temasıyla düz tablolar,
+yuvarlatılmış düğmeler ve vurgulu ana eylemler kullanır. Başlangıç pencere
+boyutu ekran ölçülerinden hesaplanır; Tkinter ve mevcut paketleme korunur.
+Google kaynakları yüklendiğinde Site listesindeki
 `Google: …` öğesini seçerek profil oluşturabilir, GA4 ve AdSense kaynaklarını
 adlarıyla seçip doğrulayabilirsiniz. Eşleşmeler onay olmadan kaydedilmez.
 

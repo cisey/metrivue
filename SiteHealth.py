@@ -1137,7 +1137,7 @@ def build_gui(parent=None, on_result=None):
     label_url.pack(side="left")
     entry = tk.Entry(top, font=("Segoe UI", 11))
     entry.pack(side="left", fill="x", expand=True, padx=8)
-    btn = tk.Button(top, text="Check")
+    btn = tk.Button(top, text="Check") if standalone else ttk.Button(top, text="Check", style="Primary.TButton")
     btn.pack(side="left")
 
     mode_row = tk.Frame(root)
@@ -1329,9 +1329,9 @@ def build_gui(parent=None, on_result=None):
 
     bar = tk.Frame(root)
     bar.pack(fill="x", padx=10)
-    copy_button = tk.Button(bar, text="Copy report", command=copy_report)
+    copy_button = (tk.Button if standalone else ttk.Button)(bar, text="Copy report", command=copy_report)
     copy_button.pack(side="left")
-    save_button = tk.Button(bar, text="Save report", command=save_report)
+    save_button = (tk.Button if standalone else ttk.Button)(bar, text="Save report", command=save_report)
     save_button.pack(side="left", padx=6)
     if standalone:
         tk.Button(bar, text="Toggle theme", command=toggle_theme).pack(side="left")
