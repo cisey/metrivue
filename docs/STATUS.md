@@ -631,3 +631,22 @@ https://developers.google.com/webmaster-tools/limits
   (135 başarılı, bir Tk ekran testi atlandı). Temsili Genel Bakış için
   12 mevcut hedefli test de geçti. Gerçek Google/Windows ve canlı
   site kabulü henüz yok; Windows paketi üretilmedi, main değişmedi.
+
+## Pilot öncesi rapor sunumu ve TLS açıklaması
+
+- 33 yerleşik raporun adları, metrik/sütun başlıkları, karşılaştırma
+  başlıkları, sayaç ve temel bağlantı durumları EN görünümde genişletildi.
+  Çeviri yalnız gösterim katmanında; rapor kimlikleri, CSV/Markdown,
+  Google kaynak metinleri ve dinamik kanıtlar değişmedi. EN beta sürer.
+- Sıralama, özet satırının ters yorum bayrağını (ör. hemen çıkma oranı)
+  beraber taşır; eksik değerler her iki sıralama yönünde son sırada kalır.
+- SiteHealth, gerçek SSL doğrulama istisnası veya doğrudan sertifika
+  doğrulama hatasında aynı cihazda teşhis açıklaması gösterir.
+  TLS kontrolü atlanmaz; hız/politika ölçülmediyse bilinmiyor kalır.
+  Gerçek Windows'taki sertifika hatasının kök nedeni hâlâ doğrulanmadı.
+- Önceki c0827bb kaynak derlemesinin Linux görsel kabulü başarılı.
+  Bu turda 4 hedefli test geçti; SiteHealth 17/17, diğer paket 140 test
+  (139 başarılı, bir ekran testi yerelde atlandı). Yeni gerçek Tk CI
+  kabulüne sıralama rengi ve İngilizce rapor gösterimi eklendi.
+- PILOT.md başına gerçek cihazda izlenecek, henüz tamamlanmamış
+  öncelik listesi eklendi. Windows paketi üretilmedi, main değişmedi.

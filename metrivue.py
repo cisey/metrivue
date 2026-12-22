@@ -193,6 +193,30 @@ def check_pilot_layout(app, capture=None):
                     assert tab.chart.winfo_height() >= 80, tab.chart.winfo_height()
                     assert tab.chart.find_all()
                 else:
+                    original_language = app.ui_preferences["language"]
+                    original_table, original_name = app.cur_table, app.cur_name
+                    table = {"cols": [("Metrik", "text"), ("Bu dönem", "text"),
+                                      ("Önceki dönem", "text"), ("Değişim", "delta")],
+                             "rows": [["Oturum", "120", "100", 20], ["Hemen çıkma", "%40", "%50", -20],
+                                      ["Kullanıcı", "", "100", None]],
+                             "summary": True, "row_invert": [False, True, False]}
+                    app.cur_table, app.cur_name = table, "GA · Özet"
+                    app.render(table)
+                    app.sort_state.pop((app.cur_name, 3), None)
+                    app.sort_by(3)
+                    assert table["rows"][-1][0] == "Kullanıcı"
+                    for row, item in zip(table["rows"], app.tree.get_children()):
+                        assert (("up",) if row[0] != "Kullanıcı" else ()) == tuple(app.tree.item(item, "tags"))
+                    app.ui_preferences["language"] = "en"
+                    app.apply_appearance()
+                    app.update()
+                    assert app.lb.get(0) == "GA · Summary"
+                    assert app.tree.heading("c1", "text") == "Current period"
+                    assert "Bounce rate" in [app.tree.item(i, "values")[0] for i in app.tree.get_children()]
+                    assert "Hemen çıkma" in [r[0] for r in table["rows"]]
+                    app.ui_preferences["language"] = original_language
+                    app.cur_table, app.cur_name = original_table, original_name
+                    app.apply_appearance()
                     app.render({"cols": [("Sayfa yolu", "text"), ("Görüntüleme", "int")],
                                 "rows": [["/ornek-" + str(i), i] for i in range(10)]})
                     app.update()

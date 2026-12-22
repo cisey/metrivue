@@ -1,6 +1,7 @@
 """Application-wide presentation preferences; data/report identifiers stay stable."""
 import json
 import os
+import re
 from pathlib import Path
 import tempfile
 import tkinter as tk
@@ -51,6 +52,88 @@ def write_preferences(path, values):
 
 # UI text only. Existing exports, metric names, API keys, and dynamic evidence stay intact.
 EN = {
+    "Temiz": "Clean", "Şüpheli (Direct/Unassigned)": "Suspect (Direct/Unassigned)",
+    "Toplam": "Total", "Temiz (önceki dönem)": "Clean (previous period)", "Temiz değişim": "Clean change",
+    "Temiz oturum (GA)": "Clean sessions (GA)", "Şüpheli oturum (GA)": "Suspect sessions (GA)",
+    "Sayfa görüntüleme (AdSense)": "Page views (AdSense)", "Kazanç (AdSense)": "Earnings (AdSense)",
+    "1000 temiz oturum başına kazanç": "Earnings per 1,000 clean sessions",
+    "Google'a bağlanılıyor... (ilk seferde tarayıcı açılır, giriş yap ve izin ver)": "Connecting Google… (sign in and grant permission in your browser on first use)",
+
+    'Özet': 'Summary',
+    'Temiz / şüpheli özet': 'Clean / suspect summary',
+    'Temiz / şüpheli günlük': 'Clean / suspect daily',
+    'Sayfalar': 'Pages',
+    'Giriş sayfaları': 'Landing pages',
+    'Kanallar': 'Channels',
+    'Kaynak / ortam': 'Source / medium',
+    'Ülke': 'Country',
+    'Şehir': 'City',
+    'Cihaz': 'Device',
+    'Tarayıcı': 'Browser',
+    'İşletim sistemi': 'Operating system',
+    'Yeni / dönen': 'New / returning',
+    'Günlük trend': 'Daily trend',
+    'Saat bazında': 'By hour',
+    'Haftanın günü': 'Day of week',
+    'Olaylar': 'Events',
+    'Reklam geliri (sayfa)': 'Ad revenue (page)',
+    'Reklam geliri (gün)': 'Ad revenue (daily)',
+    'Sorgular': 'Queries',
+    'Sorgu + sayfa': 'Query + page',
+    'Günlük': 'Daily',
+    'Reklam birimi': 'Ad unit',
+    'Gelir ve trafik (günlük)': 'Revenue and traffic (daily)',
+    'Kullanıcı': 'Users',
+    'Yeni kullanıcı': 'New users',
+    'Oturum': 'Sessions',
+    'Etkileşimli oturum': 'Engaged sessions',
+    'Görüntüleme': 'Views',
+    'Oturum başı görüntüleme': 'Views per session',
+    'Ort. oturum süresi': 'Avg session duration',
+    'Etkileşim oranı': 'Engagement rate',
+    'Hemen çıkma': 'Bounce rate',
+    'Olay sayısı': 'Event count',
+    'Reklam geliri': 'Ad revenue',
+    'Reklam gösterimi': 'Ad impressions',
+    'Reklam tıklaması': 'Ad clicks',
+    'TO (CTR)': 'CTR',
+    'Sayfa başlığı': 'Page title',
+    'Sayfa yolu': 'Page path',
+    'Giriş sayfası': 'Landing page',
+    'Kanal': 'Channel',
+    'Ortam': 'Medium',
+    'Kullanıcı türü': 'User type',
+    'Tarih': 'Date',
+    'Saat': 'Hour',
+    'Gün': 'Day',
+    'Olay': 'Event',
+    'Sayfa': 'Page',
+    'Kazanç': 'Earnings',
+    'Sayfa görüntüleme': 'Page views',
+    'Sayfa RPM': 'Page RPM',
+    'TBM': 'CPC',
+    'Sayfa TO': 'Page CTR',
+    'Temiz oturum': 'Clean sessions',
+    'Şüpheli oturum': 'Suspect sessions',
+    'Temiz etkileşimli': 'Clean engaged sessions',
+    'Şüpheli etkileşimli': 'Suspect engaged sessions',
+    'Temiz trafik': 'Clean traffic',
+    'Tümü': 'All',
+    'Hata': 'Error',
+    "Henüz veri yok. Siteyi ve tarihi seçip 'Getir'e bas.": 'No data yet. Select a site and dates, then click Load.',
+    'Google bağlı değil — bağlanmak için düğmeye basın.': 'Google not connected — click Connect Google.',
+    'Yerel Google oturumu silindi. Rapor dosyaları yerinde kaldı.': 'Local Google login removed. Report files were retained.',
+    'Site değişti. Raporları yeniden Getir ile yükleyin.': 'Site changed. Click Load to fetch the reports again.',
+    'Google bağlantısı kurulmadı.': 'Google connection not established.',
+    'Kütüphane hatası': 'Library error',
+    'Kütüphaneler kuruluyor, bekle...': 'Installing libraries…',
+    'Bağlantı hatası': 'Connection error',
+    'İptal istendi. Devam eden API isteği tamamlanınca duracak.': 'Cancellation requested. Waiting for the current API request.',
+    'AdSense kimlik kontrolü': 'AdSense identity check',
+    'GSC sorgu çakışması': 'GSC query overlap',
+    'Sorgu çakışması adayları': 'Query overlap candidates',
+    'Sitemap / GSC farkları': 'Sitemap / GSC differences',
+
     'Henüz rapor yüklenmedi.': 'No report loaded yet.',
     'Site değişti; sonuçları yeniden birleştirin.': 'Site changed; combine the results again.',
     'Devam eden işlemin bitmesini bekleyin.': 'Wait for the current operation to finish.',
@@ -207,7 +290,34 @@ EN = {
 
 
 def translate(text, language):
-    return EN.get(text, text) if language == "en" else text
+    if language != "en":
+        return text
+    if text in EN:
+        return EN[text]
+    ready = re.fullmatch(r"Hazır\. (\d+) Analytics sitesi, (\d+) Search Console sitesi, (\d+) AdSense hesabı bulundu\.(.*)", text, flags=re.S)
+    if ready:
+        ga, sc, ad, note = ready.groups()
+        return f"Ready. Found {ga} Analytics properties, {sc} Search Console properties and {ad} AdSense accounts.{note}"
+    # Compound report headings are generated from stable Turkish identifiers.
+    for prefix, label in (("Önceki ", "Previous "), ("Değişim ", "Change "),
+                          ("GA · ", "GA · "), ("SC · ", "SC · "), ("AD · ", "AD · "),
+                          ("AD+GA · ", "AD+GA · ")):
+        if text.startswith(prefix) and text[len(prefix):] in EN:
+            return label + EN[text[len(prefix):]]
+    suffix = " (Yetki yok)"
+    if text.endswith(suffix):
+        base = text[:-len(suffix)]
+        translated = translate(base, language)
+        if translated != base:
+            return translated + " (No access)"
+    return text
+
+
+def metric_count_text(count, notes=(), language="tr"):
+    caption = (f"{count} rows · Blank means unknown (not zero)" if language == "en"
+               else f"{count} satır · Boş değer bilinmiyor (sıfır değil)")
+    # Provider notes remain unmodified evidence; only known UI labels translate.
+    return caption + ("\n" + "\n".join(notes) if notes else "")
 
 
 def walk(widget):

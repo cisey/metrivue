@@ -290,3 +290,19 @@ def sanitize_filename(text, fallback="dosya"):
     """Dosya adını Windows ve POSIX için güvenli hale getirir."""
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", str(text or "")).strip(" .")
     return cleaned or fallback
+
+
+def sort_report_rows(table, index, reverse=False):
+    """Sort the visible report while retaining each row's interpretation."""
+    flags = table.get("row_invert")
+    paired = [(row, flags[i] if flags and i < len(flags) else table.get("invert_delta", False))
+              for i, row in enumerate(table["rows"])]
+    def key(entry):
+        value = entry[0][index]
+        return (1, value.casefold()) if isinstance(value, str) else (0, value)
+    known = [entry for entry in paired if entry[0][index] is not None]
+    unknown = [entry for entry in paired if entry[0][index] is None]
+    ordered = sorted(known, key=key, reverse=reverse) + unknown
+    table["rows"][:] = [row for row, _ in ordered]
+    if flags is not None:
+        table["row_invert"] = [flag for _, flag in ordered]

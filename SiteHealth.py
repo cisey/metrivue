@@ -411,6 +411,18 @@ def _robots_blocks_all(text):
 
 
 # ───────────────────────── checks ─────────────────────────
+TLS_CONTEXT_HINT = ("TLS verification failed on this connection. Check the device date/time and "
+                    "compare the browser's certificate result on this same device. "
+                    "The cause may be in the local trust store, network, or site certificate chain; "
+                    "the site fault is not confirmed. Verification was not bypassed.")
+
+
+def is_tls_verification_failure(error):
+    """Recognize the actual SSL exception, including urllib's wrapper."""
+    reason = getattr(error, "reason", error)
+    return isinstance(reason, ssl.SSLCertVerificationError)
+
+
 def check(url, emit, mode="auto", evidence=None):
     """
     emit(level, text) — level in {ok,bad,warn,info,section,
@@ -421,6 +433,8 @@ def check(url, emit, mode="auto", evidence=None):
         r = fetch(url)
     except Exception as e:
         emit("bad", "✖ Could not open page: " + str(e))
+        if is_tls_verification_failure(e):
+            emit("info", TLS_CONTEXT_HINT)
         emit("meta_speed", "unknown")
         return
 
@@ -508,6 +522,7 @@ def check(url, emit, mode="auto", evidence=None):
             err = ssl_info.get("error", "unknown error")
             if "certificate verification failed" in err:
                 emit("bad", "✖ SSL certificate invalid: " + err)
+                emit("info", TLS_CONTEXT_HINT)
             else:
                 emit("warn", "SSL certificate could not be read: " + err)
         else:
@@ -1073,6 +1088,9 @@ _HEALTH_TR = {
     "Ad density not computed (no <ins> ad unit visible)": "Reklam yoğunluğu ölçülmedi (görünür <ins> reklam birimi yok)",
     "Text length and ad density not measured on a home/list page. Scan an article URL.": "Ana sayfa/liste için metin uzunluğu ve reklam yoğunluğu ölçülmedi. Makale adresini denetleyin.",
     "Skipped — site does not use AdSense (general mode). Use --mode adsense to force.": "Genel mod: AdSense tespit edilmediği için atlandı. İsterseniz AdSense modunu seçin.",
+    TLS_CONTEXT_HINT: ("Bu bağlantıda TLS doğrulaması başarısız. Cihazın tarih/saatini ve aynı cihazdaki tarayıcının "
+                       "sertifika sonucunu kontrol edin. Yerel güven deposu, ağ veya site sertifika zinciri kaynaklı olabilir; "
+                       "site hatası kesinleşmedi. Doğrulama atlanmadı."),
     "One <h1> heading": "Bir adet <h1> başlığı var",
     "No <h1> (heading hierarchy looks incomplete)": "<h1> yok (başlık hiyerarşisi eksik görünüyor)",
     "No <h2> subheadings (SEO/structure)": "<h2> alt başlıkları yok (SEO/yapı)",

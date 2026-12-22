@@ -27,9 +27,9 @@ from .config import (
     load_config,
     save_config,
 )
-from .layout import wrapped_label, notice_button, set_indeterminate
+from .layout import wrapped_label, notice_button, set_indeterminate, bind_localized_status
 from .exporters import export_markdown_report, export_table_csv
-from .formatting import fmt, match_site_to_prop, prev_range, resolve_range, sc_safe_range, comparison_is_complete, sanitize_filename, short_err
+from .formatting import fmt, match_site_to_prop, prev_range, resolve_range, sc_safe_range, comparison_is_complete, sanitize_filename, short_err, sort_report_rows
 from .google_api import GoogleClient, read_desktop_secret, install_desktop_secret, forget_local_token
 from .diagnostics import event as diagnostic_event, failure as diagnostic_failure
 from SiteHealth import build_gui as build_health_gui
@@ -42,7 +42,7 @@ from .publisher_ui import PublisherTab
 from .technical_ui import TechnicalTab
 from .overview_ui import OverviewTab
 from .tracking_ui import TrackingTab
-from .appearance import read_preferences, write_preferences, apply_palette, localize, translate, PALETTES, window_geometry
+from .appearance import read_preferences, write_preferences, apply_palette, localize, translate, PALETTES, window_geometry, metric_count_text
 
 
 def _open_folder(path):
@@ -187,6 +187,31 @@ class App(tk.Tk):
         self.theme_button.config(text=self.tr("Açık tema" if self.ui_preferences["theme"] == "dark" else "Koyu tema"))
         self.tracking_tab.draw()
         self.overview_tab.draw_comparisons()
+        self.refresh_report_language()
+
+    def refresh_report_language(self):
+        language = self.ui_preferences["language"]
+        if getattr(self, "_report_language", None) == language:
+            return
+        self._report_language = language
+        selected = self.lb.curselection()
+        y = self.lb.yview()[0]
+        self.lb.delete(0, "end")
+        for name in self.names:
+            self.lb.insert("end", self.tr(name))
+        for index in selected:
+            self.lb.selection_set(index)
+        self.lb.yview_moveto(y)
+        if self.cur_table:
+            y, x = self.tree.yview()[0], self.tree.xview()[0]
+            selection = [self.tree.index(item) for item in self.tree.selection()]
+            self.render(self.cur_table)
+            children = self.tree.get_children()
+            self.tree.selection_set([children[i] for i in selection if i < len(children)])
+            self.tree.yview_moveto(y)
+            self.tree.xview_moveto(x)
+        else:
+            self.show_table(self.cur_name)
 
     def persist_appearance(self):
         try:
@@ -506,6 +531,7 @@ class App(tk.Tk):
 
         self.var_status = tk.StringVar(value="Google bağlı değil — bağlanmak için düğmeye basın.")
         self.lbl_status = tk.Label(top, textvariable=self.var_status, anchor="w", justify="left", font=("Segoe UI", 10))
+        bind_localized_status(self.lbl_status, self.var_status)
         self.lbl_status.pack(fill="x", pady=2, anchor="w")
         top.bind("<Configure>", lambda e: self.lbl_status.configure(wraplength=max(120, e.width - 16)), add="+")
         self.pbar = ttk.Progressbar(top, mode="determinate", maximum=100)
@@ -633,7 +659,7 @@ class App(tk.Tk):
             self.tree["columns"] = ("m",)
             self.tree.heading("m", text="Mesaj")
             self.tree.column("m", width=600, anchor="w")
-            self.tree.insert("", "end", values=("Henüz veri yok. Siteyi ve tarihi seçip 'Getir'e bas.",))
+            self.tree.insert("", "end", values=(self.tr("Henüz veri yok. Siteyi ve tarihi seçip 'Getir'e bas."),))
             self.var_count.set("")
             localize(self.tree, self.ui_preferences["language"])
             return
@@ -647,7 +673,7 @@ class App(tk.Tk):
         for i, (lab, kind) in enumerate(cols):
             is_label = kind == "text" and (not t.get("summary") or i == 0)
             anchor = "w" if is_label else "e"
-            width = 300 if is_label else max(135, len(lab) * 8 + 24)
+            width = 300 if is_label else max(135, len(translate(lab, self.ui_preferences["language"])) * 8 + 24)
             self.tree.heading(ids[i], text=lab, anchor=anchor, command=lambda i=i: self.sort_by(i))
             self.tree.column(ids[i], width=width, minwidth=140 if is_label else 75, anchor=anchor, stretch=False)
         di = next((i for i, c in enumerate(cols) if c[1] == "delta"), None)
@@ -655,6 +681,8 @@ class App(tk.Tk):
         invert_all = t.get("invert_delta", False)
         for idx, r in enumerate(t["rows"]):
             vals = [fmt(k, v) for (_, k), v in zip(cols, r)]
+            if t.get("summary") and vals:
+                vals[0] = translate(vals[0], self.ui_preferences["language"])
             tag = ()
             if t.get("summary") and di is not None and r[di] is not None and r[di] != 0:
                 is_inv = row_invert[idx] if (row_invert and idx < len(row_invert)) else invert_all
@@ -663,8 +691,7 @@ class App(tk.Tk):
                     positive = not positive
                 tag = ("up",) if positive else ("down",)
             self.tree.insert("", "end", values=vals, tags=tag)
-        self.var_count.set(f"{len(t['rows'])} satır · Boş değer bilinmiyor (sıfır değil)"
-                           + ("\n" + "\n".join(t["notes"]) if t.get("notes") else ""))
+        self.var_count.set(metric_count_text(len(t["rows"]), t.get("notes", ()), self.ui_preferences["language"]))
         localize(self.tree, self.ui_preferences["language"])
 
     def sort_by(self, idx):
@@ -677,13 +704,7 @@ class App(tk.Tk):
         rev = not self.sort_state.get((self.cur_name, idx), False)
         self.sort_state[(self.cur_name, idx)] = rev
 
-        def key(r):
-            v = r[idx]
-            if v is None:
-                return (0, 0)
-            return (1, v.lower() if isinstance(v, str) else v)
-
-        t["rows"].sort(key=key, reverse=rev)
+        sort_report_rows(t, idx, reverse=rev)
         self.render(t)
 
     # ---------------- Getir ----------------

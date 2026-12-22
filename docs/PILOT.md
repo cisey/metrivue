@@ -3,6 +3,31 @@
 Bu belge kabul planıdır; aşağıdaki gerçek adımlar henüz tamamlanmadı.
 Python kaynak sürümü veya Windows taşınabilir EXE kullanılabilir. Rust dalları ve main değiştirilmeyecek.
 
+## Bilgisayara geçildiğinde öncelik sırası
+
+- [ ] Kullanıcının talebi üzerine güncel pilot EXE ZIP'i üret ve sürüm/commit
+  eşleşmesini kontrol et; eski yayımlanmış ZIP yeni geliştirmeleri içermez.
+- [ ] Windows'ta açılış, CMD olmadan normal EXE, açık/koyu tema, TR/EN,
+  1366×768 görünüm ve temsili Genel Bakış; sayısal sütunlar hizalı ve
+  sıralama sonrası renk yorumu doğru olmalı.
+- [ ] `https://mckahveci.blogspot.com/?m=1`: önce Google olmadan tekil/çoklu
+  denetim, ardından kendi Google hesabıyla eşleştirilmiş gerçek veriler.
+  İzinli Search Console, GA4 ve AdSense varsa aynı tamamlanmış dönem
+  üzerinden resmî ekrandaki değerlerle karşılaştır.
+- [ ] `https://phrasalverb.org/`: erişim ve izinli kaynaklar mevcutsa ikinci
+  profil, veri yok/sıfır ayrımı ve siteler arası verilerin karışmaması.
+  Trafiği düşük siteyi gelir/performans kabulü için zorunlu tutma.
+- [ ] Geçmiş, sorgu kırılımı, AdSense kimlik kontrolü, sitemap farkları ve
+  birleşik raporu gerçek veri varsa doğrula. SSL doğrulama hatası yaşanan
+  adresleri aynı Windows cihazının tarayıcı sonucuyla karşılaştır;
+  doğrulamayı kapatma.
+- [ ] Kullanıcı onayı gelmeden main ile birleştirme veya kararlı sürüm
+  yayımlama. Kendi bilgisayarında oturum açmayı tercih et; başka cihazda
+  kişisel token, OAuth dosyaları ve raporlar bırakma.
+
+Bu liste yapılacak gerçek kabul işlerini toplar; hiçbir kutu otomatik test
+veya temsili örnekle tamamlandı sayılmaz.
+
 ## 1. Google hesabı olmadan (ilk açılış)
 
 1. Python yoksa [Releases — Windows x64 pilot](https://github.com/cisey/metrivue/releases)
@@ -17,8 +42,8 @@ Python kaynak sürümü veya Windows taşınabilir EXE kullanılabilir. Rust dal
 2. Yalnız kaynak sürüm kullanıyorsanız Python 3.9+ ve Tkinter ile `baslat.bat` dosyasına çift tıklayın.
    Alternatif: `metrivue.pyw`. İlk açılış Google oturumu gerektirmemeli.
 3. Açık/koyu tema ve TR/EN kontrol dilini değiştirin, yeniden açtığınızda
-   tercihlerin hatırlandığını kontrol edin. EN çeviri önizlemesidir; bazı
-   dinamik sonuçlar Türkçe kalır. Trafik → Trafik kaybı → CSV dosyaları ve Genel Bakış bölümlerinde
+   tercihlerin hatırlandığını kontrol edin. EN çeviri önizlemesidir; 33 raporun adları ve metrik başlıkları çevrilir,
+   bazı dinamik kanıt/rapor metinleri Türkçe kalır. Trafik → Trafik kaybı → CSV dosyaları ve Genel Bakış bölümlerinde
    temsili örneği açın.
    Temsili trafik farkı, politika kaydı ve gelir düşüşü görünmeli.
 4. Genel Bakış → Rapor işlemleri → Markdown + HTML kaydet. Rapor kütüphanesinde iki dosya
@@ -89,8 +114,9 @@ Windows, gerçek Google ve gerçek geçmiş kabulünden önce main'e birleştirm
 - Gerçek CSV varsa trafik kaybı → aynı tam URL teknik kontrolü →
   Genel Bakış raporu. Önceden tarama yoksa eski teknik durum bilinmez.
 - AD+GA gelir/oturum oranı doğrulanmış kapsam ve saat dilimi olmadan
-  gösterilmez. İlk pilot kabul ölçütü değildir. Yeni özellikler ve
-  ana dala birleşim bu gerçek kabulden önce yapılmaz.
+  gösterilmez. İlk pilot kabul ölçütü değildir. Carbon'un dört geliştirmesi
+  kaynak dalında tamamlandı; bundan sonra yeni özellik ve ana dala birleşim
+  bu gerçek kabulden önce yapılmaz.
 
 ### İkinci bağımsız denetim sonrası tek kabul akışı
 
