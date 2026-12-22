@@ -164,7 +164,7 @@ def check_pilot_layout(app, capture=None):
                     visible(tab.breakdown)
                 elif name == "tracking":
                     tab.example()
-                    tab.chart.master.master.select(tab.chart.master)
+                    tab.panel.select(tab.chart.master.master)
                     app.update()
                     visible(tab.point_table)
                     assert tab.chart.winfo_height() >= 80, tab.chart.winfo_height()

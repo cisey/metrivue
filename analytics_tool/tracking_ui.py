@@ -71,10 +71,12 @@ class TrackingTab(ttk.Frame):
         self.combo = ttk.Combobox(graph, textvariable=self.series_var, state="readonly")
         self.combo.pack(fill="x", pady=4)
         self.combo.bind("<<ComboboxSelected>>", self.select_series)
-        self.chart = tk.Canvas(graph, background="#fff", height=110, highlightthickness=0)
-        self.chart.pack(fill="both", expand=True)
+        graph_body = ttk.Frame(graph)
+        graph_body.pack(fill="both", expand=True)
+        self.chart = tk.Canvas(graph_body, background="#fff", width=300, height=110, highlightthickness=0)
+        self.chart.pack(side="left", fill="both", expand=True, padx=(0, 6))
         self.chart.bind("<Configure>", lambda _: self.draw())
-        self.point_table = self.table(graph, ("Dönem başlangıcı / tarama UTC", "Dönem bitişi", "Değer", "Kayıt UTC"), (260, 160, 120, 230))
+        self.point_table = self.table(graph_body, ("Dönem başlangıcı / tarama UTC", "Dönem bitişi", "Değer", "Kayıt UTC"), (260, 160, 120, 230), side="left")
         self.change_table = self.table(log, ("URL", "Son tarama UTC", "Durum", "Bulgu"), (380, 200, 150, 500))
         self.after(250, self.poll)
         self.after(3000, self.tick)
@@ -86,9 +88,9 @@ class TrackingTab(ttk.Frame):
             self.settings_frame.pack_forget()
 
     @staticmethod
-    def table(parent, cols, widths):
+    def table(parent, cols, widths, side="top"):
         frame = ttk.Frame(parent)
-        frame.pack(fill="both", expand=True)
+        frame.pack(side=side, fill="both", expand=True)
         tree = ttk.Treeview(frame, columns=cols, show="headings", height=3)
         for col, width in zip(cols, widths):
             anchor = "e" if col == "Değer" else "w"
