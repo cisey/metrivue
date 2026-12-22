@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/windows-portable.yml'
       - 'metrivue.py'
+      - 'Metrivue.spec'
       - 'analytics_tool/**'
       - 'SiteHealth.py'
       - 'requirements.txt'
@@ -33,7 +34,7 @@ jobs:
       - name: Build standalone folder
         shell: pwsh
         run: |
-          python -m PyInstaller --noconfirm --clean --onedir --console --name Metrivue --add-data "examples:examples" --collect-data googleapiclient --collect-data certifi metrivue.py
+          python -m PyInstaller --noconfirm --clean Metrivue.spec
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item LICENSE, README.md -Destination dist/Metrivue/
           Copy-Item docs/PILOT.md -Destination dist/Metrivue/
@@ -42,13 +43,35 @@ jobs:
         shell: pwsh
         run: |
           $app = (Resolve-Path dist/Metrivue/Metrivue.exe).Path
+          $cli = (Resolve-Path dist/Metrivue/Metrivue-CLI.exe).Path
+          # Validate the PE subsystem flags (2 = GUI, 3 = console).
+          @'
+          import struct
+          from pathlib import Path
+          for name, expected in (("Metrivue.exe", 2), ("Metrivue-CLI.exe", 3)):
+              raw = (Path("dist/Metrivue") / name).read_bytes()
+              pe = struct.unpack_from("<I", raw, 0x3c)[0]
+              assert raw[pe:pe+4] == b"PE\0\0"
+              subsystem = struct.unpack_from("<H", raw, pe + 24 + 68)[0]
+              assert subsystem == expected, (name, subsystem)
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Push-Location $env:RUNNER_TEMP
           try {
-            & $app --portable-check
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $process = Start-Process -FilePath $app -ArgumentList '--portable-check' -Wait -PassThru
+            $log = Join-Path (Split-Path $app) 'diagnostics/metrivue.log'
+            if (Test-Path $log) { Get-Content $log }
+            if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+            if (!(Test-Path $log) -or !(Select-String -Path $log -SimpleMatch 'portable.check.ok' -Quiet)) {
+              throw 'Windowed smoke check did not record success'
+            }
+            $demo = & $cli --traffic-demo
+            if ($LASTEXITCODE -ne 0 -or !($demo -match '1200.*700.*-500')) {
+              throw 'CLI smoke check failed'
+            }
           } finally { Pop-Location }
           Get-ChildItem dist/Metrivue -File -Recurse | Where-Object { $_.Name -match '^(token|client_secret|ayarlar|ui_settings|site_profiles)\.json$|\.sqlite3?$' } | Remove-Item -Force
-          Get-ChildItem dist/Metrivue -Directory -Filter ciktilar | Remove-Item -Recurse -Force
+          Get-ChildItem dist/Metrivue -Directory | Where-Object { $_.Name -in @('ciktilar', 'diagnostics') } | Remove-Item -Recurse -Force
       - uses: actions/upload-artifact@v4
         id: upload
         with:
@@ -89,6 +112,7 @@ jobs:
           with zipfile.ZipFile("Metrivue-Windows-x64.zip") as z:
               names = z.namelist()
               assert "Metrivue.exe" in names
+              assert "Metrivue-CLI.exe" in names
               assert any(n.startswith("_internal/") for n in names)
               private = {"token.json", "client_secret.json", "ayarlar.json",
                          "ui_settings.json", "site_profiles.json"}
@@ -97,11 +121,12 @@ jobs:
                   assert p.name not in private
                   assert p.suffix not in {".db", ".sqlite", ".sqlite3"}
                   assert "ciktilar" not in p.parts
+                  assert "diagnostics" not in p.parts
           PYTHON
           printf '%s  %s\n' "$ZIP_SHA256" Metrivue-Windows-x64.zip > SHA256SUMS.txt
           tag="pilot-windows-${GITHUB_SHA:0:7}"
           gh release create "$tag" Metrivue-Windows-x64.zip SHA256SUMS.txt \
             --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "Metrivue Windows x64 — Pilot (${GITHUB_SHA:0:7})" \
-            --notes "Teknik SEO ilerleme çubuğu ve erişilemeyen sayfalarda ölçülemedi sonucu. ZIP'in tamamını çıkarın; Metrivue.exe'yi açın. _internal klasörünü koruyun. Gerçek kullanıcı ve Google metrik kabulü bekliyor. Ana dala birleştirilmedi."
+            --notes "Konsolsuz grafik arayüz, ayrı Metrivue-CLI.exe ve yerel teşhis kaydı. ZIP'in tamamını çıkarın; Metrivue.exe'yi açın. _internal klasörünü koruyun. Gerçek kullanıcı ve Google metrik kabulü bekliyor. Ana dala birleştirilmedi."
           gh release view "$tag" --json url,isPrerelease,assets

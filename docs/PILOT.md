@@ -8,7 +8,10 @@ Python kaynak sürümü veya Windows taşınabilir EXE kullanılabilir. Rust dal
 1. Python yoksa [Releases — Windows x64 pilot](https://github.com/cisey/metrivue/releases)
    sayfasındaki en yeni pilot ön sürümünün `Metrivue-Windows-x64.zip` dosyasını (GitHub girişi gerektirmez)
    indirin, tamamını özel bir klasöre çıkarın ve `Metrivue.exe` açın.
-   `_internal` klasörü gereklidir; Python/pip kurulumu yoktur.
+   `_internal` klasörü gereklidir; Python/pip kurulumu yoktur. Normal EXE
+   CMD açmamalıdır. Ayrı `Metrivue-CLI.exe` komut satırı içindir.
+   Gerektiğinde `diagnostics/metrivue.log` yerel teşhis kaydını kontrol edin.
+   Bu dosya dağıtım ZIP'ine dahil edilmez.
    Kaynak sürüm için GitHub'da `pilot-onceligi` dalını seçin; Code → Download ZIP ile indirin.
    ZIP'i ayrı bir klasöre çıkarın (eski uygulamanın üzerine yazmayın).
 2. Yalnız kaynak sürüm kullanıyorsanız Python 3.9+ ve Tkinter ile `baslat.bat` dosyasına çift tıklayın.

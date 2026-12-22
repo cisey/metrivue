@@ -1,7 +1,9 @@
 """Metrivue entry point: no arguments opens GUI; URL arguments use SiteHealth CLI."""
+import os
 import sys
+import threading
 
-def main(argv=None):
+def _main(argv=None):
     argv = sys.argv if argv is None else argv
     if argv[1:] == ["--portable-check"] and getattr(sys, "frozen", False):
         from pathlib import Path
@@ -81,6 +83,62 @@ def main(argv=None):
     from analytics_tool.app import main as gui
     gui()
     return 0
+
+def main(argv=None):
+    argv = sys.argv if argv is None else argv
+    gui = len(argv) == 1
+    smoke = argv[1:] == ["--portable-check"] and getattr(sys, "frozen", False)
+    windowed = sys.stdout is None or sys.stderr is None
+    if not (gui or smoke or windowed):
+        if getattr(sys, "frozen", False) and sys.platform == "win32" and not sys.stdout.isatty():
+            sys.stdout.reconfigure(encoding="utf-8")
+        return _main(argv)  # Console launcher preserves the existing CLI output and errors.
+
+    from analytics_tool.diagnostics import start_log, event, failure
+    path = start_log()
+    original = (sys.stdout, sys.stderr)
+    with open(os.devnull, "w", encoding="utf-8") as sink:
+        # Windowed PyInstaller/pythonw may set standard streams to None.
+        # Discard incidental output (including OAuth links), don't dump it into logs.
+        if sys.stdout is None:
+            sys.stdout = sink
+        if sys.stderr is None:
+            sys.stderr = sink
+        old_hook = threading.excepthook
+        def thread_error(args):
+            failure("worker.unhandled", args.exc_value, args.exc_traceback)
+            if not windowed:
+                old_hook(args)
+        threading.excepthook = thread_error
+        try:
+            event("app.start")
+            if windowed and not (gui or smoke):
+                if sys.platform == "win32":
+                    import ctypes
+                    ctypes.windll.user32.MessageBoxW(None, "Komut satırı için Metrivue-CLI.exe kullanın.",
+                                                     "Metrivue", 0x40)
+                return 2
+            result = _main(argv)
+            if smoke:
+                event("portable.check.ok")
+            return result
+        except Exception as exc:
+            failure("app.unhandled", exc)
+            if not windowed:
+                raise
+            if smoke:
+                return 1  # No blocking Windows dialog in automated smoke checks.
+            if sys.platform == "win32":
+                import ctypes
+                note = "Uygulama başlatılamadı. " + ("Yerel teşhis kaydı: diagnostics/metrivue.log" if path
+                                                     else "Teşhis dosyası yazılamadı; klasör izinlerini kontrol edin.")
+                ctypes.windll.user32.MessageBoxW(None, note, "Metrivue", 0x10)
+            return 1
+        finally:
+            event("app.exit")
+            threading.excepthook = old_hook
+            sys.stdout, sys.stderr = original
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

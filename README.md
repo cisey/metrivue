@@ -16,6 +16,11 @@ teknik durumunu ve Google performans/gelir raporlarını aynı pencerede göster
 
 En yeni pilot ön sürümünün Assets bölümünden `Metrivue-Windows-x64.zip` dosyasını indirin. ZIP'in tamamını ayrı bir klasöre çıkarıp `Metrivue.exe` dosyasına çift tıklayın.
 GitHub hesabı veya Python kurulumu gerekmez. `_internal` klasörü EXE'nin yanında kalmalıdır.
+Normal `Metrivue.exe` konsolsuz açılır. Komut satırı gerektiğinde aynı klasördeki
+`Metrivue-CLI.exe` kullanılır (ör. `Metrivue-CLI.exe --traffic-demo`).
+Yerel teşhis kaydı: `diagnostics/metrivue.log`; 256 KiB sınırında döner, iki eski
+kopya tutulur. Ham API yanıtları ve OAuth bağlantıları kayda aktarılmaz;
+uygulama dosyayı yazamasa da açılmaya çalışır. Kayıtlar ZIP'e dahil edilmez.
 Bu, henüz gerçek kullanıcı kabulü tamamlanmamış bir pilot ön sürümdür.
 
 **Kaynak koddan çalıştırma:** Python 3.9+ (Tkinter dahil) gerekir. Windows'ta `baslat.bat` (hata mesajını

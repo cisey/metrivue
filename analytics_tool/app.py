@@ -30,6 +30,7 @@ from .config import (
 from .exporters import export_markdown_report, export_table_csv
 from .formatting import fmt, match_site_to_prop, prev_range, resolve_range, sc_safe_range, sanitize_filename, short_err
 from .google_api import GoogleClient, read_desktop_secret, install_desktop_secret, forget_local_token
+from .diagnostics import event as diagnostic_event, failure as diagnostic_failure
 from SiteHealth import build_gui as build_health_gui
 from .integration import scan_snapshot, combined_markdown, sc_row_url
 from .traffic_loss_ui import TrafficLossTab
@@ -148,6 +149,10 @@ class App(tk.Tk):
         self.tabs.select(self.overview_tab)
         self.update_profile_status()
         self.after(100, self.poll)
+
+    def report_callback_exception(self, exc_type, value, tb):
+        diagnostic_failure("tk.callback", value, tb)
+        messagebox.showerror("Metrivue", "İşlem tamamlanamadı. Teşhis kaydı için diagnostics/metrivue.log dosyasını kontrol edin.")
 
     def open_section(self, target):
         parent = target.master
@@ -767,12 +772,14 @@ class App(tk.Tk):
                         excluded_channels=excluded_channels, cache=cache,
                     )
             except Exception as ex:
+                diagnostic_failure("google.report", ex)
                 t = {"cols": [("Hata", "text")], "rows": [[short_err(ex)]], "error": True}
             self.q.put(("table", name, t))
         self.q.put(("done", info))
 
     # ---------------- başlangıç ----------------
     def init_worker(self):
+        diagnostic_event("google.connect.start")
         try:
             self.q.put((
                 "status",
@@ -780,12 +787,16 @@ class App(tk.Tk):
             ))
             self.client.connect()
             props, sites, accts, ad_sites, note = self.client.list_resources()
+            diagnostic_event("google.connect.ok")
             self.q.put(("init", props, sites, note, accts, ad_sites))
-        except FileNotFoundError:
+        except FileNotFoundError as ex:
+            diagnostic_failure("google.config.missing", ex)
             self.q.put(("secret_missing",))
         except ImportError as ex:
+            diagnostic_failure("google.import", ex)
             self.q.put(("importerr", str(ex), sys.executable))
         except Exception as ex:
+            diagnostic_failure("google.connect.failed", ex)
             self.q.put(("fatal", short_err(ex)))
 
     def install_worker(self):

@@ -37,3 +37,6 @@ dist/
 
 # Temporary OAuth import file
 .oauth-*
+
+# Local, bounded diagnostic logs
+diagnostics/

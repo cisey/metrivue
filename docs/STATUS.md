@@ -411,3 +411,18 @@ tek derleme ve çevrimdışı paket kontrolü; gerçek Google metrik testi yok.
   gerçek Tk testi ekransız ortamda atlandı. Eski temsili CSV komutu başarılı.
   Gerçek Google API karşılaştırması, gerçek Windows kullanıcı kabulü ve
   gerçek geçmiş henüz doğrulanmadı. Main dalına birleştirme yok.
+
+
+## 2026-12-22 — Konsolsuz Windows açılışı
+
+- Aynı PyInstaller koleksiyonunda grafik arayüz için konsolsuz
+  Metrivue.exe ve komut satırı için Metrivue-CLI.exe; ortak _internal.
+- Yerel, sınırlı dönen diagnostics/metrivue.log: başlangıç/kapanış,
+  iş parçacığı/Tk hataları ve Google bağlantı/rapor hatalarının türü ile kod
+  konumu; ham stdout/stderr, OAuth URL, API yanıtı ve istisna metni toplanmaz.
+  Yazılamayan kayıt klasörü açılışı engellemez; kayıt dışa gönderilmez.
+- CI her iki PE alt sistemini ve konsolsuz başlangıç kontrolü ile CLI
+  temsili çıktısını sınar; oluşan kayıtlar ZIP'e konmaz.
+- Odaklı 3/3, SiteHealth 17/17, diğer paket 93 başarılı + 1 ekran testi
+  ekransız ortamda atlandı. Gerçek kullanıcının Windows açılışı ve canlı
+  Google hesabı henüz doğrulanmadı. Main dalına birleştirme yok.
