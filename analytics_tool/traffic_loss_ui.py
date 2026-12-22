@@ -9,6 +9,8 @@ from tkinter import ttk, filedialog, messagebox
 from .config import OUT
 from .layout import wrapped_label, result_split, set_indeterminate
 from .index_inspection_ui import open_inspection
+from .query_analysis import fetch_query_comparison, sample_comparison
+from .query_analysis_ui import show_queries
 from .traffic_loss import (
     SAMPLE_PREV, SAMPLE_CUR, SAMPLE_DATES, SAMPLE_PROPERTY, SCOPE_NOTICE,
     load_comparison, top_loss, inspect_url, sample_scan, remember_scan,
@@ -108,7 +110,12 @@ class TrafficLossTab(ttk.Frame):
         hs.grid(row=1, column=0, sticky="ew")
         table.columnconfigure(0, weight=1)
         table.rowconfigure(0, weight=1)
-        ttk.Label(detail, text="Seçili URL — teknik durum ve geçmiş").pack(anchor="w", pady=(5, 2))
+        heading = ttk.Frame(detail)
+        heading.pack(fill="x", pady=(5, 2))
+        ttk.Label(heading, text="Seçili URL — teknik durum ve geçmiş").pack(side="left")
+        self.query_button = ttk.Button(heading, text="Arama sorguları", state="disabled", command=self.queries)
+        self.query_button.pack(side="right")
+        self.tree.bind("<<TreeviewSelect>>", self.update_query_action)
         self.detail = tk.Text(detail, height=3, wrap="word", state="disabled", font=("Segoe UI", 10))
         scrollbar = ttk.Scrollbar(detail, orient="vertical", command=self.detail.yview)
         self.detail.configure(yscrollcommand=scrollbar.set)
@@ -157,6 +164,7 @@ class TrafficLossTab(ttk.Frame):
         self.sample = False
         self.scan_button.config(state="disabled")
         self.index_button.config(state="disabled")
+        self.query_button.config(state="disabled")
         self.set_detail("Teknik denetim henüz yapılmadı.")
 
     def choose(self, i):
@@ -261,6 +269,7 @@ class TrafficLossTab(ttk.Frame):
                 self.scan()
         else:
             self.set_detail("Karşılaştırılabilir negatif tıklama farkı bulunmadı.")
+        self.update_query_action()
 
     def compare_google(self):
         profile = self.app.active_profile() if self.app else None
@@ -299,6 +308,39 @@ class TrafficLossTab(ttk.Frame):
                 self.results.put(("google_error", message))
         threading.Thread(target=worker, daemon=True).start()
 
+    def update_query_action(self, event=None):
+        enabled = self.app and self.tree.selection() and self.loaded_scope and not self.busy and (
+            self.sample or self.loaded_source == "google")
+        self.query_button.config(state="normal" if enabled else "disabled")
+
+    def queries(self):
+        if not self.app or self.busy or self.app.busy or not self.loaded_scope or not self.tree.selection():
+            return
+        url = self.tree.item(self.tree.selection()[0], "values")[0]
+        prop, dates = self.loaded_scope
+        if self.sample:
+            rows, counts = sample_comparison()
+            show_queries(self.app, url, dates, rows, counts, sample=True)
+            return
+        profile = self.app.active_profile()
+        if (self.loaded_source != "google" or not self.app.connected or not profile
+                or profile["sc"] != prop or prop not in self.app.sites.values()):
+            return
+        self.busy = True
+        self.app._set_busy(True)
+        set_indeterminate(self.progress, True)
+        self.update_query_action()
+        for button in (*self.source_buttons, self.compare_button, self.example_button, self.scan_button, self.index_button):
+            button.config(state="disabled")
+        def worker():
+            try:
+                rows, counts = fetch_query_comparison(self.app.client, prop, url, dates)
+                self.results.put(("queries", url, dates, rows, counts))
+            except Exception as exc:
+                code = getattr(getattr(exc, "resp", None), "status", None)
+                self.results.put(("query_error", code))
+        threading.Thread(target=worker, daemon=True).start()
+
     def index(self):
         selection = self.tree.selection()
         if not self.app or self.busy or self.sample or not selection or not self.loaded_scope:
@@ -315,6 +357,7 @@ class TrafficLossTab(ttk.Frame):
             self.set_detail(technical_text(sample_scan(url), sample=True))
             return
         self.busy = True
+        self.update_query_action()
         if self.app:
             self.app._set_busy(True)
         set_indeterminate(self.progress, True)
@@ -346,7 +389,20 @@ class TrafficLossTab(ttk.Frame):
             for button in self.source_buttons:
                 button.config(state="normal")
             self.busy = False
-            if text[0] in ("google", "google_error"):
+            if text[0] in ("queries", "query_error"):
+                self.app._set_busy(False)
+                self.compare_button.config(state="normal")
+                self.scan_button.config(state="normal")
+                self.index_button.config(state="normal")
+                self.update_query_action()
+                if text[0] == "queries":
+                    show_queries(self.app, *text[1:])
+                else:
+                    message = self.app.tr("Sorgular alınamadı.")
+                    if text[1]:
+                        message += f" (HTTP {text[1]})"
+                    messagebox.showerror(self.app.tr("Arama sorguları"), message, parent=self)
+            elif text[0] in ("google", "google_error"):
                 self.app._set_busy(False)
                 self.compare_button.config(state="normal")
                 if text[0] == "google":
@@ -365,4 +421,5 @@ class TrafficLossTab(ttk.Frame):
                     button.config(state="normal")
                 if self.profile_name:
                     self.example_button.config(state="disabled")
+            self.update_query_action()
         self.after(100, self.poll)

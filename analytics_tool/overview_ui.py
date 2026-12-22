@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 from .config import OUT
+from .layout import wrapped_label
 from .page_analysis import latest_history
 from .page_analysis_ui import HISTORY
 import sqlite3
@@ -52,7 +53,7 @@ class OverviewTab(ttk.Frame):
         self.chart_toggle.pack(side="right", padx=(8, 0))
         self.summary_label = ttk.Label(summary_bar, textvariable=self.summary, font=("Segoe UI", 12, "bold"), wraplength=700)
         self.summary_label.pack(side="left", fill="x", expand=True)
-        self.status_label = ttk.Label(self, textvariable=self.status, wraplength=700)
+        self.status_label = wrapped_label(self, textvariable=self.status)
         self.status_label.pack(fill="x", pady=4)
         self.bind("<Configure>", self.resize_overview)
         self.notebook = notebook = ttk.Notebook(self)

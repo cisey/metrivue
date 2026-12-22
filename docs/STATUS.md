@@ -593,3 +593,20 @@ https://developers.google.com/webmaster-tools/limits
   (125 başarılı, bir Tk ekran testi yerelde atlandı). Fiziksel Windows'ta
   aktarım ve gerçek Google raporları henüz doğrulanmadı.
 - Windows paketi üretilmedi; main değişmedi.
+
+## Carbon: seçili URL sorgu kırılımı ve EN durum etiketleri
+
+- Trafik kaybındaki seçili URL için mevcut Search Console izniyle iki
+  tamamlanmış web dönemi arasında arama sorgusu kırılımı. Tam URL filtresi,
+  değişmez yüklenmiş dönem ve mülk kapsamı; tıklama/gösterim/CTR/sıra ve
+  bilinen farklar tek ayrı detay penceresinde. Eksik sorgu sıfır değildir;
+  anonim/üst satır sınırlaması açıklanır. Gerçek CSV için mevcut olmayan sorgu
+  verisi türetilmez; ayrı temsili sorgu örneği ağ isteği yapmaz.
+- Ana sekme eklenmedi. Var olan durum etiketlerinde bilinen statik iletiler
+  İngilizce görüntülenir; kaynak StringVar değerleri, raporlar ve kimlikler
+  değişmez. Dinamik kanıt ve rapor içeriklerinin tamamı çevrilmedi; EN beta.
+- Dört hedefli sorgu testi geçti. SiteHealth 17/17 ve diğer paket 130 test
+  (129 başarılı, bir ekran testi yerelde atlandı). İki boyutlu Linux CI
+  kabulüne temsili sorgu penceresi ve tersine çevrilebilir durum çevirisi
+  eklendi. Gerçek Windows/Google doğrulaması bekliyor.
+- Ana dal ve yayınlanmış paket değişmedi.

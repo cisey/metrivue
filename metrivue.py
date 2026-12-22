@@ -141,6 +141,29 @@ def check_pilot_layout(app, capture=None):
                     bounds()
                     tab.form_visible.set(False)
                     tab.toggle_form()
+                    # The selected example opens an actual read-only query table.
+                    from tkinter import Toplevel
+                    before = set(app.winfo_children())
+                    assert str(tab.query_button.cget("state")) == "normal"
+                    tab.query_button.invoke()
+                    app.update()
+                    dialogs = [w for w in app.winfo_children() if w not in before and isinstance(w, Toplevel)]
+                    assert len(dialogs) == 1
+                    query_tree = next(w for w in walk(dialogs[0]) if isinstance(w, ttk.Treeview))
+                    visible(query_tree)
+                    assert "—" in str(query_tree.item(query_tree.get_children()[-1], "values"))
+                    dialogs[0].destroy()
+                    # An exact translated status is display-only and reversible.
+                    from analytics_tool.appearance import localize
+                    raw = "İki CSV seçip tarih ve filtreleri onaylayın."
+                    old_status = tab.status.get()
+                    tab.status.set(raw)
+                    localize(tab, "en")
+                    status_label = next(w for w in walk(tab) if hasattr(w, "_mv_relocalize")
+                                        and app.getvar(w.cget("textvariable")) == "Choose two CSVs and confirm dates and filters.")
+                    assert tab.status.get() == raw
+                    localize(tab, app.ui_preferences["language"])
+                    tab.status.set(old_status)
                 elif name == "pages":
                     tab.example()
                     app.update()

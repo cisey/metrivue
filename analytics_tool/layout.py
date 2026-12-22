@@ -5,7 +5,27 @@ from tkinter import ttk, messagebox
 
 def wrapped_label(parent, **kwargs):
     """Wrap at the actual available width, not a desktop-sized constant."""
+    source = kwargs.get("textvariable")
+    if isinstance(source, tk.StringVar):
+        # Keep original status/data values untouched. Only the label gets a
+        # translated copy of exact, known presentation strings.
+        from .appearance import translate
+        display = tk.StringVar(master=parent, value=source.get())
+        kwargs["textvariable"] = display
     label = ttk.Label(parent, wraplength=700, **kwargs)
+    if isinstance(source, tk.StringVar):
+        label._mv_display_language = "tr"
+        def refresh(*_):
+            display.set(translate(source.get(), label._mv_display_language))
+        def relocalize(language):
+            label._mv_display_language = language
+            refresh()
+        def cleanup(event):
+            if event.widget is label:
+                source.trace_remove("write", trace)
+        trace = source.trace_add("write", refresh)
+        label._mv_relocalize = relocalize
+        label.bind("<Destroy>", cleanup, add="+")
     def resize(event):
         if event.widget is parent:
             label.configure(wraplength=max(120, event.width - 30))

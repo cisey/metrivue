@@ -121,3 +121,19 @@ Windows, gerçek Google ve gerçek geçmiş kabulünden önce main'e birleştirm
 - Hürriyet/Wikipedia için önce aynı bilgisayarda tarih/saat, işletim sistemi
   sertifika deposu ve tarayıcı doğrulamasını karşılaştırın. TLS doğrulamasını
   kapatmayın. Gerçek kök neden henüz doğrulanmadı.
+
+### Seçili URL için arama sorguları (geliştirme dalı)
+
+- Trafik → Trafik kaybı içinde Google'dan iki dönemi karşılaştırın.
+  Bir URL seçin ve detay başlığındaki **Arama sorguları** düğmesini kullanın.
+  Açılan tablodaki tıklama, gösterim, CTR ve ortalama sıra değerleri önceki →
+  sonraki (fark) biçiminde görünür. Pozitif sıra farkı daha gerideki konumu,
+  CTR farkı yüzde puanı (pp) ifade eder. Her iki dönemde mevcut olmayan
+  değerler — olarak gösterilir.
+- Sadece yüklenen Google raporunun mülkü, tam URL'si ve tarih aralıkları
+  kullanılır. Gerçek CSV'den sorgu verisi çıkarılmaz; düğme bu durumda kapalıdır.
+  Temsili CSV örneğinde ayrı, açıkça işaretlenmiş sentetik sorgu tablosu açılır.
+- En fazla iki Search Console isteği, dönem başına 5.000 üst sorgu satırı;
+  anonim/eksik sorgular sıfır sayılmaz, toplamlar sayfa toplamına eşit olmayabilir.
+  Yeni API izni gerekmez. Gerçek Google hesabıyla bu akış pilot sırasında
+  doğrulanacak. API biçimi: https://developers.google.com/webmaster-tools/v1/searchanalytics/query

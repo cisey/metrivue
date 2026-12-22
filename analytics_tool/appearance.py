@@ -51,6 +51,53 @@ def write_preferences(path, values):
 
 # UI text only. Existing exports, metric names, API keys, and dynamic evidence stay intact.
 EN = {
+    'Henüz rapor yüklenmedi.': 'No report loaded yet.',
+    'Site değişti; sonuçları yeniden birleştirin.': 'Site changed; combine the results again.',
+    'Devam eden işlemin bitmesini bekleyin.': 'Wait for the current operation to finish.',
+    'Gerçek sonuçları birleştirmek için site profili seçin. Temsili örnek bağımsızdır.': 'Select a site profile to combine real results. The sample is independent.',
+    'Önce sonuçları birleştirin veya temsili örneği açın.': 'Combine results or open the sample first.',
+    'AdSense eşleştirilmiş site seçin veya temsili örneği açın.': 'Select an AdSense-mapped site or open the sample.',
+    'Site değişti; raporları yeniden getirin.': 'Site changed; load the reports again.',
+    "Site profili seçin ve üst çubuktan Google'a bağlanın.": 'Select a site profile and connect Google from the top bar.',
+    'Seçili site için AdSense hesabı ve alan adı eşleştirilmeli.': 'Map the AdSense account and domain for the selected site.',
+    'Raporlar getiriliyor...': 'Loading reports...',
+    "Site seçin ve Google'a bağlanın veya temsili örneği açın.": 'Select a site and connect Google, or open the sample.',
+    'Site değişti. Yeni sayfa raporunu getirin veya temsili örneği açın.': 'Site changed. Load the page report or open the sample.',
+    'TEMSİLİ · 2026-11-08 – 2026-11-14 · Google ve canlı tarama yok.': 'SAMPLE · 2026-11-08 – 2026-11-14 · No Google or live scan.',
+    "Önce bir site profili seçin ve üst çubuktan Google'a bağlanın.": 'First select a site profile and connect Google from the top bar.',
+    'Site profili seçin.': 'Select a site profile.',
+    'İptal isteniyor; açık HTTP isteği bekleniyor.': 'Cancellation requested; waiting for the current HTTP request.',
+    'TEMSİLİ · veri kaydedilmedi, ağ isteği yapılmadı.': 'SAMPLE · no data saved or network request made.',
+    'CSV dosyalarını seçin veya temsili örneği açın.': 'Choose CSV files or open the sample.',
+    "Seçili site profiliyle iki eşit dönemi Google'dan getirin.": 'Fetch two equal periods from Google for the selected site profile.',
+    'İki CSV seçip tarih ve filtreleri onaylayın.': 'Choose two CSVs and confirm dates and filters.',
+    "Önce Google'a bağlanıp Search Console mülkü eşlenmiş site profili seçin.": 'Connect Google and select a site profile mapped to Search Console first.',
+    'Google: iki dönem alınıyor…': 'Google: fetching both periods…',
+    "Site URL'sini girin ve sitemap'i keşfedin.": 'Enter the site URL and discover its sitemap.',
+    "URL'leri keşfedin veya temsili örneği açın.": 'Discover URLs or open the sample.',
+    'Teknik sonuçlar korunuyor; Google metrikleri temizlendi.': 'Technical results retained; Google metrics cleared.',
+    'İptal isteniyor; devam eden HTTP isteğinin bitmesi bekleniyor.': 'Cancellation requested; waiting for the HTTP request to finish.',
+    'Sitemap keşfi sürüyor...': 'Discovering sitemap...',
+    'Canlı tarama için önce kendi sitenizin URL’lerini keşfedin.': "Discover your site's URLs before starting a live scan.",
+    'URL değişti; önce yeniden keşfedin.': 'URL changed; discover again first.',
+    "Önce taranacak URL'leri seçin.": 'Select URLs to audit first.',
+    'Teknik denetim henüz yapılmadı.': 'No technical audit yet.',
+
+    "Arama sorguları": "Search queries", "Sorgular alınamadı.": "Could not fetch queries.",
+    "TEMSİLİ — CSV'den çıkarılmadı; Google isteği yok.": "SAMPLE — not derived from CSV; no Google request.",
+    "Search Console · web": "Search Console · web",
+    "Sorgu satırı dönmedi; sıfır varsayılmadı.": "No query rows returned; zero not assumed.",
+    "Önceki → Sonraki (Fark)": "Previous → Current (Change)",
+    "Sorgu": "Query", "Tıklama": "Clicks", "Bilinmiyor": "Unknown",
+    "Yalnız web araması ve tamamlanmış veri; dönem başına en fazla 5.000 üst sorgu satırı. "
+    "Anonim ve dönmeyen sorgular nedeniyle toplamlar sayfa raporuyla eşleşmeyebilir. "
+    "— bilinmiyor, sıfır değildir; değişim tek başına kesin neden değildir.":
+        "Final web search data; up to 5,000 top query rows per period. "
+        "Anonymized and omitted queries can cause totals to differ from the page report. "
+        "— means unknown, not zero; a change alone does not prove its cause.",
+    "CSV filtre adı": "CSV filter label",
+    "Plan kapalı. Şimdi tara veya planı etkinleştir.": "Schedule disabled. Scan now or enable the schedule.",
+
     "Eski sürümden veri al": "Import from previous version",
     "Eski Metrivue klasörünü seçin": "Select previous Metrivue folder",
     "Yerel verileri aktar": "Import local data",
@@ -172,6 +219,8 @@ def walk(widget):
 def localize(root, language):
     """Remember original static display labels, never mutate combobox data or IDs."""
     for w in walk(root):
+        if hasattr(w, "_mv_relocalize"):
+            w._mv_relocalize(language)
         if isinstance(w, (tk.Label, tk.Button, ttk.Label, ttk.Button, ttk.Checkbutton, ttk.Radiobutton, ttk.Menubutton)):
             if "textvariable" in w.keys() and w.cget("textvariable"):
                 continue
