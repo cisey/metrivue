@@ -30,8 +30,8 @@ def identity(profile):
 
 def metric_identity(profile, source, legacy=False):
     scope = profile.get("_legacy_scope", [profile["sc"], profile["ad_account"], profile["ad_domain"]]) if legacy else [profile["sc"], profile["ad_account"], profile["ad_domain"]]
-    keys = scope[:1] if source.startswith("GSC CSV") else scope[1:]
-    return hashlib.sha256(json.dumps([identity(profile), *keys, "gsc" if source.startswith("GSC CSV") else "ads"], ensure_ascii=False).encode()).hexdigest()
+    keys = scope[:1] if source.startswith(("GSC CSV", "GSC API")) else scope[1:]
+    return hashlib.sha256(json.dumps([identity(profile), *keys, "gsc" if source.startswith(("GSC CSV", "GSC API")) else "ads"], ensure_ascii=False).encode()).hexdigest()
 
 
 def baseline(rows, new):
@@ -157,7 +157,7 @@ class History:
                     continue
                 for start, end, value in ((dates[0], dates[1], old), (dates[2], dates[3], new)):
                     if value is not None:
-                        rows.append(("GSC CSV · " + traffic["filter_label"].strip(), url, start, end, "tıklama", str(value)))
+                        rows.append((("GSC API · " if traffic.get("source") == "google" else "GSC CSV · ") + traffic["filter_label"].strip(), url, start, end, "tıklama", str(value)))
         if publisher and profile["ad_domain"] and publisher.get("site") == profile["ad_domain"] and publisher.get("account") == profile["ad_account"]:
             for start, end, (value, currency, incomplete) in publisher.get("periods", ()):
                 if not incomplete and value is not None and currency:

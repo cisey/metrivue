@@ -34,3 +34,6 @@ site_profiles.json
 ui_settings.json
 .ui_settings-*
 dist/
+
+# Temporary OAuth import file
+.oauth-*

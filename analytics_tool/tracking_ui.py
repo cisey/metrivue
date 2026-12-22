@@ -241,12 +241,12 @@ class TrackingTab(ttk.Frame):
         tab, pub = self.app.traffic_tab, self.app.publisher_tab
         traffic = None
         if not tab.sample and tab.loaded_scope and tab.profile_name == profile["name"]:
-            label = self.filter_label.get().strip()
+            label = "web · final · sayfa" if tab.loaded_source == "google" else self.filter_label.get().strip()
             if not label:
                 self.status.set("CSV için kaynak/arama türü/filtre adı girin; farklı filtreleri ayrı adlandırın.")
                 return
             prop, dates = tab.loaded_scope
-            traffic = dict(property=prop, dates=dates, rows=tab.rows, filter_label=label)
+            traffic = dict(property=prop, dates=dates, rows=tab.rows, filter_label=label, source=tab.loaded_source)
         try:
             count = self.database().import_metrics(profile, traffic, pub.data if not pub.sample else None)
             self.refresh(profile)

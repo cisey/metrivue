@@ -93,6 +93,18 @@ class TechnicalTab(ttk.Frame):
         self.status.set("URL'leri keşfedin veya temsili örneği açın.")
         self.write_detail("")
 
+    def clear_metrics(self):
+        """Keep technical results but remove in-memory Google values on disconnect."""
+        self.metrics = {}
+        self.currency = None
+        self.metric_caption = ""
+        for item in self.tree.get_children():
+            self.tree.set(item, "GSC tıklama", "Bilinmiyor")
+            self.tree.set(item, "AdSense geliri", "Bilinmiyor")
+        # Previous status can include Google period information.
+        if self.tree.get_children():
+            self.status.set("Teknik sonuçlar korunuyor; Google metrikleri temizlendi.")
+
     def write_detail(self, text):
         self.detail.config(state="normal")
         self.detail.delete("1.0", "end")

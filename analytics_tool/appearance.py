@@ -47,6 +47,9 @@ def write_preferences(path, values):
 
 # UI text only. Existing exports, metric names, API keys, and dynamic evidence stay intact.
 EN = {
+    "Trafik kaybı": "Traffic loss", "Google'dan getir": "Fetch from Google", "CSV dosyaları": "CSV files",
+    "Google ile iki dönemi karşılaştırın veya CSV dosyalarınızı kullanın.": "Compare two periods using Google or your CSV files.",
+    "Yerel oturumu sil": "Forget local login",
     "Trafik": "Traffic", "Sayfa performansı": "Page performance", "Trafik kaybı (CSV)": "Traffic loss (CSV)",
     "Ayrıntılı raporlar": "Detailed reports", "Site Denetimi": "Site audit", "Tek sayfa": "Single page",
     "Çoklu URL": "Multiple URLs", "Gelir": "Revenue", "Google kaynakları yükleniyor…": "Loading Google resources…",

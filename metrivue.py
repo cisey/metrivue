@@ -28,6 +28,19 @@ def main(argv=None):
                 app.open_section(child)
                 app.update_idletasks()
                 assert app.tabs.select() == str(child if child.master == app.tabs else child.master)
+            app.open_section(app.traffic_tab)
+            app.traffic_tab.source.set("google")
+            app.traffic_tab.switch_source()
+            assert all(not widget.winfo_manager() == "grid" for widget in app.traffic_tab.csv_widgets)
+            assert all(var.get() for var in app.traffic_tab.dates)
+            app.traffic_tab.source.set("csv")
+            app.traffic_tab.switch_source()
+            app.traffic_tab.example()
+            assert app.traffic_tab.sample and app.traffic_tab.first[3] == -500
+            app.technical_tab.insert("https://pilot.example/")
+            app.clear_google_views()
+            assert app.technical_tab.tree.get_children()
+            app.open_section(app.metrics_tab)
             app.render({"cols": [("Metrik", "text"), ("Bu dönem", "text"), ("Önceki dönem", "text"), ("Değişim", "delta")],
                         "rows": [["Oturum", "120", "100", 20]], "summary": True})
             for col in ("c1", "c2", "c3"):

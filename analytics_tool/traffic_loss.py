@@ -5,7 +5,7 @@ from contextlib import closing
 import json
 import re
 import sqlite3
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timezone, timedelta
 from email.message import Message
 from pathlib import Path
 from urllib.error import HTTPError
@@ -114,6 +114,52 @@ def load_comparison(previous_path, current_path, property_name, dates):
     else:
         property_contains(property_name, property_name)
     return compare_pages(read_pages(previous_path, property_name), read_pages(current_path, property_name))
+
+
+GOOGLE_LIMIT = 5000
+GOOGLE_NOTICE = ("Search Console API · Web araması · yalnız tamamlanmış veri · sayfa boyutu. "
+                 "Google yalnız üst satırları döndürebilir; eksik satır sıfır değildir.")
+
+
+def default_google_periods(today=None, days=28):
+    end = (today or date.today()) - timedelta(days=4)
+    start = end - timedelta(days=days - 1)
+    previous_end = start - timedelta(days=1)
+    previous_start = previous_end - timedelta(days=days - 1)
+    return tuple(d.isoformat() for d in (previous_start, previous_end, start, end))
+
+
+def google_comparison(client, prop, dates, today=None):
+    """Fetch at most two exact-property, final web page reports."""
+    from .formatting import sc_safe_range
+    p0, p1, c0, c1 = validate_periods(*dates)
+    sc_safe_range("Özel aralık", p0, p1, today)
+    sc_safe_range("Özel aralık", c0, c1, today)
+    if prop.startswith("sc-domain:"):
+        property_contains(prop, "https://" + prop[len("sc-domain:"):] + "/")
+    else:
+        property_contains(prop, prop)
+    notes = []
+    def fetch(start, end, label):
+        body = {"startDate": start.isoformat(), "endDate": end.isoformat(),
+                "dimensions": ["page"], "type": "web", "dataState": "final", "rowLimit": GOOGLE_LIMIT}
+        result = client.sc.searchanalytics().query(siteUrl=prop, body=body).execute()
+        rows = result.get("rows", [])
+        notes.append(f"{label}: {len(rows)} satır" + (" (sınıra ulaşıldı)" if len(rows) >= GOOGLE_LIMIT else ""))
+        pages = {}
+        for row in rows:
+            keys = row.get("keys", [])
+            if len(keys) != 1 or not property_contains(prop, keys[0]) or keys[0] in pages:
+                raise ValueError("Google yanıtında geçersiz, kapsam dışı veya yinelenen URL.")
+            value = row.get("clicks")
+            if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))
+                                      or not float(value).is_integer() or value < 0):
+                raise ValueError("Google yanıtında geçersiz tıklama sayısı.")
+            pages[keys[0]] = int(value) if value is not None else None
+        return pages
+    previous = fetch(p0, p1, "Önceki dönem")
+    current = fetch(c0, c1, "Bu dönem")
+    return compare_pages(previous, current), GOOGLE_NOTICE + " " + " · ".join(notes)
 
 
 def top_loss(rows):

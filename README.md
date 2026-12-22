@@ -33,13 +33,18 @@ Google raporları için:
 
 1. Kendi Google Cloud projenizde Analytics Data, Analytics Admin, Search Console ve
    AdSense Management API'lerini etkinleştirin.
-2. Masaüstü OAuth istemci JSON dosyanızı EXE'nin veya kaynak kodun yanına
-   `client_secret.json` olarak koyun.
+2. Google Cloud'dan **Masaüstü uygulaması** OAuth istemci JSON dosyasını indirin.
+   İlk bağlantıda Metrivue dosyayı seçmenizi ister ve kendi klasörüne
+   `client_secret.json` olarak kaydeder; isterseniz dosyayı önceden koyabilirsiniz.
 3. Yalnız kaynak sürümde `python -m pip install -r requirements.txt`
    (veya Windows'ta `kur.bat`) çalıştırın. EXE paketinde gerekmez.
 4. Uygulamadan **Google'a Bağlan** düğmesine basın.
 
-Oturum ve ayarlar yerel dosyalarda tutulur. Eski uygulamanızdaki kayıtları silmez,
+Oturum ve ayarlar yerel dosyalarda tutulur. **Yerel oturumu sil** yalnız bu
+klasördeki `token.json` dosyasını ve ekrandaki Google sonuçlarını temizler;
+Google hesabındaki izinleri veya tarayıcı oturumunu kapatmaz. Raporlar, profiller,
+geçmiş ve OAuth istemci JSON'u kalır. Başkasının bilgisayarında işiniz bitince
+özel dosyalarınızı da kendi kontrolünüzde kaldırın. Eski uygulamanızdaki kayıtları silmez,
 taşımaz veya otomatik içe aktarmaz. Kimlik bilgilerinizi veya gelir raporlarınızı
 GitHub'a, AI araçlarına veya başka kullanıcılara yüklemeyin.
 
@@ -52,7 +57,7 @@ adlarıyla seçip doğrulayabilirsiniz. Eşleşmeler onay olmadan kaydedilmez.
 
 Beş ana sekme:
 - **Genel Bakış:** Öncelikli eylemler, kaynaklar, birleşik rapor ve rapor arşivi.
-- **Trafik:** Sayfa performansı, trafik kaybı (CSV), ayrıntılı 33 Google raporu.
+- **Trafik:** Sayfa performansı, trafik kaybı (Google veya CSV), ayrıntılı 33 Google raporu.
 - **Site Denetimi:** Tek sayfa sağlık kontrolü veya çoklu URL teknik SEO taraması.
 - **Gelir:** AdSense politika kayıtları ve gelir kırılımları.
 - **Takip:** Tarama planı ve geçmiş değişiklikler.
@@ -74,7 +79,7 @@ sistemine bağlıdır.
 sayfasından `Metrivue-Windows-x64.zip` dosyasını indirin. ZIP'in tamamını yazılabilir,
 özel bir klasöre çıkarın; `Metrivue.exe` dosyasına çift tıklayın.
 `_internal` klasörünü silmeyin. Python ve pip kurulumu gerekmez;
-Google için kendi `client_secret.json` dosyanızı EXE yanına koyun.
+Google bağlantısında kendi Masaüstü OAuth JSON dosyanızı seçebilir veya EXE yanına koyabilirsiniz.
 Bu imzasız Windows x64 pilot paketidir; gerçek kullanıcı kabulü bekler.
 
 **Python kaynak paketi:**
@@ -240,7 +245,15 @@ python metrivue.py --seo-demo
 
 ### Trafik kaybını incele (pilot dalı)
 
-**Trafik → Trafik kaybı (CSV)** bölümünü açın. İki eşit,
+**Trafik → Trafik kaybı** bölümünü açın. Google hesabı bağlı ve Search Console
+mülkü açıkça eşlenmiş bir profil seçiliyse **Google'dan getir** seçeneği
+iki dönem için sayfa tıklamalarını doğrudan çeker. Varsayılan son tamamlanmış
+28 gün ile hemen önceki 28 gündür (4 günlük gecikme payı); tarihleri değiştirebilirsiniz.
+Web araması, final veri ve en çok 5.000 satır/dönem kullanılır. API tüm URL'leri
+döndürmeyebilir; eksik değerler sıfır sayılmaz. Sonuçlar Genel Bakış ve
+Takip'te CSV kaynaklarından ayrı etiketlenir.
+
+Google olmadan **CSV dosyaları** seçeneğini kullanın. İki eşit,
 çakışmayan tarih aralığına ait Search Console sayfa CSV'lerini seçin; ortak
 mülkü yazın ve filtrelerin ortak olduğunu onaylayın. **Tıklamaları karşılaştır**
 en büyük bilinen kaybı üste taşır. Eksik URL'ler sıfır değildir. **En çok

@@ -10,13 +10,16 @@ from .config import OUT
 from .traffic_loss import (
     SAMPLE_PREV, SAMPLE_CUR, SAMPLE_DATES, SAMPLE_PROPERTY, SCOPE_NOTICE,
     load_comparison, top_loss, inspect_url, sample_scan, remember_scan,
-    technical_text, display_value,
+    technical_text, display_value, google_comparison, default_google_periods, validate_periods,
 )
 
 
 class TrafficLossTab(ttk.Frame):
-    def __init__(self, parent):
+    def __init__(self, parent, app=None):
         super().__init__(parent, padding=12)
+        self.app = app
+        self.loaded_source = None
+        self.loaded_notice = ""
         self.rows = []
         self.first = None
         self.loaded_scope = None
@@ -32,27 +35,42 @@ class TrafficLossTab(ttk.Frame):
             variable.trace_add("write", lambda *_: self.confirmed.set(False))
         self.status = tk.StringVar(value="CSV dosyalarını seçin veya temsili örneği açın.")
         ttk.Label(self, text="Trafik kaybını incele", font=("Segoe UI", 17, "bold")).pack(anchor="w")
-        ttk.Label(self, text="İki Search Console sayfa dışa aktarımını Google hesabı olmadan karşılaştırın.").pack(anchor="w", pady=(3, 12))
-        inputs = ttk.Frame(self)
+        ttk.Label(self, text="Google ile iki dönemi karşılaştırın veya CSV dosyalarınızı kullanın.").pack(anchor="w", pady=(3, 12))
+        source_bar = ttk.Frame(self)
+        source_bar.pack(fill="x", pady=(0, 5))
+        self.source = tk.StringVar(value="csv")
+        self.source_buttons = []
+        for value, label in (("google", "Google'dan getir"), ("csv", "CSV dosyaları")):
+            button = ttk.Radiobutton(source_bar, text=label, variable=self.source, value=value,
+                                     command=self.switch_source)
+            button.pack(side="left", padx=(0, 14))
+            self.source_buttons.append(button)
+        self.inputs = inputs = ttk.Frame(self)
         inputs.pack(fill="x")
         inputs.columnconfigure(1, weight=1)
         ttk.Label(inputs, text="Ortak mülk (sc-domain:… veya URL öneki)").grid(row=0, column=0, sticky="w")
         self.property_entry = ttk.Entry(inputs, textvariable=self.property)
         self.property_entry.grid(row=0, column=1, columnspan=2, sticky="ew", padx=6, pady=3)
+        self.csv_widgets = []
         for i, title in enumerate(("Önceki dönem CSV", "Sonraki dönem CSV")):
             row = i + 1
-            ttk.Label(inputs, text=title).grid(row=row, column=0, sticky="w")
-            ttk.Entry(inputs, textvariable=self.paths[i]).grid(row=row, column=1, sticky="ew", padx=6, pady=3)
-            ttk.Button(inputs, text="Dosya seç", command=lambda i=i: self.choose(i)).grid(row=row, column=2, sticky="ew")
+            label = ttk.Label(inputs, text=title)
+            entry = ttk.Entry(inputs, textvariable=self.paths[i])
+            button = ttk.Button(inputs, text="Dosya seç", command=lambda i=i: self.choose(i))
+            label.grid(row=row, column=0, sticky="w")
+            entry.grid(row=row, column=1, sticky="ew", padx=6, pady=3)
+            button.grid(row=row, column=2, sticky="ew")
+            self.csv_widgets.extend((label, entry, button))
         date_frame = ttk.Frame(self)
         date_frame.pack(fill="x", pady=6)
         for i, label in enumerate(("Önceki başlangıç", "Önceki bitiş", "Sonraki başlangıç", "Sonraki bitiş")):
             ttk.Label(date_frame, text=label).pack(side="left", padx=(0, 3))
             ttk.Entry(date_frame, textvariable=self.dates[i], width=12).pack(side="left", padx=(0, 10))
         ttk.Label(self, text="Tarih biçimi: YYYY-AA-GG · Eşit uzunluk, çakışma yok.").pack(anchor="w")
-        ttk.Checkbutton(self, text="İki CSV'nin aynı Search Console mülkü, arama türü ve filtreleriyle dışa aktarıldığını onaylıyorum.",
-                        variable=self.confirmed).pack(anchor="w", pady=4)
-        actions = ttk.Frame(self)
+        self.confirm_button = ttk.Checkbutton(self, text="İki CSV'nin aynı Search Console mülkü, arama türü ve filtreleriyle dışa aktarıldığını onaylıyorum.",
+                        variable=self.confirmed)
+        self.confirm_button.pack(anchor="w", pady=4)
+        self.actions = actions = ttk.Frame(self)
         actions.pack(fill="x", pady=4)
         self.compare_button = ttk.Button(actions, text="Tıklamaları karşılaştır", command=self.compare)
         self.compare_button.pack(side="left")
@@ -60,6 +78,8 @@ class TrafficLossTab(ttk.Frame):
         self.example_button.pack(side="left", padx=6)
         self.scan_button = ttk.Button(actions, text="En çok kayıp yaşayan URL'yi denetle", state="disabled", command=self.scan)
         self.scan_button.pack(side="left")
+        self.progress = ttk.Progressbar(self, mode="indeterminate")
+        self.progress.pack(fill="x", pady=(0, 3))
         ttk.Label(self, textvariable=self.status, wraplength=1150).pack(fill="x", anchor="w", pady=(2, 4))
         panel = ttk.Panedwindow(self, orient="vertical")
         panel.pack(fill="both", expand=True)
@@ -70,8 +90,9 @@ class TrafficLossTab(ttk.Frame):
         self.tree = ttk.Treeview(table, columns=("url", "prev", "cur", "delta"), show="headings", height=8)
         for key, label, width in (("url", "Tam URL", 650), ("prev", "Önceki tıklama", 145),
                                   ("cur", "Sonraki tıklama", 145), ("delta", "Fark", 125)):
-            self.tree.heading(key, text=label)
-            self.tree.column(key, width=width, anchor="w" if key == "url" else "e")
+            anchor = "w" if key == "url" else "center"
+            self.tree.heading(key, text=label, anchor=anchor)
+            self.tree.column(key, width=width, anchor=anchor)
         self.tree.tag_configure("loss", foreground="#b42318")
         self.tree.tag_configure("unknown", foreground="#696969")
         vs = ttk.Scrollbar(table, orient="vertical", command=self.tree.yview)
@@ -88,8 +109,41 @@ class TrafficLossTab(ttk.Frame):
         self.detail.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side="right", fill="y")
         self.detail.pack(fill="both", expand=True)
-        self.set_detail("Önce CSV'leri karşılaştırın.")
+        self.set_detail("Önce iki dönemi karşılaştırın.")
         self.after(100, self.poll)
+
+    def switch_source(self):
+        google = self.source.get() == "google"
+        if self.busy:
+            self.source.set(self.loaded_source or "csv")
+            return
+        self.clear_results()
+        self.confirmed.set(False)
+        self.property_entry.config(state="readonly" if google or self.profile_name else "normal")
+        for widget in self.csv_widgets:
+            widget.grid_remove() if google else widget.grid()
+        if google:
+            self.confirm_button.pack_forget()
+            self.example_button.pack_forget()
+            for var, value in zip(self.dates, default_google_periods()):
+                var.set(value)
+            self.status.set("Seçili site profiliyle iki eşit dönemi Google'dan getirin.")
+        else:
+            self.confirm_button.pack(anchor="w", pady=4, before=self.actions)
+            self.example_button.pack(side="left", padx=6, before=self.scan_button)
+            self.example_button.config(state="disabled" if self.profile_name else "normal")
+            self.status.set("İki CSV seçip tarih ve filtreleri onaylayın.")
+
+    def clear_results(self):
+        self.tree.delete(*self.tree.get_children())
+        self.first = None
+        self.loaded_scope = None
+        self.loaded_source = None
+        self.loaded_notice = ""
+        self.rows = []
+        self.sample = False
+        self.scan_button.config(state="disabled")
+        self.set_detail("Teknik denetim henüz yapılmadı.")
 
     def choose(self, i):
         path = filedialog.askopenfilename(parent=self, filetypes=[("CSV", "*.csv"), ("Tüm dosyalar", "*")])
@@ -112,16 +166,13 @@ class TrafficLossTab(ttk.Frame):
         if profile:
             self.property_entry.config(state="readonly")
         self.confirmed.set(False)
-        self.rows = []
-        self.first = None
-        self.loaded_scope = None
-        self.sample = False
-        self.tree.delete(*self.tree.get_children())
-        self.scan_button.config(state="disabled")
+        self.clear_results()
         self.example_button.config(state="disabled" if profile else "normal")
         self.status.set(f"Seçili site: {self.profile_name}. CSV dosyalarını seçin." if profile
                         else "CSV dosyalarını seçin veya temsili örneği açın.")
         self.set_detail("Teknik denetim henüz yapılmadı.")
+        self.source.set("google" if profile and self.app and self.app.connected and profile["sc"] else "csv")
+        self.switch_source()
 
     def example(self):
         if self.busy or self.profile_name:
@@ -135,14 +186,12 @@ class TrafficLossTab(ttk.Frame):
         self.compare()
 
     def compare(self):
-        if self.busy:
+        if self.busy or (self.app and self.app.busy):
             return
-        self.tree.delete(*self.tree.get_children())
-        self.first = None
-        self.loaded_scope = None
-        self.rows = []
-        self.scan_button.config(state="disabled")
-        self.set_detail("Teknik denetim henüz yapılmadı.")
+        if self.source.get() == "google":
+            self.compare_google()
+            return
+        self.clear_results()
         try:
             if self.profile_name and not self.property.get().strip():
                 raise ValueError("Önce Siteleri yönet ekranında Search Console mülkünü kaydedin veya manuel seçime geçin.")
@@ -160,9 +209,14 @@ class TrafficLossTab(ttk.Frame):
             self.rows = load_comparison(*paths, prop, dates)
             self.sample = is_sample
             self.loaded_scope = (prop, dates)
+            self.loaded_source = "csv"
+            self.loaded_notice = SCOPE_NOTICE
         except (OSError, ValueError, csv.Error) as exc:
             self.status.set("Karşılaştırılamadı: " + str(exc))
             return
+        self.render_results()
+
+    def render_results(self):
         first_item = None
         for row in self.rows:
             delta = row[3]
@@ -171,7 +225,9 @@ class TrafficLossTab(ttk.Frame):
             if first_item is None and delta is not None and delta < 0:
                 first_item = item
         self.first = top_loss(self.rows)
-        self.status.set(("TEMSİLİ veri. " if self.sample else "") + str(len(self.rows)) + " URL. " + SCOPE_NOTICE)
+        prop, dates = self.loaded_scope
+        self.status.set(("TEMSİLİ veri. " if self.sample else "") + f"{prop} · {dates[0]}–{dates[1]} / {dates[2]}–{dates[3]} · "
+                        + str(len(self.rows)) + " URL. " + self.loaded_notice)
         if self.first:
             self.tree.selection_set(first_item)
             self.tree.see(first_item)
@@ -182,14 +238,54 @@ class TrafficLossTab(ttk.Frame):
         else:
             self.set_detail("Karşılaştırılabilir negatif tıklama farkı bulunmadı.")
 
+    def compare_google(self):
+        profile = self.app.active_profile() if self.app else None
+        if not profile or not self.app.connected or profile["sc"] not in self.app.sites.values():
+            self.status.set("Önce Google'a bağlanıp Search Console mülkü eşlenmiş site profili seçin.")
+            return
+        prop = profile["sc"]
+        dates = tuple(var.get().strip() for var in self.dates)
+        self.clear_results()
+        try:
+            from .formatting import sc_safe_range
+            p0, p1, c0, c1 = validate_periods(*dates)
+            sc_safe_range("Özel aralık", p0, p1)
+            sc_safe_range("Özel aralık", c0, c1)
+        except ValueError as exc:
+            self.status.set(str(exc))
+            return
+        self.busy = True
+        self.app._set_busy(True)
+        self.compare_button.config(state="disabled")
+        self.progress.start(15)
+        for button in self.source_buttons:
+            button.config(state="disabled")
+        self.status.set("Google: iki dönem alınıyor…")
+        def worker():
+            try:
+                rows, notice = google_comparison(self.app.client, prop, dates)
+                self.results.put(("google", rows, notice, prop, dates))
+            except Exception as exc:
+                # Do not show request URLs or credential contents.
+                if isinstance(exc, ValueError):
+                    message = "Tarih, mülk veya Google satırları geçersiz; tarihleri ve site seçimini kontrol edin."
+                else:
+                    code = getattr(getattr(exc, "resp", None), "status", None)
+                    message = f"Google raporu alınamadı (HTTP {code})." if code else "Google raporu alınamadı."
+                self.results.put(("google_error", message))
+        threading.Thread(target=worker, daemon=True).start()
+
     def scan(self):
-        if self.busy or not self.first:
+        if self.busy or not self.first or (self.app and self.app.busy):
             return
         url = self.first[0]
         if self.sample:
             self.set_detail(technical_text(sample_scan(url), sample=True))
             return
         self.busy = True
+        self.progress.start(15)
+        for button in self.source_buttons:
+            button.config(state="disabled")
         for button in (self.compare_button, self.example_button, self.scan_button):
             button.config(state="disabled")
         self.set_detail("Teknik denetim çalışıyor: " + url)
@@ -201,7 +297,7 @@ class TrafficLossTab(ttk.Frame):
                 text = technical_text(result, old)
             except Exception as exc:
                 text = technical_text(result) + "\nYerel geçmiş okunamadı/kaydedilemedi: " + str(exc)
-            self.results.put(text)
+            self.results.put(("scan", text))
         threading.Thread(target=worker, daemon=True).start()
 
     def poll(self):
@@ -210,10 +306,24 @@ class TrafficLossTab(ttk.Frame):
         except queue.Empty:
             pass
         else:
-            self.set_detail(text)
-            self.busy = False
-            for button in (self.compare_button, self.example_button, self.scan_button):
+            self.progress.stop()
+            for button in self.source_buttons:
                 button.config(state="normal")
-            if self.profile_name:
-                self.example_button.config(state="disabled")
+            self.busy = False
+            if text[0] in ("google", "google_error"):
+                self.app._set_busy(False)
+                self.compare_button.config(state="normal")
+                if text[0] == "google":
+                    _, self.rows, self.loaded_notice, prop, dates = text
+                    self.loaded_scope = (prop, dates)
+                    self.loaded_source = "google"
+                    self.render_results()
+                else:
+                    self.status.set("Karşılaştırılamadı: " + text[1])
+            else:
+                self.set_detail(text[1])
+                for button in (self.compare_button, self.example_button, self.scan_button):
+                    button.config(state="normal")
+                if self.profile_name:
+                    self.example_button.config(state="disabled")
         self.after(100, self.poll)

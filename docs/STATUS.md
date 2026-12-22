@@ -393,3 +393,21 @@ tek derleme ve çevrimdışı paket kontrolü; gerçek Google metrik testi yok.
   ekransız ortamda atlandı). Bu revizyonun gerçek Windows ve Google
   hesabıyla kabulü, Google reklam birimi alternatifinin çalışması ve
   gerçek tarama geçmişi doğrulanmadı. Main dalına alınmadı.
+
+
+## 2026-12-22 — Doğrudan Google trafik karşılaştırması ve yerel oturum
+
+- Trafik kaybı bölümünde iki giriş yolu: Google API (onaylı profil mülkü)
+  ve eski çevrimdışı CSV. Varsayılan ardışık iki 28 günlük tamamlanmış dönem,
+  özelleştirilebilir; web/final, en fazla 5.000 satır/dönem, iki sorgu.
+  Eksik satır sıfır değildir; ikinci sorgu başarısızsa karşılaştırma yok.
+  API kaynak/dönem bilgisi Genel Bakış ve Takip'e ayrı kaynak olarak geçer.
+- Eksik OAuth dosyasında dosya seçici; masaüstü JSON biçimi ve Google HTTPS
+  uç noktaları kontrol edilir. Web JSON'u kabul edilmez. Yerel oturum silme
+  yalnız token.json ve ekrandaki Google sonuçlarını temizler; OAuth istemci
+  JSON'u, kaydedilmiş raporlar, tarama geçmişi, tarayıcı oturumu ve Google
+  izinleri değişmez. Özel dosyalar pakete eklenmez.
+- Odaklı 5/5, teslimde SiteHealth 17/17 ve diğer paket 90 başarılı + 1
+  gerçek Tk testi ekransız ortamda atlandı. Eski temsili CSV komutu başarılı.
+  Gerçek Google API karşılaştırması, gerçek Windows kullanıcı kabulü ve
+  gerçek geçmiş henüz doğrulanmadı. Main dalına birleştirme yok.

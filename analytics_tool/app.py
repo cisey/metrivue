@@ -23,12 +23,13 @@ from .config import (
     RANGES,
     REQ,
     SC_REPORTS,
+    SECRET, TOKEN,
     load_config,
     save_config,
 )
 from .exporters import export_markdown_report, export_table_csv
 from .formatting import fmt, match_site_to_prop, prev_range, resolve_range, sc_safe_range, sanitize_filename, short_err
-from .google_api import GoogleClient
+from .google_api import GoogleClient, read_desktop_secret, install_desktop_secret, forget_local_token
 from SiteHealth import build_gui as build_health_gui
 from .integration import scan_snapshot, combined_markdown, sc_row_url
 from .traffic_loss_ui import TrafficLossTab
@@ -103,6 +104,9 @@ class App(tk.Tk):
         self.profile_button.pack(side="left")
         self.btn_connect = ttk.Button(bar, text="Google'a Bağlan", command=self.connect_google)
         self.btn_connect.pack(side="left", padx=6)
+        self.btn_forget = ttk.Button(bar, text="Yerel oturumu sil", command=self.disconnect_google)
+        self.btn_forget.pack(side="left", padx=(0, 6))
+        self.btn_forget.config(state="normal" if Path(TOKEN).is_file() else "disabled")
         self.theme_button = ttk.Button(bar, command=self.toggle_theme)
         self.theme_button.pack(side="right", padx=(6, 0))
         self.language_var = tk.StringVar(value="EN (beta)" if self.ui_preferences["language"] == "en" else "TR")
@@ -122,8 +126,8 @@ class App(tk.Tk):
         self.tabs.add(self.traffic_group, text="Trafik")
         self.page_tab = PageAnalysisTab(self.traffic_group, self)
         self.traffic_group.add(self.page_tab, text="Sayfa performansı")
-        self.traffic_tab = TrafficLossTab(self.traffic_group)
-        self.traffic_group.add(self.traffic_tab, text="Trafik kaybı (CSV)")
+        self.traffic_tab = TrafficLossTab(self.traffic_group, self)
+        self.traffic_group.add(self.traffic_tab, text="Trafik kaybı")
         self.metrics_tab = ttk.Frame(self.traffic_group)
         self.traffic_group.add(self.metrics_tab, text="Ayrıntılı raporlar")
         self.audit_group = ttk.Notebook(self.tabs)
@@ -293,22 +297,67 @@ class App(tk.Tk):
     def on_health_result(self, url, mode, findings):
         self.health_snapshot = scan_snapshot(url, mode, findings)
 
-    def connect_google(self):
-        if self.busy:
-            return
+    def choose_google_config(self):
+        messagebox.showinfo("Google bağlantısı", "Google Cloud'dan indirdiğiniz Masaüstü uygulaması OAuth JSON dosyasını seçin. "
+                            "Dosya bu uygulamanın klasörüne client_secret.json olarak kaydedilecek. Web istemcisi uygun değildir.")
+        path = filedialog.askopenfilename(parent=self, title="Google Masaüstü OAuth JSON dosyası", filetypes=[("JSON", "*.json")])
+        if not path:
+            return False
+        if Path(SECRET).exists() and not messagebox.askyesno("OAuth JSON", "Mevcut client_secret.json değiştirilsin mi?"):
+            return False
+        try:
+            install_desktop_secret(path, SECRET)
+        except (ValueError, OSError) as exc:
+            messagebox.showerror("OAuth JSON", str(exc) if isinstance(exc, ValueError) else "Dosya okunamadı veya uygulama klasörüne yazılamadı.")
+            return False
+        return True
+
+    def clear_google_views(self):
         self.connected = False
+        self.client = GoogleClient()
+        self.props, self.sites, self.accts, self.ad_sites = {}, {}, {}, {}
+        self.tables, self.last_info, self.sort_state = {}, {}, {}
+        self.show_table(None)
         self.page_tab.reset()
         self.publisher_tab.reset()
         self.overview_tab.reset()
-        self.update_profile_status()
-        self.props, self.sites, self.accts, self.ad_sites = {}, {}, {}, {}
-        self.refresh_profile_selection()
-        self.profile_status.set(self.tr("Google kaynakları yükleniyor…"))
+        self.technical_tab.clear_metrics()
+        if self.traffic_tab.source.get() == "google":
+            self.traffic_tab.set_profile(self.active_profile())
         for cb in (self.cb_prop, self.cb_site, self.cb_ad):
             cb.config(values=[NONE])
             cb.set(NONE)
         self.cb_ad_site.config(values=[ALL_SITES])
         self.cb_ad_site.set(ALL_SITES)
+        self.refresh_profile_selection()
+
+    def disconnect_google(self):
+        if self.busy or self.traffic_tab.busy:
+            return
+        if not messagebox.askyesno("Yerel oturumu sil",
+                                    "Bu klasördeki Google oturumu (token.json) silinsin mi? "
+                                    "Kaydedilmiş raporlar, profiller ve geçmiş kalır. Tarayıcıdaki Google oturumu ve Google izinleri kapanmaz."):
+            return
+        try:
+            forget_local_token(TOKEN)
+        except OSError:
+            messagebox.showerror("Oturum silinemedi", "token.json silinemedi. Dosya izinlerini kontrol edin.")
+            return
+        self.clear_google_views()
+        self._set_busy(False)
+        self.var_status.set("Yerel Google oturumu silindi. Rapor dosyaları yerinde kaldı.")
+
+    def connect_google(self):
+        if self.busy or self.traffic_tab.busy:
+            return
+        if not Path(TOKEN).exists():
+            try:
+                read_desktop_secret(SECRET)
+            except (OSError, ValueError):
+                if not self.choose_google_config():
+                    return
+        self.clear_google_views()
+        self.profile_status.set(self.tr("Google kaynakları yükleniyor…"))
         self._set_busy(True)
         threading.Thread(target=self.init_worker, daemon=True).start()
 
@@ -470,6 +519,7 @@ class App(tk.Tk):
         self.busy = busy
         state = "disabled" if busy else "normal"
         self.btn_connect.config(state=state)
+        self.btn_forget.config(state="normal" if not busy and (self.connected or Path(TOKEN).is_file()) else "disabled")
         self.btn_get.config(state="normal" if not busy and self.connected else "disabled")
         self.btn_exp_md.config(state=state)
         self.btn_exp_csv.config(state=state)
@@ -731,6 +781,8 @@ class App(tk.Tk):
             self.client.connect()
             props, sites, accts, ad_sites, note = self.client.list_resources()
             self.q.put(("init", props, sites, note, accts, ad_sites))
+        except FileNotFoundError:
+            self.q.put(("secret_missing",))
         except ImportError as ex:
             self.q.put(("importerr", str(ex), sys.executable))
         except Exception as ex:
@@ -809,6 +861,11 @@ class App(tk.Tk):
                         self._auto_match_ad_site(hint)
 
             self.connected = True
+            profile = self.active_profile()
+            if (profile and profile["sc"] in self.sites.values() and not self.traffic_tab.loaded_scope
+                    and not any(var.get() for var in self.traffic_tab.paths)):
+                self.traffic_tab.source.set("google")
+                self.traffic_tab.switch_source()
             self.refresh_profile_selection()
             self.update_profile_status()
             self._set_busy(False)
@@ -816,6 +873,13 @@ class App(tk.Tk):
                 f"Hazır. {len(self.props)} Analytics sitesi, {len(self.sites)} Search Console sitesi, "
                 f"{len(self.accts)} AdSense hesabı bulundu.{m[3]}"
             )
+        elif kind == "secret_missing":
+            self._set_busy(False)
+            self.update_profile_status()
+            if self.choose_google_config():
+                self.connect_google()
+            else:
+                self.var_status.set("Google bağlantısı kurulmadı.")
         elif kind == "importerr":
             self.update_profile_status()
             self.var_status.set("Kütüphane hatası")

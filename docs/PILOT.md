@@ -15,7 +15,7 @@ Python kaynak sürümü veya Windows taşınabilir EXE kullanılabilir. Rust dal
    Alternatif: `metrivue.pyw`. İlk açılış Google oturumu gerektirmemeli.
 3. Açık/koyu tema ve TR/EN kontrol dilini değiştirin, yeniden açtığınızda
    tercihlerin hatırlandığını kontrol edin. EN çeviri önizlemesidir; bazı
-   dinamik sonuçlar Türkçe kalır. Trafik → Trafik kaybı (CSV) ve Genel Bakış bölümlerinde
+   dinamik sonuçlar Türkçe kalır. Trafik → Trafik kaybı → CSV dosyaları ve Genel Bakış bölümlerinde
    temsili örneği açın.
    Temsili trafik farkı, politika kaydı ve gelir düşüşü görünmeli.
 4. Genel Bakış → Markdown + HTML kaydet. Rapor kütüphanesinde iki dosya
@@ -28,7 +28,7 @@ Python kaynak sürümü veya Windows taşınabilir EXE kullanılabilir. Rust dal
 ## 2. Kendi Google hesabınızla (birincil pilot)
 
 1. Kaynak sürümde Google API paketi gerekiyorsa `kur.bat` çalıştırın.
-   EXE paketinde gerekmez; OAuth JSON dosyasını EXE yanına koyun.
+   EXE paketinde gerekmez; bağlantıda Masaüstü OAuth JSON dosyasını seçin.
    README'deki OAuth masaüstü istemci kurulumunu kullanın. Secret/token
    dosyaları yalnız kendi bilgisayarınızda kalmalı.
 2. Üst çubuk → Google'a Bağlan. Kaynaklar yüklendikten sonra üstteki Site
@@ -38,13 +38,17 @@ Python kaynak sürümü veya Windows taşınabilir EXE kullanılabilir. Rust dal
    7 günlük bir dönem seçin. Bir sayfanın GSC tıklamasını ve önceki dönem
    AdSense gelirini aynı filtre ve tarih ile resmî panellerde karşılaştırın.
    Resmî politika kaydı yoksa bunun garanti olmadığını kontrol edin.
-4. İki gerçek Search Console sayfa CSV'siyle trafik kaybı incelemesini
-   çalıştırın. En büyük kayıp yaşayan URL'yi teknik denetleyin. Eksik
+4. Trafik → Trafik kaybı → Google'dan getir ile iki eşit tamamlanmış
+   dönemi karşılaştırın; resmî panelde aynı web araması ve sayfa bazındaki
+   sayıları kontrol edin. İki gerçek CSV ile çevrimdışı yolu da deneyin. En büyük kayıp yaşayan URL'yi teknik denetleyin. Eksik
    satırların sıfır sayılmadığını ve teknik tarihin ayrı olduğunu kontrol edin.
 5. Genel Bakış → Sonuçları birleştir → kaydet. Farklı tarihlerin ayrı
    etiketlendiğini, temsili kaydın karışmadığını, filtrelerin çalıştığını
    doğrulayın. İkinci site profiline geçin; önceki ekran verisinin
    temizlendiğini, yerel raporların silinmediğini kontrol edin.
+6. Yerel oturumu sil ile token.json kaldırılmalı; Google kaynakları ve ekrandaki
+   metrikler temizlenmeli. Kaydedilmiş raporlar ve geçmiş kalmalı. Tarayıcıdaki
+   oturum ve Google izinleri ayrı yönetilir.
 
 Trafiksiz site yalnız teknik kapsam, eksik veri ve sıfır ayrımı için uygundur;
 gelir/performans kabulü mevcut gerçek ziyaretçili ve eşleştirilmiş sitede yapılır.

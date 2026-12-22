@@ -34,7 +34,9 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
     if traffic and traffic["property"] == profile["sc"]:
         rows = [row for row in traffic["rows"] if permitted(row[0])]
         dates = traffic["dates"]
-        caption = f"{traffic['property']} | {dates[0]}–{dates[1]} / {dates[2]}–{dates[3]} | CSV tarih/filtre kullanıcı beyanı"
+        source = "Search Console API" if traffic.get("source") == "google" else "Search Console CSV"
+        notice = traffic.get("notice") or "CSV tarih/filtre kullanıcı beyanı"
+        caption = f"{traffic['property']} | {dates[0]}–{dates[1]} / {dates[2]}–{dates[3]} | {notice}"
         known = [r for r in rows if r[3] is not None]
         losses = sorted((r for r in known if r[3] <= -LOSS_THRESHOLD), key=lambda r: (r[3], r[0]))
         section("Trafik kaybı", caption + f" | {len(losses)} düşen, {len(rows)-len(known)} bilinmeyen URL",
@@ -46,7 +48,7 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
                 time = "TEMSİLİ" if sample else scan["scanned"]
                 evidence += f" | Aynı URL teknik bulgusu ({time}): " + "; ".join(
                     msg for _, msg in sorted(scan["issues"], key=lambda issue: -issue[0])[:3])
-            action(2, "Search Console CSV", url, evidence,
+            action(2, source, url, evidence,
                    "Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir.", caption)
     else:
         sources.append(("Trafik kaybı", "Veri yüklenmedi veya profil mülkü eşleşmedi."))

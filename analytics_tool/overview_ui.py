@@ -102,7 +102,7 @@ class OverviewTab(ttk.Frame):
         tr = None
         if not traffic.sample and traffic.loaded_scope and traffic.profile_name == profile["name"]:
             prop, dates = traffic.loaded_scope
-            tr = dict(property=prop, dates=dates, rows=traffic.rows)
+            tr = dict(property=prop, dates=dates, rows=traffic.rows, source=traffic.loaded_source, notice=traffic.loaded_notice)
         pg = None
         if not page.sample and page.loaded_caption:
             pg = dict(rows=page.rows, currency=page.currency, caption=page.loaded_caption)
@@ -149,7 +149,7 @@ class OverviewTab(ttk.Frame):
                 continue
             if selected == "AdSense" and not row[1].startswith("AdSense"):
                 continue
-            if selected == "Trafik kaybı" and row[1] != "Search Console CSV":
+            if selected == "Trafik kaybı" and row[1] not in ("Search Console CSV", "Search Console API"):
                 continue
             if query and query not in " ".join(map(str, row[1:])).casefold():
                 continue
@@ -188,7 +188,7 @@ class OverviewTab(ttk.Frame):
             return
         source = self.data["actions"][int(self.tree.selection()[0])][1]
         target = (self.app.publisher_tab if source.startswith("AdSense") else
-                  self.app.traffic_tab if source == "Search Console CSV" else
+                  self.app.traffic_tab if source in ("Search Console CSV", "Search Console API") else
                   self.app.page_tab if source == "GSC CTR fırsatı" else
                   self.app.health_tab if source == "Site Sağlığı" else self.app.technical_tab)
         self.app.open_section(target)

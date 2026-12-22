@@ -21,6 +21,56 @@ from .formatting import compose, delta, fix_dim, fmt, short_err, sc_safe_range, 
 os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
 
 
+def read_desktop_secret(path):
+    """Read a user-selected OAuth Desktop JSON without exposing its contents."""
+    import json
+    with open(path, "rb") as stream:
+        raw = stream.read(65537)
+    if len(raw) > 65536:
+        raise ValueError("OAuth JSON dosyası beklenenden büyük.")
+    try:
+        config = json.loads(raw)
+    except (UnicodeError, ValueError) as exc:
+        raise ValueError("Geçerli OAuth JSON dosyası seçin.") from exc
+    installed = config.get("installed") if isinstance(config, dict) else None
+    if not isinstance(installed, dict):
+        raise ValueError("Web istemcisi değil, Google Cloud Masaüstü uygulaması OAuth JSON dosyasını seçin.")
+    if not all(isinstance(installed.get(key), str) and installed[key] for key in
+               ("client_id", "client_secret", "auth_uri", "token_uri")):
+        raise ValueError("Masaüstü OAuth JSON dosyasında gerekli alanlar eksik.")
+    # Do not import a lookalike JSON that sends credentials to a non-Google endpoint.
+    from urllib.parse import urlsplit
+    for key, allowed in (("auth_uri", {"accounts.google.com"}),
+                         ("token_uri", {"oauth2.googleapis.com", "accounts.google.com", "www.googleapis.com"})):
+        uri = urlsplit(installed[key])
+        if uri.scheme != "https" or uri.netloc not in allowed:
+            raise ValueError("OAuth JSON Google dışı veya güvenli olmayan bir bağlantı adresi içeriyor.")
+    return raw
+
+
+def install_desktop_secret(source, destination=SECRET):
+    """Validate first, then write atomically; caller confirms replacement."""
+    from pathlib import Path
+    import tempfile
+    raw = read_desktop_secret(source)
+    destination = Path(destination)
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile("wb", prefix=".oauth-", dir=destination.parent, delete=False) as stream:
+            temp = Path(stream.name)
+            stream.write(raw)
+        os.replace(temp, destination)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+
+
+def forget_local_token(path=TOKEN):
+    """Remove only this application's saved token, not Google consent or reports."""
+    from pathlib import Path
+    Path(path).unlink(missing_ok=True)
+
+
 def get_creds(secret_path=SECRET, token_path=TOKEN):
     """Google OAuth 2.0 kullanıcı kimlik bilgilerini yükler veya yeniler."""
     import json
