@@ -87,6 +87,7 @@ class Crawl:
         self.calls = 0
         self.cache = {}
         self.robots = {}
+        self.sitemap_evidence = None
 
     def raw(self, url):
         if self.stop.is_set():
@@ -148,13 +149,14 @@ class Crawl:
         """Read sitemap declarations and nested indexes, not arbitrary external URLs."""
         start = scoped(self.base, self.base)
         p = urlsplit(start)
-        _, robots = self.rules(start)
+        parser, robots = self.rules(start)
         origin = p.scheme + "://" + p.netloc
         declared = [line.split(":", 1)[1].strip() for line in robots.decode("utf-8", "replace").splitlines()
                     if line.lower().startswith("sitemap:")]
         pending = deque(declared or [origin + "/sitemap.xml"])
         urls, visited, notes = dict.fromkeys([start]), set(), []
         excluded = 0
+        actual_urls, read_urlsets = set(), 0
         while pending and not self.stop.is_set():
             url = scoped(self.base, pending.popleft())
             if not url:
@@ -178,6 +180,8 @@ class Crawl:
                 kind = root.tag.rsplit("}", 1)[-1]
                 if kind not in ("sitemapindex", "urlset"):
                     raise ValueError("Sitemap türü")
+                if kind == "urlset":
+                    read_urlsets += 1
                 for node in root:
                     if node.tag.rsplit("}", 1)[-1] != ("sitemap" if kind == "sitemapindex" else "url"):
                         continue
@@ -190,12 +194,21 @@ class Crawl:
                             pending.append(target)
                         else:
                             urls[target] = None
+                            if target == (loc or "").strip():
+                                actual_urls.add(target)
+                            else:
+                                excluded += 1
             except (ET.ParseError, ValueError):
                 notes.append(f"XML okunamadı: {url}")
         if excluded:
             notes.append(f"Kapsam dışı sitemap veya URL atlandı: {excluded}")
         if self.stop.is_set():
             notes.append("İptal; keşif eksik")
+        self.sitemap_evidence = dict(base=self.base, urls=tuple(sorted(actual_urls)),
+                                     read_urlsets=read_urlsets,
+                                     complete=bool(parser is not None and read_urlsets and not notes and not pending),
+                                     discovered_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                     notes=tuple(notes), declared=bool(declared))
         return list(urls), notes
 
     def audit(self, url, check_links=True):

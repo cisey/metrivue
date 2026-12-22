@@ -10,6 +10,7 @@ from .page_analysis import row_values, within_site, number
 from .technical import scoped
 from .traffic_loss import FIELDS, display_value
 from .index_inspection import NOTICE as INDEX_NOTICE, display as index_display
+from .cross_signals import publisher_check, query_overlap, sitemap_difference
 
 NOTICE = ("Kaynaklar farklı tarih ve kapsamda olabilir; teknik durum, trafik veya gelir kaybının kesin nedeni değildir. "
           "Eksik veriler sıfır kabul edilmez. Öneriler sezgiseldir. Sayfa verileri kısmi olabilir. "
@@ -86,7 +87,7 @@ def bar_fractions(metric):
 
 
 
-def build(profile, traffic=None, page=None, publisher=None, technical=None, health=None, sample=False, index_records=(), single_records=()):
+def build(profile, traffic=None, page=None, publisher=None, technical=None, health=None, sample=False, index_records=(), single_records=(), query_report=None, sitemap_report=None):
     """Only explicit profile data, never merge different URLs or periods."""
     sources, actions, sections, comparisons = [], [], [], []
     selected_periods, previous_periods = {}, {}
@@ -228,9 +229,48 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
     else:
         sources.append(("Teknik SEO", "Tarama sonucu yok."))
 
+    if query_report and query_report.get("property") == profile["sc"] and profile["sc"]:
+        period = query_report["period"]
+        selected_periods["Sorgu çakışması"] = period
+        caption = ("Search Console · " + profile["sc"] + " · " + " – ".join(period)
+                   + " · Her URL için ≥100 gösterim ve ort. sıra 4–20. "
+                   "Yalnız dönen satırlar; farklı URL sorgu çakışması kesin içerik rekabeti değildir.")
+        overlaps = query_overlap(profile, query_report["table"])
+        section("Sorgu çakışması adayları", caption + f" | {len(overlaps)} aday sorgu.", ("Sorgu", "URL", "Gösterim", "Ort. sıra"),
+                [(query, *row) for query, candidates in overlaps for row in candidates])
+        for query, candidates in overlaps:
+            details = " | ".join(f"{url}: {impressions} gösterim, sıra {position}" for url, impressions, position in candidates)
+            action(1, "GSC sorgu çakışması", candidates[0][0], f"{query} · {details}",
+                   "Arama niyetini ve içerik farklarını incele; tek başına sayfaları birleştirme gerekçesi değildir.", caption)
+    if sitemap_report and sitemap_report.get("property") == profile["sc"] and profile["sc"]:
+        evidence = sitemap_report["evidence"]
+        differences = sitemap_difference(profile, evidence, sitemap_report["table"])
+        if differences is not None:
+            period = sitemap_report["period"]
+            selected_periods["Sitemap / GSC"] = period
+            caption = (f"Keşif UTC: {evidence['discovered_at']} · GSC: {' – '.join(period)} · "
+                       + ("Okunan keşif tamamlandı" if evidence["complete"] else "Keşif kısmi veya kapsam bilinmiyor")
+                       + " · Yalnız aynı host, tam URL ve dönen satırlar. "
+                       "Sitemap kapsamı tüm siteyi, GSC eksik satır sıfır gösterimi kanıtlamaz.")
+            section("Sitemap / GSC farkları", caption + f" | {len(differences)} farklı / bilinmeyen URL.", ("URL", "Durum", "Tıklama", "Gösterim"), differences)
+            if evidence["complete"]:
+                for url, state, clicks, impressions in differences:
+                    if state == "Okunan sitemap listesinde yok":
+                        action(1, "Sitemap / GSC", url, f"{state} · GSC: {value(clicks)} tıklama, {value(impressions)} gösterim",
+                               "Sitemap kapsamını ve canonical URL'yi kontrol et; sitemap dışında olmak indeks hatası değildir.", caption)
     if health and scoped(profile["url"], health["url"]):
         caption = "Tarama UTC: " + health["scanned_at"] + " | " + health["url"] + " | Mod: " + health["mode"]
         section("Site Sağlığı", caption, ("Düzey", "Bulgu"), health["findings"])
+        cross = publisher_check(profile, health)
+        if cross:
+            section("AdSense kimlik kontrolü", caption + f" | Profil: {cross['expected']} · HTML: {cross['html']} · ads.txt: {cross['ads']}"
+                    + " | Ham HTML, JS çalıştırılmaz. Çoklu yayıncı olabilir.",
+                    ("Beklenen kimlik", "HTML", "HTML kimlikleri", "ads.txt", "ads.txt kimlikleri"),
+                    [(cross["expected"], cross["html"], cross["html_ids"], cross["ads"], cross["ads_ids"])])
+            if cross["severity"]:
+                action(cross["severity"], "AdSense kimlik kontrolü", health["url"],
+                       f"Profil: {cross['expected']} · HTML: {cross['html']} ({cross['html_ids']}) · ads.txt: {cross['ads']} ({cross['ads_ids']})",
+                       "Yayıncı kimliklerini ve yetkili satıcıları kontrol edin. Çoklu yayıncı veya JS yüklemesi mümkün; kesin gelir kaybı değildir.", caption)
         for level, msg in health["findings"]:
             if level in ("bad", "warn"):
                 action(2 if level == "bad" else 1, "Site Sağlığı", health["url"], msg,
@@ -346,4 +386,18 @@ def demo():
     return build(profile, traffic=dict(property=SAMPLE_PROPERTY, dates=SAMPLE_DATES,
                                        rows=load_comparison(SAMPLE_PREV, SAMPLE_CUR, SAMPLE_PROPERTY, SAMPLE_DATES)),
                  page=dict(rows=page_rows, currency=currency, caption="TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21", period=("2026-11-15", "2026-11-21")),
-                 publisher=publisher_demo(), technical=technical_demo()[0], sample=True)
+                 publisher=publisher_demo(), technical=technical_demo()[0], sample=True,
+                 health=dict(url=profile["url"], mode="auto", scanned_at="TEMSİLİ", findings=(),
+                             publisher_evidence=dict(page_status=200, final_url=profile["url"],
+                                 html_publishers=("pub-456",), ads_txt_state="read",
+                                 ads_txt_url=profile["url"] + "ads.txt", ads_txt_publishers=("pub-456",))),
+                 query_report=dict(property=SAMPLE_PROPERTY, period=SAMPLE_DATES[2:],
+                     table=dict(cols=[("Sorgu", "text"), ("Sayfa", "text"), ("Gösterim", "int"), ("Ort. sıra", "pos")],
+                                rows=[("örnek sorgu", profile["url"] + "rehber", 400, 7),
+                                      ("örnek sorgu", profile["url"] + "kelimeler", 200, 12)])),
+                 sitemap_report=dict(property=SAMPLE_PROPERTY, period=SAMPLE_DATES[2:],
+                     table=dict(cols=[("Sayfa", "text"), ("Tıklama", "int"), ("Gösterim", "int")],
+                                rows=[(profile["url"] + "rehber", 700, 10000),
+                                      (profile["url"] + "kelimeler", 20, 200)]),
+                     evidence=dict(base=profile["url"], urls=(profile["url"] + "rehber", profile["url"] + "eski"),
+                                   read_urlsets=1, complete=True, discovered_at="TEMSİLİ")))

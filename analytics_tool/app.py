@@ -156,7 +156,7 @@ class App(tk.Tk):
         self.tracking_tab = TrackingTab(self.tabs, self)
         self.tabs.add(self.tracking_tab, text="Takip")
         self.tabs.pack(fill="both", expand=True, padx=10, pady=(4, 8))
-        self.set_health_url = build_health_gui(self.health_tab, on_result=self.on_health_result)
+        self.set_health_url = build_health_gui(self.health_tab, on_result_evidence=self.on_health_result)
         self.build_ui()
         self.apply_appearance()
         self.refresh_profile_selection(apply=bool(self.profile_store and self.profile_store.active))
@@ -320,8 +320,8 @@ class App(tk.Tk):
             self.metrics_source_summary.pack_forget()
             self.metrics_sources.pack(fill="x", pady=2, before=self.metrics_dates)
 
-    def on_health_result(self, url, mode, findings):
-        self.health_snapshot = scan_snapshot(url, mode, findings)
+    def on_health_result(self, url, mode, findings, evidence=None):
+        self.health_snapshot = scan_snapshot(url, mode, findings, evidence)
 
     def choose_google_config(self):
         messagebox.showinfo("Google bağlantısı", "Google Cloud'dan indirdiğiniz Masaüstü uygulaması OAuth JSON dosyasını seçin. "
@@ -739,6 +739,7 @@ class App(tk.Tk):
             "partial_period": partial_period,
             "prop": self.cb_prop.get(),
             "site": self.cb_site.get(),
+            "sc_property": site,
             "ad": self.cb_ad.get(),
             "ad_site": ad_site_label,
             "mode": mode,

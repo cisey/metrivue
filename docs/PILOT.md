@@ -137,3 +137,28 @@ Windows, gerçek Google ve gerçek geçmiş kabulünden önce main'e birleştirm
   anonim/eksik sorgular sıfır sayılmaz, toplamlar sayfa toplamına eşit olmayabilir.
   Yeni API izni gerekmez. Gerçek Google hesabıyla bu akış pilot sırasında
   doğrulanacak. API biçimi: https://developers.google.com/webmaster-tools/v1/searchanalytics/query
+
+### Üç ek yerel analiz (geliştirme dalı)
+
+- **AdSense kimlik kontrolü:** Site profilinde AdSense hesabı/alan adı
+  eşlenmişken Site Denetimi → Tek sayfa denetimini yapıp Genel Bakış →
+  Sonuçları birleştir. Ham HTML ve mevcut ads.txt taramasındaki kimlikler
+  profil ile karşılaştırılır. AdSense modu ads.txt denetimi yapabilir;
+  Blogger istisnası, başarısız istek, başka alana yönlendirme ve JS ile
+  yüklenen etiketler kesin uyuşmazlık sayılmaz. Birden çok meşru yayıncı
+  olabilir; öncelik uyarısı gelir kaybı veya resmî politika kararı değildir.
+- **Sorgu çakışması adayları:** Aynı profilde Trafik → Ayrıntılı raporlar →
+  Getir ile yüklenen SC · Sorgu + sayfa tablosunu Genel Bakış'ta birleştir.
+  Dönem içinde iki farklı URL yolunun her biri en az 100 gösterim ve 4–20
+  ortalama sıra almışsa fırsat/kontrol sinyali oluşur; sorgu parametresi veya
+  mobil varyant tek başına aday değildir. Bunlar yerel sezgisel eşiklerdir;
+  içerik birleştirme kararı değil. Kaynak rapora geri dönülebilir.
+- **Sitemap / GSC farkı:** Site Denetimi → Çoklu URL → URL'leri keşfet ve
+  Trafik → Ayrıntılı raporlar → Getir (SC · Sayfalar) adımlarının ardından
+  Genel Bakış → Sonuçları birleştir. Yalnız XML içindeki gerçek URL
+  kayıtları kullanılır; başlangıç URL'si otomatik sitemap üyesi sayılmaz.
+  Eksik keşifte negatif bulgu yükseltilmez; dönmeyen Google satırı
+  sıfır gösterim değildir. Keşif saati ve GSC dönemi ayrı gösterilir.
+- Bu üç karşılaştırma ek Google/HTTP isteği veya yeni izin gerektirmez.
+  Genel Bakış temsili örneği ve birleşik Markdown/HTML raporu üç örneği de
+  içerir. Gerçek kullanıcı kabulü henüz yapılmadı.

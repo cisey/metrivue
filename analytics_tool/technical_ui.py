@@ -23,6 +23,7 @@ class TechnicalTab(ttk.Frame):
         self.base = None
         self.sample = False
         self.results = {}
+        self.sitemap_evidence = None
         self.metrics = {}
         self.currency = None
         self.metric_caption = ""
@@ -82,6 +83,7 @@ class TechnicalTab(ttk.Frame):
         self.base = None
         self.sample = False
         self.results = {}
+        self.sitemap_evidence = None
         self.metrics = {}
         self.currency = None
         self.metric_caption = ""
@@ -192,7 +194,7 @@ class TechnicalTab(ttk.Frame):
             crawl = Crawl(base, budget, delay, self.stop,
                           on_request=lambda calls: self.messages.put(("progress", None, None, calls, budget)))
             urls, notes = crawl.discover()
-            return "urls", urls, notes, crawl.calls
+            return "urls", urls, notes, crawl.calls, crawl.sitemap_evidence
         self.run(job)
 
     def scan(self):
@@ -269,7 +271,7 @@ class TechnicalTab(ttk.Frame):
             self.progress.stop()
             self.busy(False)
             if result[0] == "urls":
-                _, urls, notes, calls = result
+                _, urls, notes, calls, self.sitemap_evidence = result
                 self.progress.configure(mode="determinate", maximum=1,
                                         value=0 if self.stop.is_set() or any("eksik" in n or "okunamadı" in n for n in notes) else 1)
                 for url in urls:

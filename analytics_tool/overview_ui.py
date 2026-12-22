@@ -230,9 +230,20 @@ class OverviewTab(ttk.Frame):
             for url, record in traffic.scan_records.items():
                 if url not in records or record["scanned_at"] >= records[url]["scanned_at"]:
                     records[url] = record
+        query_report = None
+        table = self.app.tables.get("SC · Sorgu + sayfa")
+        info = self.app.last_info
+        if table and not table.get("error") and profile["sc"] and info.get("sc_property") == profile["sc"] and info.get("s") and info.get("e"):
+            query_report = dict(property=profile["sc"], period=(str(info["s"]), str(info["e"])), table=table)
+        sitemap_report = None
+        pages = self.app.tables.get("SC · Sayfalar")
+        if (not tech.sample and tech.sitemap_evidence and pages and not pages.get("error")
+                and info.get("sc_property") == profile["sc"] and profile["sc"] and info.get("s") and info.get("e")):
+            sitemap_report = dict(property=profile["sc"], period=(str(info["s"]), str(info["e"])),
+                                  table=pages, evidence=tech.sitemap_evidence)
         return build(profile, tr, pg, publisher.data if not publisher.sample else None,
                      list(tech.results.values()) if not tech.sample else None, self.app.health_snapshot,
-                     index_records=self.app.index_records.values(), single_records=records.values())
+                     index_records=self.app.index_records.values(), single_records=records.values(), query_report=query_report, sitemap_report=sitemap_report)
 
     def refresh(self):
         if self.app.busy or self.app.traffic_tab.busy or self.app.set_health_url.is_busy():
@@ -363,7 +374,17 @@ class OverviewTab(ttk.Frame):
             self.status.set("Kaynak sekmesine geçmek için gerçek bir eylem seçin.")
             return
         _, source, url, *_ = self.data["actions"][int(self.tree.selection()[0])]
-        target = (self.app.publisher_tab if source.startswith("AdSense") else
+        if source in ("GSC sorgu çakışması", "Sitemap / GSC"):
+            self.app.open_section(self.app.metrics_tab)
+            name = "SC · Sorgu + sayfa" if source == "GSC sorgu çakışması" else "SC · Sayfalar"
+            index = self.app.names.index(name)
+            self.app.lb.selection_clear(0, "end")
+            self.app.lb.selection_set(index)
+            self.app.lb.see(index)
+            self.app.show_table(name)
+            return
+        target = (self.app.health_tab if source == "AdSense kimlik kontrolü" else
+                  self.app.publisher_tab if source.startswith("AdSense") else
                   self.app.traffic_tab if source in ("Search Console CSV", "Search Console API") else
                   self.app.page_tab if source == "GSC CTR fırsatı" else
                   self.app.health_tab if source == "Site Sağlığı" else self.app.technical_tab)

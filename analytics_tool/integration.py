@@ -19,12 +19,13 @@ def sc_row_url(report_name, columns, row):
         return None
 
 
-def scan_snapshot(url, mode, findings):
+def scan_snapshot(url, mode, findings, evidence=None):
     return {
         "url": url,
         "mode": mode,
         "scanned_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "findings": tuple((level, text) for level, text in findings),
+        "publisher_evidence": dict(evidence or {}),
     }
 
 

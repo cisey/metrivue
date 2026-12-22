@@ -411,7 +411,7 @@ def _robots_blocks_all(text):
 
 
 # ───────────────────────── checks ─────────────────────────
-def check(url, emit, mode="auto"):
+def check(url, emit, mode="auto", evidence=None):
     """
     emit(level, text) — level in {ok,bad,warn,info,section,
                                    meta_speed, meta_is_article,
@@ -427,7 +427,7 @@ def check(url, emit, mode="auto"):
     html = r["html"]
     p = urllib.parse.urlparse(r["final"])
     base = p.scheme + "://" + p.netloc
-    is_blogger = "blogspot.com" in p.netloc
+    is_blogger = p.hostname == "blogspot.com" or (p.hostname or "").endswith(".blogspot.com")
 
     P = Page()
     try:
@@ -455,6 +455,10 @@ def check(url, emit, mode="auto"):
     srcs = [a["src"] for t, a, _, _ in tags
             if t == "script" and "adsbygoogle" in a.get("src", "")]
     pubs = sorted(set(re.findall(r"ca-pub-\d{10,}", html)))
+    if evidence is not None:
+        evidence.update(final_url=r["final"], page_status=r.get("status"),
+                        html_publishers=tuple(pub[3:] for pub in pubs),
+                        ads_txt_state="not_checked", ads_txt_publishers=(), ads_txt_url=None)
     ins_units = [
         a for t, a, _, _ in tags
         if t == "ins" and (
@@ -645,16 +649,34 @@ def check(url, emit, mode="auto"):
     # ── ads.txt (only in adsense mode) ──
     if effective_mode == "adsense":
         if is_blogger:
+            if evidence is not None:
+                evidence["ads_txt_state"] = "blogger_skipped"
             emit("ok", "Blogger subdomain: ads.txt usually not required")
         else:
             try:
-                txt = fetch(base + "/ads.txt", timeout=10)["html"]
+                txt_response = fetch(base + "/ads.txt", timeout=10)
+                txt = txt_response["html"]
+                if evidence is not None:
+                    evidence["ads_txt_url"] = txt_response.get("final")
+                    evidence["ads_txt_state"] = "unreadable"
                 if "<html" in txt[:500].lower():
                     emit("bad", "ads.txt missing (URL returns an HTML page)")
                 else:
                     entries = _parse_ads_txt(txt)
                     google_pubs = {pid for dom, pid in entries
                                    if dom == "google.com"}
+                    if evidence is not None and txt_response.get("status") == 200:
+                        # Preserve only structured evidence; CLI messages/schema remain unchanged.
+                        valid_entries = []
+                        for line in txt.splitlines():
+                            fields = [part.strip().lower() for part in line.split("#", 1)[0].split(",")]
+                            if (len(fields) >= 3 and fields[0] and fields[1]
+                                    and fields[2] in ("direct", "reseller")):
+                                valid_entries.append((fields[0], fields[1]))
+                        evidence["ads_txt_publishers"] = tuple(sorted({
+                            pid for dom, pid in valid_entries
+                            if dom == "google.com" and re.fullmatch(r"pub-\d{10,}", pid)}))
+                        evidence["ads_txt_state"] = "read" if valid_entries else "unverified"
                     if not google_pubs:
                         emit("bad", "ads.txt present but no active google.com line")
                     elif pubs:
@@ -673,11 +695,15 @@ def check(url, emit, mode="auto"):
                         emit("warn", "ads.txt has google.com line but no "
                                      "ca-pub-* ID found on page to match against")
             except urllib.error.HTTPError as e:
+                if evidence is not None:
+                    evidence["ads_txt_state"] = "unreadable"
                 if e.code == 404:
                     emit("bad", "ads.txt not found (404)")
                 else:
                     emit("warn", f"ads.txt could not be read (HTTP {e.code})")
             except Exception:
+                if evidence is not None:
+                    evidence["ads_txt_state"] = "unreadable"
                 emit("warn", "ads.txt could not be read (connection error, retry)")
 
     # ═══════════ SPEED ═══════════
@@ -866,14 +892,18 @@ def check(url, emit, mode="auto"):
 
 
 # ───────────────────────── scoring wrapper ─────────────────────────
-def run_check(url, mode="auto"):
+def run_check(url, mode="auto", evidence=None):
     """Runs checks, returns list of (level, text) with score entries appended."""
     findings = []
 
     def emit(level, text):
         findings.append((level, text))
 
-    check(url, emit, mode=mode)
+    if evidence is None:
+        check(url, emit, mode=mode)
+    else:
+        evidence.clear()
+        check(url, emit, mode=mode, evidence=evidence)
 
     # Extract meta channels
     is_article = False
@@ -1120,7 +1150,7 @@ def display_finding(text, language):
     return text
 
 
-def build_gui(parent=None, on_result=None):
+def build_gui(parent=None, on_result=None, on_result_evidence=None):
     try:
         import tkinter as tk
         from tkinter import ttk, filedialog, messagebox
@@ -1177,13 +1207,15 @@ def build_gui(parent=None, on_result=None):
 
     def poll_results():
         try:
-            url, mode, findings = results.get_nowait()
+            url, mode, findings, evidence = results.get_nowait()
         except queue.Empty:
             pass
         else:
             show(findings)
             if on_result:
                 on_result(url, mode, findings)
+            if on_result_evidence:
+                on_result_evidence(url, mode, findings, evidence)
         root.after(100, poll_results)
 
     def set_url(url, clear_result=False):
@@ -1215,11 +1247,14 @@ def build_gui(parent=None, on_result=None):
         box.config(state="disabled")
 
         def worker():
+            evidence = {}
             try:
-                findings = run_check(url, mode=mode)
+                findings = (run_check(url, mode=mode, evidence=evidence) if on_result_evidence
+                            else run_check(url, mode=mode))
             except Exception as e:
+                evidence.clear()
                 findings = [("bad", "✖ Unexpected error: " + str(e))]
-            results.put((url, mode, findings))
+            results.put((url, mode, findings, evidence))
 
         threading.Thread(target=worker, daemon=True).start()
 

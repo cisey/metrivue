@@ -610,3 +610,24 @@ https://developers.google.com/webmaster-tools/limits
   kabulüne temsili sorgu penceresi ve tersine çevrilebilir durum çevirisi
   eklendi. Gerçek Windows/Google doğrulaması bekliyor.
 - Ana dal ve yayınlanmış paket değişmedi.
+
+## Carbon: kalan üç çapraz kaynak özelliği
+
+- AdSense: SiteHealth taramasının mevcut HTML ve ads.txt yanıtlarından
+  yapılandırılmış kimlik kanıtı alınır; profil hesabı/alan adı ile
+  Genel Bakış'ta karşılaştırılır. Mevcut CLI ve bulgu listesi korunur;
+  ek ağ isteği yok. Başarısız/başka alana yönlenen yanıt, Blogger ve
+  JS ile yüklenebilen kimlikler bilinmiyor olarak ele alınır.
+- Sorgu çakışması: yüklenen SC · Sorgu + sayfa tablosundan profil mülküyle
+  eşleşen ve her biri ≥100 gösterim, sıra 4–20 olan farklı URL yolu adayları.
+  Mobil/parametre varyantları tek başına sinyal değildir; sezgisel inceleme.
+- Sitemap/GSC: gerçek XML loc kayıtları ve yüklenen SC · Sayfalar
+  karşılaştırılır; seed URL sitemap üyeliği sayılmaz; kısmi keşiften
+  olumsuz eylem çıkarılmaz. Eksik GSC satırı sıfır olarak gösterilmez.
+  Kaynak tarihleri ayrı; ek API çağrısı veya yeni ana sekme yok.
+- Üç özellik Genel Bakış, kaynak/eylemler ve birleşik Markdown/HTML
+  raporlarına, ayrıca temsili örneğe eklendi.
+- Altı hedefli test başarılı; SiteHealth 17/17 ve diğer paket 136 test
+  (135 başarılı, bir Tk ekran testi atlandı). Temsili Genel Bakış için
+  12 mevcut hedefli test de geçti. Gerçek Google/Windows ve canlı
+  site kabulü henüz yok; Windows paketi üretilmedi, main değişmedi.
