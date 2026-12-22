@@ -578,3 +578,18 @@ https://developers.google.com/webmaster-tools/limits
 - 9 hedefli test geçti; yerel SiteHealth 17/17, diğer paket 120 test
   (119 başarılı, 1 ekran gerektirdiği için atlandı). Gerçek Tk kabulü CI'da
   iki pencere boyutuyla yapılacak; gerçek Windows/Google pilotu bekliyor.
+
+## Yerel pilot verilerini güvenli taşıma
+
+- Claude E5 için Siteleri yönet içinde açık kullanıcı onaylı eski sürümden
+  aktarım eklendi. Profil kimliği, ayarlar, iki yerel SQLite geçmişi ve
+  desteklenen raporlar ayrı, temiz uygulama klasörüne kopyalanır.
+- Mevcut veri üzerine yazılmaz; bağlantılı dosya/klasörler ve açık veritabanı
+  yan dosyaları reddedilir. Normal kopyalama hatasında oluşturulan dosyalar
+  geri kaldırılır. OAuth kimlik bilgileri, token, log ve bilinmeyen JSON
+  kopyalanmaz. Eski uygulama kapalı olmalı; başarılı işlemin ardından
+  yeni uygulama yeniden açılmalıdır. Otomatik göç veya geçmiş birleştirme yok.
+- Altı hedefli aktarım testi başarılı; SiteHealth 17/17, diğer paket 126 test
+  (125 başarılı, bir Tk ekran testi yerelde atlandı). Fiziksel Windows'ta
+  aktarım ve gerçek Google raporları henüz doğrulanmadı.
+- Windows paketi üretilmedi; main değişmedi.

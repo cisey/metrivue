@@ -51,6 +51,20 @@ def write_preferences(path, values):
 
 # UI text only. Existing exports, metric names, API keys, and dynamic evidence stay intact.
 EN = {
+    "Eski sürümden veri al": "Import from previous version",
+    "Eski Metrivue klasörünü seçin": "Select previous Metrivue folder",
+    "Yerel verileri aktar": "Import local data",
+    "Eski uygulama kapalı olmalı. Profiller, ayarlar, geçmiş ve desteklenen raporlar kopyalanır; "
+    "Google oturumu aktarılmaz. Yeni klasörde veri varsa işlem durur. "
+    "Aktarım başarılıysa Metrivue kapanır; yeniden açın. Devam edilsin mi?":
+        "Close the old app first. Profiles, settings, history and supported reports are copied; "
+        "Google login is not transferred. Existing destination data stops the import. "
+        "After success, Metrivue closes; reopen it. Continue?",
+    "Aktarım tamamlanamadı": "Import failed",
+    "Yerel veriler aktarıldı": "Local data imported",
+    "Aktarılan dosya sayısı: ": "Files copied: ",
+    "Metrivue'yi yeniden açın. Eski klasör korunmuştur.": "Reopen Metrivue. The old folder is preserved.",
+
     "Bilgi": "Info", "Kapsam ve yorumlama": "Scope and interpretation",
     "Siteyi denetle": "Inspect site", "Karşılaştırma ayarları": "Comparison settings",
     "Search Console mülkü": "Search Console property", "Karşılaştır": "Compare",

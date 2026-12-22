@@ -107,11 +107,17 @@ Windows, gerçek Google ve gerçek geçmiş kabulünden önce main'e birleştirm
 
 - Normal `pilot-onceligi` push'ları Windows EXE üretmez. Windows paketi kullanıcı
   bilgisayara geçtiğinde manuel iş akışı veya açık `[publish-pilot]` isteğiyle hazırlanır.
-- Taşınabilir sürümler kendi klasörlerindeki verileri kullanır. Yeni sürümü ayrı
-  klasöre çıkarıp program kapalıyken önceki özel klasördeki `site_profiles.json`,
-  `ui_settings.json`, `ayarlar.json` ve bütün `ciktilar/` klasörünü kopyalayın.
-  Eski klasörü yedek olarak saklayın. Arşivleri paylaşmayın; OAuth için gerekirse
-  yeniden giriş yapın. Otomatik veri göçü henüz uygulanmadı.
+- Taşınabilir sürümler kendi klasörlerindeki verileri kullanır. Eski uygulamayı
+  kapatın; yeni sürümü ayrı, temiz bir klasöre çıkarın. Başka ayar kaydetmeden
+  **Siteleri yönet → Eski sürümden veri al** düğmesiyle eski uygulama klasörünü
+  seçin. Onaydan sonra profiller (geçmiş kimlikleriyle), ayarlar, iki SQLite
+  geçmiş dosyası ve `ciktilar/` içindeki CSV, Markdown, HTML, TXT raporları
+  kopyalanır. Başarılı aktarımda yeni uygulama kapanır; yeniden açın.
+  Yeni klasörde veri varsa aktarım durur; otomatik birleştirme yapılmaz.
+  Google kimlik bilgileri, token, log, bilinmeyen JSON ve diğer dosyalar
+  aktarılmaz. Başka biçimde veya başka konuma kaydedilen raporları gerektiğinde
+  elle taşıyın. Eski klasörü özel bir yedek olarak saklayın ve paylaşmayın.
+  Yeni sürümde OAuth istemci dosyanızı ayrı olarak seçip tekrar giriş yapın.
 - Hürriyet/Wikipedia için önce aynı bilgisayarda tarih/saat, işletim sistemi
   sertifika deposu ve tarayıcı doğrulamasını karşılaştırın. TLS doğrulamasını
   kapatmayın. Gerçek kök neden henüz doğrulanmadı.

@@ -1,10 +1,12 @@
 """Small local site management dialog; optional IDs are user-confirmed mappings."""
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 from urllib.parse import urlsplit
 
 from .site_profiles import FIELDS, make_profile
 from .appearance import apply_palette, localize
+from .config import BASE
+from .local_transfer import transfer_local_data
 
 
 def manage_profiles(app, google_site=None):
@@ -85,12 +87,39 @@ def manage_profiles(app, google_site=None):
         chooser.config(values=sorted(store.profiles))
         new()
 
+    def import_local():
+        if not app.profiles_available():
+            return
+        source = filedialog.askdirectory(parent=dialog, title=app.tr("Eski Metrivue klasörünü seçin"), mustexist=True)
+        if not source:
+            return
+        if not messagebox.askyesno(app.tr("Yerel verileri aktar"), app.tr(
+                "Eski uygulama kapalı olmalı. Profiller, ayarlar, geçmiş ve desteklenen raporlar kopyalanır; "
+                "Google oturumu aktarılmaz. Yeni klasörde veri varsa işlem durur. "
+                "Aktarım başarılıysa Metrivue kapanır; yeniden açın. Devam edilsin mi?"), parent=dialog):
+            return
+        dialog.configure(cursor="watch")
+        dialog.update_idletasks()
+        try:
+            count = transfer_local_data(source, BASE)
+        except (OSError, ValueError, TypeError) as exc:
+            messagebox.showerror(app.tr("Aktarım tamamlanamadı"), str(exc), parent=dialog)
+            return
+        finally:
+            dialog.configure(cursor="")
+        messagebox.showinfo(app.tr("Yerel veriler aktarıldı"),
+                            app.tr("Aktarılan dosya sayısı: ") + str(count) + "\n" +
+                            app.tr("Metrivue'yi yeniden açın. Eski klasör korunmuştur."), parent=dialog)
+        app.destroy()
+
     actions = ttk.Frame(frame)
     actions.grid(row=8, column=0, columnspan=2, sticky="ew")
     ttk.Button(actions, text="Yeni", command=new).pack(side="left")
     ttk.Button(actions, text="Kaydet ve seç", style="Primary.TButton", command=save).pack(side="left", padx=6)
     ttk.Button(actions, text="Sil", command=delete).pack(side="left")
     ttk.Button(actions, text="Kapat", command=dialog.destroy).pack(side="right")
+    ttk.Button(frame, text="Eski sürümden veri al", command=import_local).grid(
+        row=9, column=0, columnspan=2, sticky="w", pady=(8, 0))
     chooser.bind("<<ComboboxSelected>>", load)
     load()
     if google_site:
