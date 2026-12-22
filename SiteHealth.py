@@ -59,15 +59,23 @@ def validate_http_url(url):
     return url
 
 
+def encode_http_url(url):
+    """Encode request path/query only; never decode reserved or existing escapes."""
+    validate_http_url(url)
+    parts = urllib.parse.urlsplit(url)
+    path = urllib.parse.quote(parts.path or "/", safe="/%:@!$&'()*+,;=-._~")
+    query = urllib.parse.quote(parts.query, safe="/?%:@!$&'()*+,;=-._~")
+    # Keep the host/port as supplied; do not change the reporting identity.
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, path, query, ""))
+
+
 class HttpOnlyRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        validate_http_url(newurl)
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        return super().redirect_request(req, fp, code, msg, headers, encode_http_url(newurl))
 
 
 def fetch(url, timeout=20):
-    validate_http_url(url)
-    req = urllib.request.Request(url, headers={
+    req = urllib.request.Request(encode_http_url(url), headers={
         "User-Agent": UA,
         "Accept-Encoding": "gzip",
     })
@@ -1094,6 +1102,9 @@ _HEALTH_PATTERNS = (
     (r"Tracking pixel images not counted as hidden text \((.*)\)", r"Takip pikselleri gizli metin sayılmadı (\1)"),
     (r"(\d+) <h1> tags \(theme-related, usually harmless\)", r"\1 adet <h1> etiketi (tema nedeniyle olabilir)"),
     (r"(ads.txt|robots.txt) could not be read \(HTTP (\d+)\)", r"\1 okunamadı (HTTP \2)"),
+    (r"High ad density: (\d+) ads, ~(\d+) words \(~(\d+) words per ad\)", r"Reklam yoğunluğu yüksek: \1 reklam, ~\2 kelime (reklam başına ~\3 kelime)"),
+    (r"Ad density borderline: ~(\d+) words per ad", r"Reklam yoğunluğu sınırda: reklam başına ~\1 kelime"),
+    (r"Ad density reasonable \(~(\d+) words per ad\)", r"Reklam yoğunluğu makul (reklam başına ~\1 kelime)"),
     (r"★ SPEED SCORE: (\d+/100)", r"★ HIZ PUANI: \1"),
 )
 
@@ -1112,7 +1123,7 @@ def display_finding(text, language):
 def build_gui(parent=None, on_result=None):
     try:
         import tkinter as tk
-        from tkinter import ttk, scrolledtext, filedialog, messagebox
+        from tkinter import ttk, filedialog, messagebox
     except ImportError as e:
         print(f"GUI unavailable (tkinter could not be imported: {e}). "
               "Pass a URL to use CLI mode.", file=sys.stderr)
@@ -1198,7 +1209,9 @@ def build_gui(parent=None, on_result=None):
         btn.config(state="disabled", text=label("Checking...", "Denetleniyor..."))
         box.config(state="normal")
         box.delete("1.0", "end")
-        box.insert("end", f"Scanning: {url}  (mode={mode})\n")
+        progress.configure(mode="indeterminate", value=0)
+        progress.start(15)
+        box.insert("end", label(f"Scanning: {url}  (mode={mode})\n", f"Denetleniyor: {url}  (mod={mode})\n"))
         box.config(state="disabled")
 
         def worker():
@@ -1213,6 +1226,8 @@ def build_gui(parent=None, on_result=None):
     def show(findings):
         state["last_findings"] = findings
         state["busy"] = False
+        progress.stop()
+        progress.configure(mode="determinate", value=0)
         box.config(state="normal")
         box.delete("1.0", "end")
         for lvl, txt in findings:
@@ -1233,7 +1248,7 @@ def build_gui(parent=None, on_result=None):
         text = "\n".join(display_finding(m, state["language"]) for _, m in state["last_findings"])
         root.clipboard_clear()
         root.clipboard_append(text)
-        messagebox.showinfo(APP_NAME, "Report copied to clipboard.")
+        messagebox.showinfo(APP_NAME, label("Report copied to clipboard.", "Rapor panoya kopyalandı."))
 
     def save_report():
         if not state["last_findings"]:
@@ -1254,7 +1269,7 @@ def build_gui(parent=None, on_result=None):
             with open(path, "w", encoding="utf-8") as f:
                 for _, m in state["last_findings"]:
                     f.write(display_finding(m, state["language"]) + "\n")
-        messagebox.showinfo(APP_NAME, "Saved: " + path)
+        messagebox.showinfo(APP_NAME, label("Saved: ", "Kaydedildi: ") + path)
 
     def set_theme(dark, palette=None):
         state["dark"] = bool(dark)
@@ -1336,9 +1351,15 @@ def build_gui(parent=None, on_result=None):
     if standalone:
         tk.Button(bar, text="Toggle theme", command=toggle_theme).pack(side="left")
 
-    box = scrolledtext.ScrolledText(root, font=("Segoe UI", 10), wrap="word",
-                                    spacing1=1, spacing3=1)
-    box.pack(fill="both", expand=True, padx=10, pady=(6, 10))
+    progress = ttk.Progressbar(root, mode="determinate", value=0)
+    progress.pack(fill="x", padx=10, pady=(3, 0))
+    result_frame = ttk.Frame(root)
+    result_frame.pack(fill="both", expand=True, padx=10, pady=(6, 10))
+    box = tk.Text(result_frame, font=("Segoe UI", 10), wrap="word", spacing1=1, spacing3=1)
+    scroll = ttk.Scrollbar(result_frame, orient="vertical", command=box.yview)
+    box.configure(yscrollcommand=scroll.set)
+    scroll.pack(side="right", fill="y")
+    box.pack(side="left", fill="both", expand=True)
 
     box.tag_config("ok", foreground="#1a7f37")
     box.tag_config("bad", foreground="#c62828")

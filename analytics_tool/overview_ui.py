@@ -18,7 +18,7 @@ class OverviewTab(ttk.Frame):
         super().__init__(parent, padding=(14, 10))
         self.app, self.open_folder = app, open_folder
         self.data = None
-        self.status = tk.StringVar(value="Kendi verileriniz için Google’a bağlanıp üstten site seçin; Google olmadan Site Denetimi yapabilirsiniz.")
+        self.status = tk.StringVar(value="Henüz rapor yüklenmedi.")
         self.summary = tk.StringVar()
         self.filter = tk.StringVar(value="Tümü")
         self.query = tk.StringVar()
@@ -40,7 +40,7 @@ class OverviewTab(ttk.Frame):
                                     ("AI analiz sorusunu kopyala", self.copy_prompt), ("Rapor klasörü", self.folder)):
                 menu.add_command(label=app.tr(label), command=callback)
         menu.configure(postcommand=populate_menu)
-        self.guide = ttk.Label(self, text="1. Üstten site seçin · 2. Trafik kaybında iki dönemi getirin · 3. Kayıp URL’yi denetleyin · 4. Sonuçları birleştirin",
+        self.guide = ttk.Label(self, text="Google olmadan Siteyi denetle; kendi metrikleriniz için üstten Google’a bağlanıp site seçin. Temsili örnekle başlayabilirsiniz.",
                                style="Muted.TLabel", wraplength=700)
         self.guide.pack(fill="x", pady=(0, 4))
         summary_bar = ttk.Frame(self)
@@ -215,7 +215,7 @@ class OverviewTab(ttk.Frame):
             tr = dict(property=prop, dates=dates, rows=traffic.rows, source=traffic.loaded_source, notice=traffic.loaded_notice)
         pg = None
         if not page.sample and page.loaded_caption:
-            pg = dict(rows=page.rows, currency=page.currency, caption=page.loaded_caption)
+            pg = dict(rows=page.rows, currency=page.currency, caption=page.loaded_caption, period=page.loaded_period)
         # Read past exact-URL observations only for loaded traffic rows; latest
         # in-memory scan also covers failed fetches or a failed history write.
         records = {}
@@ -266,6 +266,12 @@ class OverviewTab(ttk.Frame):
         self.source_tree.insert("", "end", values=("Yorumlama", NOTICE))
         for row in data["sources"]:
             self.source_tree.insert("", "end", values=row)
+        for name, dates in data.get("selected_periods", {}).items():
+            self.source_tree.insert("", "end", values=(name + " · seçili dönem",
+                " – ".join(dates) if dates else "Bilinmiyor"))
+        for name, dates in data.get("previous_periods", {}).items():
+            self.source_tree.insert("", "end", values=(name + " · önceki dönem",
+                " – ".join(dates) if dates else "Bilinmiyor"))
         self.refresh_library()
 
     def draw_comparisons(self):
@@ -323,7 +329,10 @@ class OverviewTab(ttk.Frame):
         for idx, row in matches[:300]:
             self.tree.insert("", "end", iid=str(idx), values=(LEVELS[row[0]], *row[1:4]),
                              tags=("high",) if row[0] == 3 else ())
-        self.status.set(f"{len(matches)}/{len(self.data['actions'])} eylem · En fazla 300 ekranda; tümü raporda. Teknik bulgular kesin neden değildir.")
+        warning = self.data.get("period_warning")
+        self.status.set(f"{len(matches)}/{len(self.data['actions'])} eylem · " +
+                        (warning or "Teknik bulgular kesin neden değildir.") +
+                        (" · Teknik bulgular kesin neden değildir." if warning else ""))
         if matches:
             self.tree.selection_set(str(matches[0][0]))
             self.select()

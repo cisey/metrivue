@@ -102,3 +102,16 @@ Windows, gerçek Google ve gerçek geçmiş kabulünden önce main'e birleştirm
 - Sayfa performansında son 3 günlük AdSense geliri bilinmiyor kalmalı.
   Olgun bir dönemdeki GSC tıklaması ve AdSense site toplamını Google
   panelleriyle karşılaştırın; reklam birimi alternatifini yalnız bir kez deneyin.
+
+### Geliştirme sırasında Windows paketi ve sürüm değişimi
+
+- Normal `pilot-onceligi` push'ları Windows EXE üretmez. Windows paketi kullanıcı
+  bilgisayara geçtiğinde manuel iş akışı veya açık `[publish-pilot]` isteğiyle hazırlanır.
+- Taşınabilir sürümler kendi klasörlerindeki verileri kullanır. Yeni sürümü ayrı
+  klasöre çıkarıp program kapalıyken önceki özel klasördeki `site_profiles.json`,
+  `ui_settings.json`, `ayarlar.json` ve bütün `ciktilar/` klasörünü kopyalayın.
+  Eski klasörü yedek olarak saklayın. Arşivleri paylaşmayın; OAuth için gerekirse
+  yeniden giriş yapın. Otomatik veri göçü henüz uygulanmadı.
+- Hürriyet/Wikipedia için önce aynı bilgisayarda tarih/saat, işletim sistemi
+  sertifika deposu ve tarayıcı doğrulamasını karşılaştırın. TLS doğrulamasını
+  kapatmayın. Gerçek kök neden henüz doğrulanmadı.

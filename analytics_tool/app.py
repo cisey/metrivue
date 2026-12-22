@@ -27,9 +27,9 @@ from .config import (
     load_config,
     save_config,
 )
-from .layout import wrapped_label, notice_button
+from .layout import wrapped_label, notice_button, set_indeterminate
 from .exporters import export_markdown_report, export_table_csv
-from .formatting import fmt, match_site_to_prop, prev_range, resolve_range, sc_safe_range, sanitize_filename, short_err
+from .formatting import fmt, match_site_to_prop, prev_range, resolve_range, sc_safe_range, comparison_is_complete, sanitize_filename, short_err
 from .google_api import GoogleClient, read_desktop_secret, install_desktop_secret, forget_local_token
 from .diagnostics import event as diagnostic_event, failure as diagnostic_failure
 from SiteHealth import build_gui as build_health_gui
@@ -75,6 +75,8 @@ class App(tk.Tk):
         self.accts = {}
         self.ad_sites = {}
         self.busy = False
+        self.fetching = False
+        self.fetch_stop = threading.Event()
         self.connected = False
         self.index_records = {}
         self.health_snapshot = None
@@ -123,6 +125,7 @@ class App(tk.Tk):
         status_bar.pack(fill="x")
         self.profile_status = tk.StringVar(value="")
         wrapped_label(status_bar, textvariable=self.profile_status, style="Muted.TLabel").pack(side="top", fill="x")
+        self.connect_progress = ttk.Progressbar(status_bar, mode="determinate", value=0)
         self.tracking_notice = tk.StringVar(value="")
         tracking_label = wrapped_label(status_bar, textvariable=self.tracking_notice, style="Alert.TLabel")
         def tracking_visibility(*_):
@@ -382,6 +385,8 @@ class App(tk.Tk):
                     return
         self.clear_google_views()
         self.profile_status.set(self.tr("Google kaynakları yükleniyor…"))
+        self.connect_progress.pack(fill="x")
+        set_indeterminate(self.connect_progress, True)
         self._set_busy(True)
         threading.Thread(target=self.init_worker, daemon=True).start()
 
@@ -485,6 +490,8 @@ class App(tk.Tk):
 
         self.btn_get = ttk.Button(r3, text="Getir", command=self.on_fetch, state="disabled", style="Primary.TButton")
         self.btn_get.pack(side="left", padx=8)
+        self.btn_cancel_fetch = ttk.Button(r3, text="İptal", state="disabled", command=self.cancel_metrics)
+        self.btn_cancel_fetch.pack(side="left")
         self.metrics_source_summary = ttk.Label(top, text="Kaynaklar: üstteki site profili")
         notice_button(r3, "GSC seçiliyse ortak dönem 4 gün geriden biter. Trafik filtresi yalnızca GA4 raporlarını etkiler. Direct/Unassigned ayrımı sezgiseldir; bot tespiti değildir.").pack(side="right")
         self.btn_exp_md = ttk.Button(
@@ -542,6 +549,10 @@ class App(tk.Tk):
         self.btn_get.config(state="normal" if not busy and self.connected else "disabled")
         self.btn_exp_md.config(state=state)
         self.btn_exp_csv.config(state=state)
+        self.btn_cancel_fetch.config(state="normal" if busy and self.fetching and not self.fetch_stop.is_set() else "disabled")
+        if not busy:
+            set_indeterminate(self.connect_progress, False)
+            self.connect_progress.pack_forget()
 
     def on_range_change(self, *_):
         label = self.cb_range.get()
@@ -635,7 +646,7 @@ class App(tk.Tk):
         self.tree["columns"] = ids
         for i, (lab, kind) in enumerate(cols):
             is_label = kind == "text" and (not t.get("summary") or i == 0)
-            anchor = "w" if is_label else "center"
+            anchor = "w" if is_label else "e"
             width = 300 if is_label else max(135, len(lab) * 8 + 24)
             self.tree.heading(ids[i], text=lab, anchor=anchor, command=lambda i=i: self.sort_by(i))
             self.tree.column(ids[i], width=width, minwidth=140 if is_label else 75, anchor=anchor, stretch=False)
@@ -712,10 +723,12 @@ class App(tk.Tk):
             return
         compare = self.var_cmp.get()
         ps, pe = prev_range(s, e)
+        partial_period = compare and not comparison_is_complete(e)
         info = (
             f"Dönem: {s} → {e}"
             + (f"   |   Önceki: {ps} → {pe}" if compare else "")
             + (f"   |   Trafik: {MODES[mode]}" if mode else "")
+            + (" | Dönem tamamlanmadı; değişim yüzdesi gösterilmez." if partial_period else "")
         )
         self.last_info = {
             "s": s,
@@ -723,6 +736,7 @@ class App(tk.Tk):
             "ps": ps,
             "pe": pe,
             "compare": compare,
+            "partial_period": partial_period,
             "prop": self.cb_prop.get(),
             "site": self.cb_site.get(),
             "ad": self.cb_ad.get(),
@@ -748,6 +762,8 @@ class App(tk.Tk):
             pass
         self.tables = {}
         self.show_table(None)
+        self.fetch_stop.clear()
+        self.fetching = True
         self._set_busy(True)
         excluded_channels = self.cfg.get("excluded_channels")
         threading.Thread(
@@ -755,6 +771,12 @@ class App(tk.Tk):
             args=(prop, site, acct, ad_site, mode, s, e, ps, pe, compare, info, excluded_channels),
             daemon=True,
         ).start()
+
+    def cancel_metrics(self):
+        if self.fetching:
+            self.fetch_stop.set()
+            self.btn_cancel_fetch.configure(state="disabled")
+            self.var_status.set("İptal istendi. Devam eden API isteği tamamlanınca duracak.")
 
     def fetch_worker(self, prop, site, acct, ad_site, mode, s, e, ps, pe, compare, info, excluded_channels):
         todo = []
@@ -767,7 +789,11 @@ class App(tk.Tk):
         if prop and acct:
             todo.append((COMBO_NAME, "combo", {}))
         cache = {}
+        completed = 0
+        unfinished = compare and not comparison_is_complete(e)
         for i, (name, kind, rep) in enumerate(todo, 1):
+            if self.fetch_stop.is_set():
+                break
             self.q.put(("progress", i - 1, len(todo), f"⏳ ÇEKİLİYOR {i}/{len(todo)}: {name}   |   {info}"))
             try:
                 prev = (ps, pe) if (compare and rep.get("compare", True)) else None
@@ -788,8 +814,12 @@ class App(tk.Tk):
             except Exception as ex:
                 diagnostic_failure("google.report", ex)
                 t = {"cols": [("Hata", "text")], "rows": [[short_err(ex)]], "error": True}
+            if unfinished and not t.get("error"):
+                from .formatting import suppress_partial_deltas
+                suppress_partial_deltas(t)
             self.q.put(("table", name, t))
-        self.q.put(("done", info))
+            completed += 1
+        self.q.put(("done", info, completed, len(todo)))
 
     # ---------------- başlangıç ----------------
     def init_worker(self):
@@ -949,12 +979,16 @@ class App(tk.Tk):
             if self.cur_name == m[1]:
                 self.show_table(m[1])
         elif kind == "done":
+            self.fetching = False
+            cancelled = len(m) > 3 and m[2] < m[3]
+            if cancelled:
+                self.last_info["partial_report"] = f"{m[2]}/{m[3]} rapor tamamlandı; kullanıcı iptal etti."
             self._set_busy(False)
             self.btn_get._mv_original_text = "Getir"
             self.btn_get.config(text=self.tr("Getir"))
-            self.var_status.set(m[1] + "   |   Bitti ✓")
+            self.var_status.set(m[1] + (" | " + self.last_info["partial_report"] if cancelled else "   |   Bitti ✓"))
             self.pbar["value"] = 0
-            self.lbl_status.config(bg=self.palette["bg"], fg=self.palette["good"])
+            self.lbl_status.config(bg=self.palette["bg"], fg=self.palette["warn" if cancelled else "good"])
             self.title("Metrivue")
             if not self.cur_name or self.cur_name not in self.tables:
                 first = next((n for n in self.names if n in self.tables), None)

@@ -89,6 +89,7 @@ def bar_fractions(metric):
 def build(profile, traffic=None, page=None, publisher=None, technical=None, health=None, sample=False, index_records=(), single_records=()):
     """Only explicit profile data, never merge different URLs or periods."""
     sources, actions, sections, comparisons = [], [], [], []
+    selected_periods, previous_periods = {}, {}
     scans = {row["url"]: row for row in (technical or []) if scoped(profile["url"], row["url"])}
     def action(level, source, url, evidence, next_step, timing):
         actions.append((level, source, url, evidence, next_step, timing))
@@ -127,6 +128,8 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
     if traffic and traffic["property"] == profile["sc"]:
         rows = [row for row in traffic["rows"] if permitted(row[0])]
         dates = traffic["dates"]
+        selected_periods["Trafik kaybı"] = tuple(dates[2:4])
+        previous_periods["Trafik kaybı"] = tuple(dates[:2])
         source = "Search Console API" if traffic.get("source") == "google" else "Search Console CSV"
         notice = traffic.get("notice") or "CSV tarih/filtre kullanıcı beyanı"
         caption = f"{traffic['property']} | {dates[0]}–{dates[1]} / {dates[2]}–{dates[3]} | {notice}"
@@ -157,12 +160,21 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
                 evidence += " | Google dizin kaydı (" + record["fetched"] + "): " + index_display("coverageState", record["fields"].get("coverageState"))
             action(loss_priority(old, delta), source, url, evidence,
                    "Önce sayfa ve sorgu değişimini incele; teknik denetimi karşılaştır. Kesin neden değildir.", caption)
+        # A missing current row is not evidence of zero clicks. Surface the
+        # lost coverage explicitly instead of silently excluding it from actions.
+        missing = sorted((r for r in rows if r[1] is not None and r[1] > 0 and r[2] is None),
+                         key=lambda r: (-r[1], r[0]))
+        for url, old, _, _ in missing:
+            action(2 if old >= 100 else 1, source, url,
+                   f"Önceki dönem {old} tıklama; bu dönem değer bilinmiyor (sıfır değil).",
+                   "Aynı URL ve tarihleri Search Console'da kontrol edin. Eksik satır kesin kayıp değildir.", caption)
     else:
         sources.append(("Trafik kaybı", "Veri yüklenmedi veya profil mülkü eşleşmedi."))
 
     if page:
         rows = [row for row in page["rows"] if permitted(row["url"])]
         caption = page["caption"]
+        selected_periods["Sayfa performansı"] = page.get("period")
         section("Sayfa analizi", caption, ("Tam URL", "GSC tıklama", "Gösterim", "CTR", "Ort. sıra", "GA4 görüntüleme",
                 "AdSense tahmini gelir", "HTTP", "Tarama UTC"), [row_values(r, page["currency"]) for r in rows])
         opportunities = []
@@ -179,6 +191,9 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
 
     if publisher and publisher.get("site") == profile["ad_domain"] and publisher.get("account") == profile["ad_account"] and profile["ad_domain"]:
         comparisons.append(revenue_summary(publisher))
+        periods = publisher.get("periods")
+        selected_periods["Gelir"] = tuple(periods[0][:2]) if periods else None
+        previous_periods["Gelir"] = tuple(periods[1][:2]) if periods else None
         caption = publisher["caption"]
         statuses = " | ".join(f"{key}: {value}" for key, value in publisher["statuses"].items())
         section("AdSense gelir", caption + " | " + publisher["comparison"] + " | " + statuses,
@@ -223,11 +238,15 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
     else:
         sources.append(("Site Sağlığı", "Seçili host için denetim yok."))
 
+    known_periods = {tuple(value) for value in selected_periods.values() if value}
+    period_warning = ("Seçili kaynak dönemleri farklı; Kaynaklar ve dönemler bölümüne bakın." if len(known_periods) > 1 or len({p for p in previous_periods.values() if p}) > 1 else
+                      "Bazı kaynak dönemleri bilinmiyor; eşit oldukları varsayılmaz." if len(selected_periods) > 1 and not all(selected_periods.values()) else "")
     # Stable order retains loss magnitude within traffic entries. No invented composite score.
     actions.sort(key=lambda row: -row[0])
     return dict(profile=profile["name"], url=profile["url"], sample=sample,
                 generated="TEMSİLİ" if sample else datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                sources=sources, actions=actions, sections=sections, comparisons=comparisons)
+                sources=sources, actions=actions, sections=sections, comparisons=comparisons,
+                selected_periods=selected_periods, previous_periods=previous_periods, period_warning=period_warning)
 
 
 def value(x):
@@ -246,7 +265,7 @@ def blocks(data):
             (m["title"], m["previous_period"], metric_value(m, "before"), m["current_period"],
              metric_value(m, "current"), metric_value(m, "delta"), metric_value(m, "percent"), m["note"])
             for m in data["comparisons"]]
-    yield "Kaynaklar", "Yüklenen sonuçların kapsamı", ("Kaynak", "Durum / dönem"), data["sources"]
+    yield "Kaynaklar", data.get("period_warning") or "Yüklenen sonuçların kapsamı", ("Kaynak", "Durum / dönem"), data["sources"]
     yield "Öncelikli eylemler", "3: yüksek, 2: inceleme önceliği, 1: fırsat/kontrol. Trafik kaybında en az 10 tıklama veya önceki en az 20 tıklamada %30 düşüş inceleme önceliğidir. Kesin Google kararı değildir.", (
         "Öncelik", "Kaynak", "URL", "Kanıt", "Önerilen adım", "Dönem / zaman"), data["actions"]
     yield from data["sections"]
@@ -326,5 +345,5 @@ def demo():
     next(r for r in page_rows if r["url"].endswith("/rehber"))["clicks"] = Decimal(150)
     return build(profile, traffic=dict(property=SAMPLE_PROPERTY, dates=SAMPLE_DATES,
                                        rows=load_comparison(SAMPLE_PREV, SAMPLE_CUR, SAMPLE_PROPERTY, SAMPLE_DATES)),
-                 page=dict(rows=page_rows, currency=currency, caption="TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21"),
+                 page=dict(rows=page_rows, currency=currency, caption="TEMSİLİ · ayrı örnek GSC/GA4/AdSense dönemi 2026-11-15–21", period=("2026-11-15", "2026-11-21")),
                  publisher=publisher_demo(), technical=technical_demo()[0], sample=True)

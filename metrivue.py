@@ -223,7 +223,7 @@ def _main(argv=None):
             for col in ("c1", "c2", "c3"):
                 heading = str(app.tree.heading(col, "anchor"))
                 column = str(app.tree.column(col, "anchor"))
-                assert heading == column == "center", (col, heading, column)
+                assert heading == column == "e", (col, heading, column)
         finally:
             app.destroy()
         print("Portable package: sample CSV, offline Google discovery and Tk startup OK")

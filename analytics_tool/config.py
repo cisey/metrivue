@@ -4,6 +4,8 @@
 import json
 import os
 import sys
+import tempfile
+from pathlib import Path
 
 BASE = (os.path.dirname(os.path.abspath(sys.executable)) if getattr(sys, "frozen", False)
         else os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -190,5 +192,16 @@ def load_config(path=CFG):
 
 def save_config(cfg, path=CFG):
     """Ayarları JSON dosyasına yazar."""
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(cfg, f, ensure_ascii=False, indent=2)
+    target = Path(path)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=target.parent,
+                                         prefix=".ayarlar-", delete=False) as f:
+            temporary = Path(f.name)
+            json.dump(cfg, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporary, target)
+    finally:
+        if temporary and temporary.exists():
+            temporary.unlink()

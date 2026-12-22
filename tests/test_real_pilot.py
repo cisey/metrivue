@@ -8,7 +8,7 @@ from analytics_tool.formatting import ReportRows, compose, match_site_to_prop
 from analytics_tool.google_api import GoogleClient
 
 class RealPilotTests(unittest.TestCase):
-    def test_centered_summary_columns(self):
+    def test_right_aligned_summary_columns(self):
         app = Mock()
         app.ui_preferences = {"language": "tr"}
         table = {"cols": [("Metrik", "text"), ("Bu dönem", "text"), ("Önceki dönem", "text"), ("Değişim", "delta")],
@@ -18,7 +18,7 @@ class RealPilotTests(unittest.TestCase):
             App.render(app, table)
         for header, column in zip(app.tree.heading.call_args_list, app.tree.column.call_args_list):
             self.assertEqual(header.kwargs["anchor"], column.kwargs["anchor"])
-        self.assertEqual([c.kwargs["anchor"] for c in app.tree.column.call_args_list], ["w", "center", "center", "center"])
+        self.assertEqual([c.kwargs["anchor"] for c in app.tree.column.call_args_list], ["w", "e", "e", "e"])
 
     def test_nested_navigation(self):
         app = Mock()

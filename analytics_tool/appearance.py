@@ -51,6 +51,20 @@ def write_preferences(path, values):
 
 # UI text only. Existing exports, metric names, API keys, and dynamic evidence stay intact.
 EN = {
+    "Bilgi": "Info", "Kapsam ve yorumlama": "Scope and interpretation",
+    "Siteyi denetle": "Inspect site", "Karşılaştırma ayarları": "Comparison settings",
+    "Search Console mülkü": "Search Console property", "Karşılaştır": "Compare",
+    "Hızlı URL kontrolü": "Quick URL check", "Tek sayfada aç": "Open in single-page audit",
+    "Metrikler + denetim (.md)": "Metrics + audit (.md)", "Tüm metrikler (.md)": "All metrics (.md)",
+    "Tablo CSV": "Table CSV", "Takip ayarları": "Tracking settings",
+    "Çoklu URL seçimlerini ekle": "Add selected URLs from multi-URL audit",
+    "Metrik dönemlerini kaydet": "Save metric periods", "Kayıtlı profil": "Saved profile",
+    "AdSense hesap kimliği (isteğe bağlı)": "AdSense account ID (optional)",
+    "AdSense site alan adı (isteğe bağlı)": "AdSense site domain (optional)",
+    "Kaynaklar: üstteki site profili": "Sources: selected site profile",
+    "İki CSV aynı mülk, arama türü ve filtrelerle dışa aktarıldı.": "Both CSVs use the same property, search type and filters.",
+    "Google olmadan Siteyi denetle; kendi metrikleriniz için üstten Google’a bağlanıp site seçin. Temsili örnekle başlayabilirsiniz.": "Inspect a site without Google, connect and select a site for your metrics, or start with the sample.",
+
     "Dönem grafikleri": "Period charts",
     "Rapor işlemleri": "Report actions",
     "1. Üstten site seçin · 2. Trafik kaybında iki dönemi getirin · 3. Kayıp URL’yi denetleyin · 4. Sonuçları birleştirin": "1. Select a site · 2. Compare traffic periods · 3. Inspect a lost URL · 4. Combine results",
@@ -284,7 +298,7 @@ def apply_palette(root, theme):
     style.configure("TLabelframe", borderwidth=1, relief="solid")
     for name in ("TCheckbutton", "TRadiobutton", "Health.TRadiobutton"):
         style.configure(name, background=p["bg"], foreground=p["text"], indicatorbackground=p["surface"], indicatorforeground=p["accent"])
-        style.map(name, background=[("active", p["bg"])], foreground=[("disabled", p["disabled"]), ("active", p["text"])], indicatorbackground=[("selected", p["accent"]), ("!selected", p["surface"])])
+        style.map(name, background=[("active", p["bg"])], foreground=[("disabled", p["disabled"]), ("active", p["text"])], indicatorbackground=[("disabled", p["bg"]), ("selected", p["selected"]), ("!selected", p["surface"])], indicatorforeground=[("disabled", p["disabled"]), ("!disabled", p["accent"])])
     root.option_add("*TCombobox*Listbox.background", p["surface"])
     root.option_add("*TCombobox*Listbox.foreground", p["text"])
     root.option_add("*TCombobox*Listbox.selectBackground", p["selected"])

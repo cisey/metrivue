@@ -75,6 +75,10 @@ def build_markdown_report(tables, names, last_info, row_limit=None):
     ]
     if last_info.get("compare"):
         lines.append(f"- Karşılaştırma dönemi: {esc(last_info['ps'])} → {esc(last_info['pe'])}")
+    if last_info.get("partial_period"):
+        lines.append("- Uyarı: Seçili dönem tamamlanmadı; değişim yüzdesi hesaplanmadı.")
+    if last_info.get("partial_report"):
+        lines.append("- Eksik rapor: " + esc(last_info["partial_report"]))
     limit_note = ("API'den alınan tüm satırlar aktarılır; API sınırları ve uyarılar geçerlidir."
                   if row_limit is None else f"Her tabloda en fazla ilk {row_limit} satır var.")
     lines += [f"- Not: {limit_note} Boş değer bilinmiyor; sıfır değildir.", ""]

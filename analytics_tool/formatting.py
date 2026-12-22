@@ -59,6 +59,23 @@ def sc_safe_range(label, start, end, today=None):
     raise ValueError(f"Search Console için bitiş {cutoff} veya öncesi olmalı (4 günlük veri gecikme payı).")
 
 
+def comparison_is_complete(end, today=None):
+    """A day that has not closed cannot be compared to a full prior day."""
+    return end < (today or dt.date.today())
+
+
+def suppress_partial_deltas(table):
+    """Retain measured values but suppress comparison deltas for unfinished days."""
+    indices = [i for i, (_, kind) in enumerate(table["cols"]) if kind == "delta"]
+    if indices:
+        for row in table["rows"]:
+            for i in indices:
+                row[i] = None
+        table["notes"] = list(table.get("notes", ())) + [
+            "Dönem tamamlanmadı; değişim yüzdesi hesaplanmadı. Ham değerler kısmi olabilir."]
+    return table
+
+
 def prev_range(s, e):
     """Verilen aralığın hemen öncesindeki eşit uzunlukta karşılaştırma dönemini döner."""
     n = (e - s).days + 1

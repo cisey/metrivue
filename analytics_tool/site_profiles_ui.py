@@ -53,6 +53,12 @@ def manage_profiles(app, google_site=None):
         previous = selected.get() or None
         try:
             profile = make_profile(**{k: maps.get(k, {}).get(v.get(), v.get()) for k, v in fields.items()})
+            if previous and store.profiles[previous]["url"] != profile["url"]:
+                if not messagebox.askyesno("Mevcut profili değiştir",
+                        f"'{previous}' profilinin URL'si değişecek. Eski geçmiş silinmez, ancak yeni profil kimliğiyle görünmez. "
+                        "Yeni bir site ekliyorsanız Hayır'a, ardından Yeni'ye basın. Mevcut profil değiştirilsin mi?",
+                        parent=dialog):
+                    return
             if not messagebox.askyesno("Site profili", "Girilen URL ve Google mülk/hesap eşleştirmeleri size mi ait ve doğru mu?",
                                        parent=dialog):
                 return

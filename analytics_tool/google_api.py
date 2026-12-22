@@ -236,7 +236,13 @@ class GoogleClient:
                 acct_name = a["name"]
                 label = f'{a.get("displayName", "AdSense")} ({acct_name.split("/")[-1]})'
                 accts[label] = acct_name
-                ad_sites[acct_name] = self._list_ad_sites(acct_name)
+                try:
+                    ad_sites[acct_name] = self._list_ad_sites(acct_name)
+                except Exception as exc:
+                    ad_sites[acct_name] = []
+                    code = getattr(getattr(exc, "resp", None), "status", None)
+                    notes.append("AdSense site listesi alınamadı (" +
+                                 (f"HTTP {code}" if code else type(exc).__name__) + ").")
         except Exception as ex:
             errors += 1
             notes.append("AdSense hesabı alınamadı: " + short_err(ex))
@@ -249,22 +255,19 @@ class GoogleClient:
 
     def _list_ad_sites(self, acct_name):
         domains = set()
-        try:
-            tok = None
-            while True:
-                kw = {"parent": acct_name, "pageSize": 10000}
-                if tok:
-                    kw["pageToken"] = tok
-                resp = self.ads.accounts().sites().list(**kw).execute()
-                for site in resp.get("sites", []):
-                    dom = site.get("domain")
-                    if dom:
-                        domains.add(dom)
-                tok = resp.get("nextPageToken")
-                if not tok:
-                    break
-        except Exception:
-            return []
+        tok = None
+        while True:
+            kw = {"parent": acct_name, "pageSize": 10000}
+            if tok:
+                kw["pageToken"] = tok
+            resp = self.ads.accounts().sites().list(**kw).execute()
+            for site in resp.get("sites", []):
+                dom = site.get("domain")
+                if dom:
+                    domains.add(dom)
+            tok = resp.get("nextPageToken")
+            if not tok:
+                break
         return sorted(domains)
 
     @staticmethod

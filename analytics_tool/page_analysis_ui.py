@@ -25,6 +25,7 @@ class PageAnalysisTab(ttk.Frame):
         self.rows = []
         self.currency = None
         self.loaded_caption = None
+        self.loaded_period = None
         self.messages = queue.Queue()
         today = date.today()
         self.start = tk.StringVar(value=(today - timedelta(days=10)).isoformat())
@@ -88,6 +89,7 @@ class PageAnalysisTab(ttk.Frame):
         self.sample = False
         self.currency = None
         self.loaded_caption = None
+        self.loaded_period = None
         self.tree.delete(*self.tree.get_children())
         self.scan_button.config(state="disabled")
         self.index_button.config(state="disabled")
@@ -144,7 +146,7 @@ class PageAnalysisTab(ttk.Frame):
             try:
                 rows, statuses, currency = collect(self.app.client, profile, access, start, end, HISTORY)
                 message = heading + " | " + " | ".join(f"{k}: {v}" for k, v in statuses.items())
-                self.messages.put(("data", rows, currency, message))
+                self.messages.put(("data", rows, currency, message, (start.isoformat(), end.isoformat())))
             except Exception as exc:
                 self.messages.put(("error", f"Rapor alınamadı ({type(exc).__name__})."))
         threading.Thread(target=worker, daemon=True).start()
@@ -193,7 +195,7 @@ class PageAnalysisTab(ttk.Frame):
         else:
             self.set_busy(False)
             if result[0] == "data":
-                _, self.rows, self.currency, status = result
+                _, self.rows, self.currency, status, self.loaded_period = result
                 self.loaded_caption = status
                 self.status.set(status)
                 self.render()

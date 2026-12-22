@@ -11,7 +11,7 @@ from urllib.parse import urlsplit, urljoin, urldefrag
 from urllib.robotparser import RobotFileParser
 import xml.etree.ElementTree as ET
 
-from SiteHealth import Page, indexing_signals, validate_http_url, _header_values
+from SiteHealth import Page, indexing_signals, validate_http_url, _header_values, encode_http_url
 
 UA = "Metrivue"
 MAX_BYTES = 4 * 1024 * 1024
@@ -42,13 +42,22 @@ def resolve(base, href):
         return ""
 
 
+def same_request_url(left, right):
+    # Empty origin path and "/" have the same HTTP request target. Do not
+    # equate other trailing slashes, query strings, or different schemes.
+    try:
+        return encode_http_url(left) == encode_http_url(right)
+    except (ValueError, TypeError):
+        return False
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
 
 def request(url):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Encoding": "gzip"})
+    req = urllib.request.Request(encode_http_url(url), headers={"User-Agent": UA, "Accept-Encoding": "gzip"})
     try:
         response = urllib.request.build_opener(NoRedirect()).open(req, timeout=12)
     except urllib.error.HTTPError as exc:
@@ -204,7 +213,7 @@ class Crawl:
         redirects = sum(code in REDIRECTS for _, code in chain)
         if redirects:
             add(2 if redirects > 1 else 1, f"{redirects} yönlendirme")
-        if any(re.search(r"\bnoindex\b", val, re.I) for val in _header_values(headers, "X-Robots-Tag")):
+        if any(re.search(r"\b(?:noindex|none)\b", val, re.I) for val in _header_values(headers, "X-Robots-Tag")):
             add(2, "X-Robots-Tag noindex sinyali (aracı kapsamı kontrol edilmeli)")
         content_type = headers.get("Content-Type", "").lower()
         if status == 200 and not error and ("html" in content_type or not content_type and b"<html" in body[:1024].lower()):
@@ -218,7 +227,7 @@ class Crawl:
             page.close()
             html_checked = True
             signals = indexing_signals(page, headers)
-            if any(re.search(r"\bnoindex\b", val, re.I) for val in signals["robots"]):
+            if any(re.search(r"\b(?:noindex|none)\b", val, re.I) for val in signals["robots"]):
                 add(3, "Meta noindex sinyali")
             if not page.title.strip():
                 add(2, "Title eksik")
@@ -233,7 +242,7 @@ class Crawl:
                 add(1, "Canonical eksik")
             elif len(canonicals) > 1:
                 add(2, "Birden çok canonical")
-            elif resolve(final, canonicals[0]) != final:
+            elif not same_request_url(resolve(final, canonicals[0]), final):
                 add(1, "Canonical farklı URL: " + resolve(final, canonicals[0]))
             base_href = next((a["href"] for t, a, _, _ in page.tags if t == "base" and a.get("href")), "")
             link_base = resolve(final, base_href)

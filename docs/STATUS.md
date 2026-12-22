@@ -553,3 +553,28 @@ https://developers.google.com/webmaster-tools/limits
 - P0 görsel kabulü tamamlanmadan yeni pilot sürümü yayımlanmayacak.
   Carbon'un kalan dönem uyarısı, iş iptali, tema göstergeleri, çeviri ve
   Claude'un teknik bulguları sonraki dar kapsamlı düzeltmeler olarak açık.
+
+## Carbon + Claude pilot kapanış işlerinin devamı
+
+- Windows EXE üretimi normal push'larda durduruldu; açık kullanıcı isteğiyle
+  manuel/işaretli pilot derlemesi yapılacak. Mevcut sürüm değiştirilmedi.
+- Claude Ö1: önceki dönemde tıklaması olup sonraki değeri bilinmeyen URL'ler
+  kontrol eylemi olarak gösterilir; sıfır veya kesin kayıp kabul edilmez.
+- Ö2: tamamlanmamış tarih aralığında ham dönem değerleri korunur, değişim
+  yüzdesi bastırılır; Markdown uyarısı eklenir.
+- Ö3: HTTP istek hedefinin yol ve sorgusu yüzde kodlanır; önceki kaçışlar,
+  sorgu ayırıcıları ve URL kapsamı korunur. Ö4: mevcut profilin URL'si
+  değişirken ayrı onayla üzerine yazma ve geçmiş kimliği sonucu açıklanır.
+- E1/E2: çoklu URL'de robots none ve origin boş yol canonical karşılaştırması.
+  E3/E4: AdSense site listesi hatası görünür; ayarlar atomik yazılır.
+- Carbon: kaynak dönemleri farklıysa Genel Bakış'ta uyarı; ayrıntılı rapor
+  çekiminde devam eden isteği bitirip güvenle iptal ve tamamlanmış tabloları
+  koruma; kısmi Markdown açıkça işaretlenir. Tek sayfa ve Google bağlantısında
+  ilerleme, tema uyumlu kaydırma ve belirtilen TR çevirileri; sayısal başlıklar
+  ve hücreler sağa hizalanır, çok metrikli satır renklendirilmez.
+- Ö5 TLS sorununun nedeni fiziksel Windows'ta doğrulanmadı; doğrulama
+  kapatılmadı. E5 taşınabilir klasör için veri taşıma talimatı eklendi;
+  otomatik göç yok. EN beta dinamik sonuçların tamamını çevirmiyor.
+- 9 hedefli test geçti; yerel SiteHealth 17/17, diğer paket 120 test
+  (119 başarılı, 1 ekran gerektirdiği için atlandı). Gerçek Tk kabulü CI'da
+  iki pencere boyutuyla yapılacak; gerçek Windows/Google pilotu bekliyor.
