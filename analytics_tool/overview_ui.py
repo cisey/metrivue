@@ -24,9 +24,11 @@ class OverviewTab(ttk.Frame):
         self.query = tk.StringVar()
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=(0, 4))
-        ttk.Button(bar, text="Sonuçları birleştir", command=self.refresh,
-                   style="Primary.TButton").pack(side="left", padx=(0, 6))
-        ttk.Button(bar, text="Trafik kaybını incele", command=lambda: app.open_section(app.traffic_tab)).pack(side="left", padx=(0, 6))
+        self.combine_button = ttk.Button(bar, text="Sonuçları birleştir", command=self.refresh)
+        self.combine_button.pack(side="left", padx=(0, 6))
+        ttk.Button(bar, text="Siteyi denetle", style="Primary.TButton",
+                   command=lambda: app.open_section(app.health_tab)).pack(side="left", padx=(0, 6))
+        ttk.Button(bar, text="Trafik kaybı", command=lambda: app.open_section(app.traffic_tab)).pack(side="left", padx=(0, 6))
         ttk.Button(bar, text="Temsili örnek", command=self.example).pack(side="left")
         self.more = ttk.Menubutton(bar, text="Rapor işlemleri")
         self.more.pack(side="right")
@@ -108,7 +110,7 @@ class OverviewTab(ttk.Frame):
         detail_frame.grid(row=2, column=0, sticky="ew", pady=(4, 0))
         self.source_button = ttk.Button(detail_frame, text="Kaynak sekmesine git", command=self.jump)
         self.source_button.pack(side="right", anchor="n", padx=(6, 0))
-        self.detail = tk.Text(detail_frame, height=3, wrap="word", state="disabled")
+        self.detail = tk.Text(detail_frame, height=4, wrap="word", state="disabled")
         detail_scroll = ttk.Scrollbar(detail_frame, orient="vertical", command=self.detail.yview)
         self.detail.configure(yscrollcommand=detail_scroll.set)
         detail_scroll.pack(side="right", fill="y")
@@ -170,8 +172,9 @@ class OverviewTab(ttk.Frame):
     def table(frame, columns, widths):
         tree = ttk.Treeview(frame, columns=columns, show="headings", selectmode="browse")
         for col, width in zip(columns, widths):
-            tree.heading(col, text=col)
-            tree.column(col, width=width, stretch=False)
+            anchor = "e" if col == "Boyut (bayt)" else "center" if col == "Öncelik" else "w"
+            tree.heading(col, text=col, anchor=anchor)
+            tree.column(col, width=width, stretch=False, anchor=anchor)
         vs = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
         hs = ttk.Scrollbar(frame, orient="horizontal", command=tree.xview)
         tree.configure(yscrollcommand=vs.set, xscrollcommand=hs.set)
@@ -254,7 +257,7 @@ class OverviewTab(ttk.Frame):
             self.chart_toggle.configure(state="normal")
             self.layout_charts()
         counts = {n: sum(row[0] == n for row in data["actions"]) for n in (3, 2, 1)}
-        self.summary.set(("TEMSİLİ · " if data["sample"] else "") + data["profile"] +
+        self.summary.set(("TEMSİLİ · " if data["sample"] and not data["profile"].startswith("TEMSİLİ") else "") + data["profile"] +
                          f" | {counts[3]} yüksek · {counts[2]} inceleme · {counts[1]} fırsat/kontrol")
         self.status.set(f"{len(data['actions'])} eylem; ilk 300 ekranda, tümü raporda.")
         self.render_actions()
@@ -275,7 +278,7 @@ class OverviewTab(ttk.Frame):
             width = max(canvas.winfo_width(), 280)
             height = canvas.winfo_height()
             canvas.create_text(12, 9, text=self.app.tr(title), anchor="nw", fill=palette["text"],
-                               font=("Segoe UI", 11, "bold"))
+                               font=("Segoe UI", 9, "bold"), width=width-24)
             m = by_title.get(title)
             if not m:
                 canvas.create_text(12, 40, text=self.app.tr("Bilinen veri yok"), anchor="nw", fill=palette["muted"])

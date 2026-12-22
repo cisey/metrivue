@@ -18,10 +18,11 @@ def manage_profiles(app, google_site=None):
     frame.columnconfigure(1, weight=1)
     selected = tk.StringVar(value="" if google_site else store.active or "")
     chooser = ttk.Combobox(frame, textvariable=selected, values=sorted(store.profiles), state="readonly")
-    chooser.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 10))
+    ttk.Label(frame, text="Kayıtlı profil").grid(row=0, column=0, sticky="w")
+    chooser.grid(row=0, column=1, sticky="ew", pady=(0, 10))
     fields = {key: tk.StringVar(value="") for key in FIELDS}
     labels = ("Site adı", "Başlangıç URL'si", "Search Console mülkü (isteğe bağlı)",
-              "GA4 mülk kimliği (isteğe bağlı)", "AdSense hesap kimliği", "AdSense site alan adı")
+              "GA4 mülk kimliği (isteğe bağlı)", "AdSense hesap kimliği (isteğe bağlı)", "AdSense site alan adı (isteğe bağlı)")
     maps = {"sc": app.sites, "ga": app.props, "ad_account": app.accts}
     options = {**{k: sorted(v) for k, v in maps.items()},
                "ad_domain": sorted({d for domains in app.ad_sites.values() for d in domains})}

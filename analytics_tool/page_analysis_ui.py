@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from .config import OUT
+from .layout import wrapped_label, notice_button, result_split, set_indeterminate
 from .index_inspection_ui import open_inspection
 from .page_analysis import collect, demo, period, row_values, NOTICE
 from .site_profiles import resolve_resources
@@ -29,7 +30,6 @@ class PageAnalysisTab(ttk.Frame):
         self.start = tk.StringVar(value=(today - timedelta(days=10)).isoformat())
         self.end = tk.StringVar(value=(today - timedelta(days=4)).isoformat())
         self.status = tk.StringVar(value="Site seçin ve Google'a bağlanın veya temsili örneği açın.")
-        ttk.Label(self, text="Birleşik sayfa analizi", font=("Segoe UI", 17, "bold")).pack(anchor="w")
         controls = ttk.Frame(self)
         controls.pack(fill="x", pady=6)
         ttk.Label(controls, text="Başlangıç").pack(side="left")
@@ -42,26 +42,21 @@ class PageAnalysisTab(ttk.Frame):
         self.demo_button.pack(side="left", padx=4)
         inspect_controls = ttk.Frame(self)
         inspect_controls.pack(fill="x", pady=(0, 4))
-        self.scan_button = ttk.Button(inspect_controls, text="Seçili URL'yi teknik denetle", command=self.scan, state="disabled")
+        self.scan_button = ttk.Button(inspect_controls, text="Hızlı URL kontrolü", command=self.scan, state="disabled")
         self.scan_button.pack(side="left", padx=4)
         self.index_button = ttk.Button(inspect_controls, text="Google dizin durumu", command=self.index, state="disabled")
         self.index_button.pack(side="left", padx=4)
-        self.progress = ttk.Progressbar(self, mode="indeterminate")
+        self.progress = ttk.Progressbar(self, mode="determinate", value=0)
         self.progress.pack(fill="x", pady=(0, 3))
-        ttk.Label(self, text=NOTICE, wraplength=1200).pack(fill="x", anchor="w", pady=4)
-        ttk.Label(self, textvariable=self.status, wraplength=1200).pack(fill="x", anchor="w", pady=4)
-        pane = ttk.Panedwindow(self, orient="vertical")
-        pane.pack(fill="both", expand=True)
-        frame = ttk.Frame(pane)
-        details = ttk.Frame(pane)
-        pane.add(frame, weight=3)
-        pane.add(details, weight=1)
+        notice_button(inspect_controls, NOTICE).pack(side="right")
+        wrapped_label(self, textvariable=self.status).pack(fill="x", anchor="w", pady=2)
+        frame, details = result_split(self)
         cols = ("url", "clicks", "impressions", "ctr", "position", "views", "revenue", "http", "scanned")
         labels = ("Tam URL", "GSC tıklama", "Gösterim", "CTR", "Ort. sıra", "GA4 görüntüleme",
                   "AdSense tahmini gelir", "HTTP", "Tarama (UTC)")
         self.tree = ttk.Treeview(frame, columns=cols, show="headings", height=10)
         for col, label in zip(cols, labels):
-            anchor = "w" if col == "url" else "center"
+            anchor = "w" if col in ("url", "scanned") else "center" if col == "http" else "e"
             self.tree.heading(col, text=label, anchor=anchor)
             self.tree.column(col, width=410 if col == "url" else 190 if col == "scanned" else 130,
                              stretch=False, anchor=anchor)
@@ -75,7 +70,7 @@ class PageAnalysisTab(ttk.Frame):
         frame.rowconfigure(0, weight=1)
         self.tree.bind("<<TreeviewSelect>>", self.show_detail)
         ttk.Label(details, text="Seçili URL'nin teknik kaydı").pack(anchor="w")
-        self.detail = tk.Text(details, wrap="word", height=7, state="disabled")
+        self.detail = tk.Text(details, wrap="word", height=3, state="disabled")
         scrollbar = ttk.Scrollbar(details, orient="vertical", command=self.detail.yview)
         self.detail.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side="right", fill="y")
@@ -102,7 +97,7 @@ class PageAnalysisTab(ttk.Frame):
     def set_busy(self, busy):
         self.busy = busy
         self.app._set_busy(busy)
-        self.progress.start(15) if busy else self.progress.stop()
+        set_indeterminate(self.progress, busy)
         for button in (self.load_button, self.demo_button):
             button.config(state="disabled" if busy else "normal")
         for button in (self.scan_button, self.index_button):

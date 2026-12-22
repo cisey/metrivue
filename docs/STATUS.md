@@ -536,3 +536,20 @@ https://developers.google.com/webmaster-tools/limits
   1 Tk ekran testi atlandı. Windows CI iki boyutu işlevsel doğrulayacak, tam görsel kabul Xvfb üzerinde yapılacak;
   fiziksel kullanıcı ekranı ve Google hesabı bu teslimin kapsamı dışı.
   Main dalı değişmedi.
+
+## 2026-12-22 — Carbon UX görevi, yerleşim önceliği
+
+- Trafik kaybında iki satırlı tarih alanları, tekrar açılabilen karşılaştırma formu
+  ve sonuç yüklenince tablonun önceliği; sayfa performansı ve çoklu URL
+  ekranlarında bağımsız detay alanı.
+- Takip ayarları açılır/kapanır; grafik ve geçmiş tablosuna alan ayrılır.
+  Gelir ve diğer ekranların açıklamaları mevcut kapsam bilgisiyle birlikte
+  erişilebilir bilgi düğmesine taşındı. Rapor kaynakları profil seçiliyken
+  gizlenir; manuel kaynak seçimi korunur. Rapor URL sütunları artık sabit
+  okunabilir genişlik ve yatay kaydırma kullanır.
+- İki boyutta açık/koyu gerçek Tk kabulü CI'a genişletildi. Yerel 17 SiteHealth
+  testi geçti; 111 diğer testten 110 geçti, 1 ekran sunucusu gerektiren test
+  atlandı. Fiziksel Windows/Google hesabı kabulü yapılmadı.
+- P0 görsel kabulü tamamlanmadan yeni pilot sürümü yayımlanmayacak.
+  Carbon'un kalan dönem uyarısı, iş iptali, tema göstergeleri, çeviri ve
+  Claude'un teknik bulguları sonraki dar kapsamlı düzeltmeler olarak açık.

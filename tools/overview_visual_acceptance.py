@@ -7,7 +7,7 @@ from PIL import ImageGrab
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from analytics_tool.app import App
-from metrivue import check_overview_layout
+from metrivue import check_pilot_layout
 
 
 def main(destination):
@@ -29,6 +29,8 @@ def main(destination):
         shot.save(path)
         # Small log thumbnails let the reviewer inspect the actual window;
         # full, unmodified PNGs remain in the workflow artifact.
+        if not name.endswith(("-open", "-closed")):
+            return
         shot.thumbnail((850, 700))
         import io
         output = io.BytesIO()
@@ -38,7 +40,7 @@ def main(destination):
             print(f"MVSHOT {name} {i//4000:04d} {encoded[i:i+4000]}", flush=True)
 
     try:
-        check_overview_layout(app, capture)
+        check_pilot_layout(app, capture)
     finally:
         app.destroy()
 

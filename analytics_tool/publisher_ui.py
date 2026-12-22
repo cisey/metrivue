@@ -5,6 +5,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk
 
+from .layout import wrapped_label, notice_button, set_indeterminate
 from .page_analysis import period
 from .publisher import collect, demo, NOTICE, validate_closed_period
 from .site_profiles import resolve_resources
@@ -22,7 +23,6 @@ class PublisherTab(ttk.Frame):
         self.end = tk.StringVar(value=(today - timedelta(days=4)).isoformat())
         self.status = tk.StringVar(value="AdSense eşleştirilmiş site seçin veya temsili örneği açın.")
         self.summary = tk.StringVar()
-        ttk.Label(self, text="AdSense Merkezi", font=("Segoe UI", 17, "bold")).pack(anchor="w")
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=6)
         for label, var in (("Başlangıç", self.start), ("Bitiş", self.end)):
@@ -32,9 +32,11 @@ class PublisherTab(ttk.Frame):
         self.load_button.pack(side="left", padx=6)
         self.demo_button = ttk.Button(bar, text="Temsili örnek", command=self.example)
         self.demo_button.pack(side="left")
-        ttk.Label(self, textvariable=self.summary, wraplength=1100, font=("Segoe UI", 12, "bold")).pack(fill="x", pady=5)
-        ttk.Label(self, text=NOTICE, wraplength=1100).pack(fill="x", pady=4)
-        ttk.Label(self, textvariable=self.status, wraplength=1100).pack(fill="x", pady=4)
+        notice_button(bar, NOTICE).pack(side="right")
+        wrapped_label(self, textvariable=self.summary, font=("Segoe UI", 11, "bold")).pack(fill="x", pady=2)
+        wrapped_label(self, textvariable=self.status).pack(fill="x", pady=2)
+        self.progress = ttk.Progressbar(self, mode="determinate", value=0)
+        self.progress.pack(fill="x", pady=2)
         notebook = ttk.Notebook(self)
         notebook.pack(fill="both", expand=True)
         self.policy = self.table(notebook, "Resmî politika kayıtları",
@@ -49,8 +51,9 @@ class PublisherTab(ttk.Frame):
         notebook.add(frame, text=title)
         tree = ttk.Treeview(frame, columns=labels, show="headings")
         for label, width in zip(labels, widths):
-            tree.heading(label, text=label)
-            tree.column(label, width=width, stretch=False)
+            anchor = "e" if label in ("Tahmini gelir", "Etkilenen istek") else "w"
+            tree.heading(label, text=label, anchor=anchor)
+            tree.column(label, width=width, stretch=False, anchor=anchor)
         vs = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
         hs = ttk.Scrollbar(frame, orient="horizontal", command=tree.xview)
         tree.configure(yscrollcommand=vs.set, xscrollcommand=hs.set)
@@ -104,6 +107,7 @@ class PublisherTab(ttk.Frame):
         self.reset()
         self.status.set("Raporlar getiriliyor...")
         self.app._set_busy(True)
+        set_indeterminate(self.progress, True)
         for button in (self.load_button, self.demo_button):
             button.config(state="disabled")
 
@@ -121,6 +125,7 @@ class PublisherTab(ttk.Frame):
             pass
         else:
             self.app._set_busy(False)
+            set_indeterminate(self.progress, False)
             for button in (self.load_button, self.demo_button):
                 button.config(state="normal")
             if ok:

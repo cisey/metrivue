@@ -27,6 +27,7 @@ from .config import (
     load_config,
     save_config,
 )
+from .layout import wrapped_label, notice_button
 from .exporters import export_markdown_report, export_table_csv
 from .formatting import fmt, match_site_to_prop, prev_range, resolve_range, sc_safe_range, sanitize_filename, short_err
 from .google_api import GoogleClient, read_desktop_secret, install_desktop_secret, forget_local_token
@@ -96,7 +97,7 @@ class App(tk.Tk):
         except (OSError, ValueError, TypeError) as exc:
             self.profile_store = None
             self.profile_error = str(exc)
-        header = ttk.Frame(self, style="Brand.TFrame", padding=(16, 9, 16, 5))
+        header = ttk.Frame(self, style="Brand.TFrame", padding=(12, 5, 12, 3))
         header.pack(fill="x")
         ttk.Label(header, text="Metrivue", style="Brand.TLabel").pack(side="left")
         self.theme_button = ttk.Button(header, command=self.toggle_theme)
@@ -105,10 +106,10 @@ class App(tk.Tk):
         language = ttk.Combobox(header, width=10, state="readonly", textvariable=self.language_var, values=("TR", "EN (beta)"))
         language.pack(side="right")
         language.bind("<<ComboboxSelected>>", self.switch_language)
-        bar = ttk.Frame(self, style="Brand.TFrame", padding=(16, 2, 16, 7))
+        bar = ttk.Frame(self, style="Brand.TFrame", padding=(12, 2, 12, 4))
         bar.pack(fill="x")
         ttk.Label(bar, text="Site:", style="BrandMuted.TLabel").pack(side="left")
-        self.profile_combo = ttk.Combobox(bar, width=32, state="readonly")
+        self.profile_combo = ttk.Combobox(bar, width=12, state="readonly")
         self.profile_combo.pack(side="left", padx=8, fill="x", expand=True)
         self.profile_combo.bind("<<ComboboxSelected>>", self.select_profile)
         self.profile_button = ttk.Button(bar, text="Siteleri yönet", command=self.open_profiles)
@@ -121,9 +122,15 @@ class App(tk.Tk):
         status_bar = ttk.Frame(self, padding=(10, 0, 10, 4))
         status_bar.pack(fill="x")
         self.profile_status = tk.StringVar(value="")
-        ttk.Label(status_bar, textvariable=self.profile_status, style="Muted.TLabel").pack(side="left")
+        wrapped_label(status_bar, textvariable=self.profile_status, style="Muted.TLabel").pack(side="top", fill="x")
         self.tracking_notice = tk.StringVar(value="")
-        ttk.Label(status_bar, textvariable=self.tracking_notice, style="Alert.TLabel").pack(side="right")
+        tracking_label = wrapped_label(status_bar, textvariable=self.tracking_notice, style="Alert.TLabel")
+        def tracking_visibility(*_):
+            if self.tracking_notice.get():
+                tracking_label.pack(fill="x")
+            else:
+                tracking_label.pack_forget()
+        self.tracking_notice.trace_add("write", tracking_visibility)
         self.tabs = ttk.Notebook(self, style="Shell.TNotebook")
         self.overview_tab = OverviewTab(self.tabs, self, _open_folder)
         self.tabs.add(self.overview_tab, text="Genel Bakış")
@@ -303,6 +310,12 @@ class App(tk.Tk):
             self._refresh_ad_sites()
         for combo in (self.cb_prop, self.cb_site, self.cb_ad, self.cb_ad_site):
             combo.config(state="disabled" if profile else "readonly")
+        if profile:
+            self.metrics_sources.pack_forget()
+            self.metrics_source_summary.pack(fill="x", before=self.metrics_dates)
+        else:
+            self.metrics_source_summary.pack_forget()
+            self.metrics_sources.pack(fill="x", pady=2, before=self.metrics_dates)
 
     def on_health_result(self, url, mode, findings):
         self.health_snapshot = scan_snapshot(url, mode, findings)
@@ -411,36 +424,36 @@ class App(tk.Tk):
 
         connection = ttk.Frame(top)
         connection.pack(fill="x", pady=(0, 4))
-        ttk.Button(connection, text="Birleşik Markdown", command=self.export_combined).pack(side="left", padx=8)
-        ttk.Button(connection, text="Seçili URL'yi denetle", command=self.inspect_selected_url).pack(side="left")
-        r1 = ttk.Frame(top)
+        ttk.Button(connection, text="Metrikler + denetim (.md)", command=self.export_combined).pack(side="left", padx=8)
+        ttk.Button(connection, text="Tek sayfada aç", command=self.inspect_selected_url).pack(side="left")
+        self.metrics_sources = r1 = ttk.Frame(top)
         r1.pack(fill="x", pady=2)
         r1.columnconfigure(1, weight=1)
         r1.columnconfigure(3, weight=1)
         ttk.Label(r1, text="Analytics sitesi:").grid(row=0, column=0, sticky="w")
-        self.cb_prop = ttk.Combobox(r1, width=32, state="readonly", values=[NONE])
+        self.cb_prop = ttk.Combobox(r1, width=12, state="readonly", values=[NONE])
         self.cb_prop.set(NONE)
         self.cb_prop.grid(row=0, column=1, sticky="ew", padx=(4, 12), pady=2)
         self.cb_prop.bind("<<ComboboxSelected>>", self.on_prop_change)
 
         ttk.Label(r1, text="Search Console sitesi:").grid(row=0, column=2, sticky="w")
-        self.cb_site = ttk.Combobox(r1, width=32, state="readonly", values=[NONE])
+        self.cb_site = ttk.Combobox(r1, width=12, state="readonly", values=[NONE])
         self.cb_site.set(NONE)
         self.cb_site.grid(row=0, column=3, sticky="ew", padx=4, pady=2)
         self.cb_site.bind("<<ComboboxSelected>>", self.on_site_change)
 
         ttk.Label(r1, text="AdSense:").grid(row=1, column=0, sticky="w")
-        self.cb_ad = ttk.Combobox(r1, width=26, state="readonly", values=[NONE])
+        self.cb_ad = ttk.Combobox(r1, width=12, state="readonly", values=[NONE])
         self.cb_ad.set(NONE)
         self.cb_ad.grid(row=1, column=1, sticky="ew", padx=(4, 12), pady=2)
         self.cb_ad.bind("<<ComboboxSelected>>", self.on_ad_change)
 
         ttk.Label(r1, text="AdSense sitesi:").grid(row=1, column=2, sticky="w")
-        self.cb_ad_site = ttk.Combobox(r1, width=24, state="readonly", values=[ALL_SITES])
+        self.cb_ad_site = ttk.Combobox(r1, width=12, state="readonly", values=[ALL_SITES])
         self.cb_ad_site.set(ALL_SITES)
         self.cb_ad_site.grid(row=1, column=3, sticky="ew", padx=4, pady=2)
 
-        r2 = ttk.Frame(top)
+        self.metrics_dates = r2 = ttk.Frame(top)
         r2.pack(fill="x", pady=2)
         ttk.Label(r2, text="Tarih:").pack(side="left")
         self.cb_range = ttk.Combobox(r2, width=14, state="readonly", values=RANGES)
@@ -472,31 +485,24 @@ class App(tk.Tk):
 
         self.btn_get = ttk.Button(r3, text="Getir", command=self.on_fetch, state="disabled", style="Primary.TButton")
         self.btn_get.pack(side="left", padx=8)
+        self.metrics_source_summary = ttk.Label(top, text="Kaynaklar: üstteki site profili")
+        notice_button(r3, "GSC seçiliyse ortak dönem 4 gün geriden biter. Trafik filtresi yalnızca GA4 raporlarını etkiler. Direct/Unassigned ayrımı sezgiseldir; bot tespiti değildir.").pack(side="right")
         self.btn_exp_md = ttk.Button(
-            connection, text="Hepsini tek dosyaya aktar (.md)", command=self.export_all, state="disabled"
+            connection, text="Tüm metrikler (.md)", command=self.export_all, state="disabled"
         )
         self.btn_exp_md.pack(side="left", padx=4)
         self.btn_exp_csv = ttk.Button(
-            connection, text="Bu tabloyu CSV kaydet", command=self.export_csv, state="disabled"
+            connection, text="Tablo CSV", command=self.export_csv, state="disabled"
         )
         self.btn_exp_csv.pack(side="left", padx=4)
         self.on_range_change()
 
         self.var_status = tk.StringVar(value="Google bağlı değil — bağlanmak için düğmeye basın.")
-        self.lbl_status = tk.Label(
-            top, textvariable=self.var_status, anchor="w", font=("Segoe UI", 10, "bold"), fg="#444"
-        )
-        self.lbl_status.pack(fill="x", pady=(4, 0), anchor="w")
+        self.lbl_status = tk.Label(top, textvariable=self.var_status, anchor="w", justify="left", font=("Segoe UI", 10))
+        self.lbl_status.pack(fill="x", pady=2, anchor="w")
+        top.bind("<Configure>", lambda e: self.lbl_status.configure(wraplength=max(120, e.width - 16)), add="+")
         self.pbar = ttk.Progressbar(top, mode="determinate", maximum=100)
-        self.pbar.pack(fill="x", pady=(2, 2))
-        ttk.Label(
-            top,
-            text=(
-                "GSC seçiliyse ortak dönem 4 gün geriden biter. Trafik filtresi yalnızca GA4 raporlarını etkiler. "
-                "Direct/Unassigned ayrımı sezgiseldir; bot tespiti değildir."
-            ),
-            style="Muted.TLabel",
-        ).pack(fill="x", anchor="w")
+        self.pbar.pack(fill="x", pady=2)
 
         body = ttk.Panedwindow(self.metrics_tab, orient="horizontal")
         body.pack(fill="both", expand=True, padx=8, pady=8)
@@ -525,7 +531,7 @@ class App(tk.Tk):
         self.tree.tag_configure("up", foreground="#0a7d2c")
         self.tree.tag_configure("down", foreground="#c62828")
         self.var_count = tk.StringVar(value="")
-        ttk.Label(self.metrics_tab, textvariable=self.var_count, wraplength=1100).pack(anchor="w", padx=10, pady=(0, 6))
+        wrapped_label(self.metrics_tab, textvariable=self.var_count).pack(fill="x", padx=10, pady=(0, 3))
         self.show_table(None)
 
     def _set_busy(self, busy):
@@ -632,14 +638,14 @@ class App(tk.Tk):
             anchor = "w" if is_label else "center"
             width = 300 if is_label else max(135, len(lab) * 8 + 24)
             self.tree.heading(ids[i], text=lab, anchor=anchor, command=lambda i=i: self.sort_by(i))
-            self.tree.column(ids[i], width=width, anchor=anchor, stretch=is_label)
+            self.tree.column(ids[i], width=width, minwidth=140 if is_label else 75, anchor=anchor, stretch=False)
         di = next((i for i, c in enumerate(cols) if c[1] == "delta"), None)
         row_invert = t.get("row_invert")
         invert_all = t.get("invert_delta", False)
         for idx, r in enumerate(t["rows"]):
             vals = [fmt(k, v) for (_, k), v in zip(cols, r)]
             tag = ()
-            if di is not None and r[di] is not None and r[di] != 0:
+            if t.get("summary") and di is not None and r[di] is not None and r[di] != 0:
                 is_inv = row_invert[idx] if (row_invert and idx < len(row_invert)) else invert_all
                 positive = r[di] > 0
                 if is_inv:
@@ -947,7 +953,7 @@ class App(tk.Tk):
             self.btn_get._mv_original_text = "Getir"
             self.btn_get.config(text=self.tr("Getir"))
             self.var_status.set(m[1] + "   |   Bitti ✓")
-            self.pbar["value"] = self.pbar["maximum"]
+            self.pbar["value"] = 0
             self.lbl_status.config(bg=self.palette["bg"], fg=self.palette["good"])
             self.title("Metrivue")
             if not self.cur_name or self.cur_name not in self.tables:

@@ -89,6 +89,99 @@ def check_overview_layout(app, capture=None):
             print(f"OVERVIEW {width}x{height} {theme} open table/detail={info} closed={collapsed}", flush=True)
 
 
+def check_pilot_layout(app, capture=None):
+    """Real Tk checks of the changed screen layouts; offline fixtures only."""
+    from tkinter import ttk
+    from analytics_tool.appearance import walk
+
+    def visible(tree, count=3):
+        rows = tree.get_children()
+        assert len(rows) >= count, (str(tree), len(rows))
+        assert tree.winfo_ismapped(), str(tree)
+        for item in rows[:count]:
+            box = tree.bbox(item)
+            assert box and box[1] + box[3] <= tree.winfo_height(), (str(tree), box, tree.winfo_height())
+
+    def detail_visible(detail):
+        assert detail.winfo_ismapped() and detail.winfo_height() >= 36, (str(detail), detail.winfo_height())
+        assert detail.dlineinfo("1.0") and detail.dlineinfo("2.0"), str(detail)
+
+    def bounds():
+        for widget in walk(app):
+            if widget.winfo_ismapped() and isinstance(widget, (ttk.Button, ttk.Checkbutton, ttk.Radiobutton, ttk.Entry)):
+                right = widget.winfo_rootx() - app.winfo_rootx() + widget.winfo_width()
+                assert right <= app.winfo_width(), (str(widget), right, app.winfo_width())
+
+    check_overview_layout(app, capture)
+    for width, height in ((1334, 678), (840, 650)):
+        app.geometry(f"{width}x{height}+0+0")
+        app.update()
+        assert (app.winfo_width(), app.winfo_height()) == (width, height)
+        for theme in ("light", "dark"):
+            app.ui_preferences["theme"] = theme
+            app.apply_appearance()
+            for name, tab in (("traffic", app.traffic_tab), ("pages", app.page_tab),
+                              ("technical", app.technical_tab), ("income", app.publisher_tab),
+                              ("tracking", app.tracking_tab), ("metrics", app.metrics_tab)):
+                app.open_section(tab)
+                app.update()
+                if name == "traffic":
+                    tab.source.set("csv")
+                    tab.switch_source()
+                    app.update()
+                    # All four date fields and CSV inputs must be reachable.
+                    bounds()
+                    tab.example()
+                    app.update()
+                    visible(tab.tree)
+                    detail_visible(tab.detail)
+                    tab.form_visible.set(True)
+                    tab.toggle_form()
+                    app.update()
+                    bounds()
+                    tab.form_visible.set(False)
+                    tab.toggle_form()
+                elif name == "pages":
+                    tab.example()
+                    app.update()
+                    visible(tab.tree)
+                    # No real scan: detail text is a synthetic layout fixture.
+                    tab.detail_text("TEMSİLİ teknik kayıt\nİkinci satır")
+                    app.update()
+                    detail_visible(tab.detail)
+                elif name == "technical":
+                    tab.example()
+                    app.update()
+                    visible(tab.tree)
+                    tab.tree.selection_set(tab.tree.get_children()[0])
+                    tab.show_detail()
+                    app.update()
+                    detail_visible(tab.detail)
+                elif name == "income":
+                    tab.example()
+                    tab.breakdown.master.master.select(tab.breakdown.master)
+                    app.update()
+                    visible(tab.breakdown)
+                elif name == "tracking":
+                    tab.example()
+                    tab.chart.master.master.select(tab.chart.master)
+                    app.update()
+                    visible(tab.point_table)
+                    assert tab.chart.winfo_height() >= 80, tab.chart.winfo_height()
+                    assert tab.chart.find_all()
+                else:
+                    app.render({"cols": [("Sayfa yolu", "text"), ("Görüntüleme", "int")],
+                                "rows": [["/ornek-" + str(i), i] for i in range(10)]})
+                    app.update()
+                    visible(app.tree)
+                    assert app.tree.column("c0", "width") >= 140
+                app.update()
+                bounds()
+                if capture:
+                    capture(app, f"{width}x{height}-{theme}-{name}")
+                print(f"PILOT_LAYOUT {width}x{height} {theme} {name} OK", flush=True)
+
+
 def _main(argv=None):
     argv = sys.argv if argv is None else argv
     if argv[1:] == ["--portable-check"] and getattr(sys, "frozen", False):

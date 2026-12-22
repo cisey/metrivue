@@ -4,6 +4,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk
 
+from .layout import wrapped_label, notice_button, result_split
 from .technical import Crawl, NOTICE, demo, detail, priority, scoped
 from .page_analysis import show_number
 from SiteHealth import validate_http_url
@@ -26,7 +27,6 @@ class TechnicalTab(ttk.Frame):
         self.currency = None
         self.metric_caption = ""
         self.progress = ttk.Progressbar(self, mode="determinate", maximum=1, value=0)
-        ttk.Label(self, text="Teknik SEO", font=("Segoe UI", 17, "bold")).pack(anchor="w")
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=6)
         ttk.Label(bar, text="Site URL").pack(side="left")
@@ -52,23 +52,16 @@ class TechnicalTab(ttk.Frame):
         self.scan_button.pack(side="left", padx=5)
         self.cancel_button = ttk.Button(actions, text="İptal", command=self.stop_job, state="disabled")
         self.cancel_button.pack(side="left")
-        notice_label = ttk.Label(self, text=NOTICE, wraplength=750)
-        notice_label.pack(fill="x", pady=4)
-        status_label = ttk.Label(self, textvariable=self.status, wraplength=750)
-        status_label.pack(fill="x", pady=4)
-        self.bind("<Configure>", lambda e: [label.configure(wraplength=max(240, e.width - 24))
-                  for label in (notice_label, status_label)] if e.widget is self else None)
+        notice_button(actions, NOTICE).pack(side="right")
+        wrapped_label(self, textvariable=self.status).pack(fill="x", pady=2)
         self.progress.pack(fill="x", pady=(0, 4))
-        pane = ttk.Panedwindow(self, orient="vertical")
-        pane.pack(fill="both", expand=True)
-        top, bottom = ttk.Frame(pane), ttk.Frame(pane)
-        pane.add(top, weight=3)
-        pane.add(bottom, weight=2)
+        top, bottom = result_split(self)
         labels = ("URL", "HTTP", "Öncelik", "Bulgu", "Kırık", "GSC tıklama", "AdSense geliri", "Tarama UTC")
         self.tree = ttk.Treeview(top, columns=labels, show="headings", selectmode="extended")
         for name, width in zip(labels, (380, 80, 100, 70, 70, 110, 155, 190)):
-            self.tree.heading(name, text=name)
-            self.tree.column(name, width=width, stretch=False)
+            anchor = "w" if name in ("URL", "Tarama UTC") else "center" if name in ("HTTP", "Öncelik") else "e"
+            self.tree.heading(name, text=name, anchor=anchor)
+            self.tree.column(name, width=width, stretch=False, anchor=anchor)
         vs = ttk.Scrollbar(top, orient="vertical", command=self.tree.yview)
         hs = ttk.Scrollbar(top, orient="horizontal", command=self.tree.xview)
         self.tree.configure(yscrollcommand=vs.set, xscrollcommand=hs.set)
@@ -78,7 +71,7 @@ class TechnicalTab(ttk.Frame):
         top.rowconfigure(0, weight=1)
         top.columnconfigure(0, weight=1)
         self.tree.bind("<<TreeviewSelect>>", self.show_detail)
-        self.detail = tk.Text(bottom, height=8, wrap="word", state="disabled")
+        self.detail = tk.Text(bottom, height=3, wrap="word", state="disabled")
         scroll = ttk.Scrollbar(bottom, command=self.detail.yview)
         self.detail.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")

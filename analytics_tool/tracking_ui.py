@@ -8,6 +8,7 @@ from tkinter import ttk, messagebox
 import math
 
 from .config import OUT
+from .layout import wrapped_label, notice_button, set_indeterminate
 from .tracking import History, settings, run_scan, baseline, comparable_changes, technical_points, demo, NOTICE
 from .technical import scoped
 
@@ -30,8 +31,6 @@ class TrackingTab(ttk.Frame):
         self.series_var = tk.StringVar()
         self.series = {}
         self.graph_points = []
-        ttk.Label(self, text="Takip ve Geçmiş", font=("Segoe UI", 17, "bold")).pack(anchor="w")
-        ttk.Label(self, text=NOTICE, wraplength=1150).pack(fill="x", pady=3)
         toolbar = ttk.Frame(self)
         toolbar.pack(fill="x", pady=4)
         for label, callback in (("Şimdi tara", self.manual), ("Planı etkinleştir", self.enable),
@@ -39,25 +38,32 @@ class TrackingTab(ttk.Frame):
                                 ("Temsili örnek", self.example)):
             ttk.Button(toolbar, text=label, command=callback,
                        style="Primary.TButton" if callback == self.manual else "TButton").pack(side="left", padx=(0, 5))
-        ttk.Label(self, textvariable=self.status, wraplength=1150).pack(fill="x")
-        ttk.Label(self, textvariable=self.alert, style="Alert.TLabel", wraplength=1150).pack(fill="x")
-        frame = ttk.Frame(self)
-        frame.pack(fill="x", pady=4)
+        notice_button(toolbar, NOTICE).pack(side="right")
+        options = ttk.Frame(self)
+        options.pack(fill="x", pady=2)
+        self.settings_visible = tk.BooleanVar(value=False)
+        ttk.Checkbutton(options, text="Takip ayarları", variable=self.settings_visible,
+                        command=self.toggle_settings).pack(side="left")
+        wrapped_label(self, textvariable=self.status).pack(fill="x")
+        wrapped_label(self, textvariable=self.alert, style="Alert.TLabel").pack(fill="x")
+        self.progress = ttk.Progressbar(self, mode="determinate", value=0)
+        self.progress.pack(fill="x", pady=2)
+        self.settings_frame = frame = ttk.Frame(self)
         ttk.Label(frame, text="Takip URL'leri (bir satırda bir URL)").pack(anchor="w")
         self.urls = tk.Text(frame, height=3, wrap="none")
         self.urls.pack(fill="x")
-        ttk.Button(frame, text="Teknik SEO'da seçilen URL'leri ekle", command=self.add_selected).pack(anchor="w", pady=3)
+        ttk.Button(frame, text="Çoklu URL seçimlerini ekle", command=self.add_selected).pack(anchor="w", pady=3)
         controls = ttk.Frame(frame)
         controls.pack(fill="x")
         for label, var, width in (("Aralık (saat)", self.hours, 7), ("İstek bütçesi", self.budget, 7), ("Bekleme (sn)", self.delay, 6)):
             ttk.Label(controls, text=label).pack(side="left")
             ttk.Entry(controls, textvariable=var, width=width).pack(side="left", padx=(4, 12))
-        metrics = ttk.Frame(self)
+        metrics = ttk.Frame(frame)
         metrics.pack(fill="x", pady=4)
-        ttk.Label(metrics, text="CSV filtre adı (aynı filtreler için aynı ad)").pack(side="left")
-        ttk.Entry(metrics, textvariable=self.filter_label, width=28).pack(side="left", padx=4)
-        ttk.Button(metrics, text="Yüklenen metrik dönemlerini kaydet", command=self.import_metrics).pack(side="left", padx=4)
-        panel = ttk.Notebook(self)
+        ttk.Label(metrics, text="CSV filtre adı").pack(side="left")
+        ttk.Entry(metrics, textvariable=self.filter_label, width=16).pack(side="left", padx=4)
+        ttk.Button(metrics, text="Metrik dönemlerini kaydet", command=self.import_metrics).pack(side="left", padx=4)
+        self.panel = panel = ttk.Notebook(self)
         panel.pack(fill="both", expand=True)
         graph, log = ttk.Frame(panel), ttk.Frame(panel)
         panel.add(graph, text="Geçmiş grafikleri")
@@ -65,7 +71,7 @@ class TrackingTab(ttk.Frame):
         self.combo = ttk.Combobox(graph, textvariable=self.series_var, state="readonly")
         self.combo.pack(fill="x", pady=4)
         self.combo.bind("<<ComboboxSelected>>", self.select_series)
-        self.chart = tk.Canvas(graph, background="#fff", height=190, highlightthickness=0)
+        self.chart = tk.Canvas(graph, background="#fff", height=110, highlightthickness=0)
         self.chart.pack(fill="both", expand=True)
         self.chart.bind("<Configure>", lambda _: self.draw())
         self.point_table = self.table(graph, ("Dönem başlangıcı / tarama UTC", "Dönem bitişi", "Değer", "Kayıt UTC"), (260, 160, 120, 230))
@@ -73,14 +79,21 @@ class TrackingTab(ttk.Frame):
         self.after(250, self.poll)
         self.after(3000, self.tick)
 
+    def toggle_settings(self):
+        if self.settings_visible.get():
+            self.settings_frame.pack(fill="x", before=self.panel)
+        else:
+            self.settings_frame.pack_forget()
+
     @staticmethod
     def table(parent, cols, widths):
         frame = ttk.Frame(parent)
         frame.pack(fill="both", expand=True)
-        tree = ttk.Treeview(frame, columns=cols, show="headings", height=5)
+        tree = ttk.Treeview(frame, columns=cols, show="headings", height=3)
         for col, width in zip(cols, widths):
-            tree.heading(col, text=col)
-            tree.column(col, width=width, stretch=False)
+            anchor = "e" if col == "Değer" else "w"
+            tree.heading(col, text=col, anchor=anchor)
+            tree.column(col, width=width, stretch=False, anchor=anchor)
         vs = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
         hs = ttk.Scrollbar(frame, orient="horizontal", command=tree.xview)
         tree.configure(yscrollcommand=vs.set, xscrollcommand=hs.set)
@@ -203,6 +216,7 @@ class TrackingTab(ttk.Frame):
         db = self.database()
         self.stop = threading.Event()
         self.running = True
+        set_indeterminate(self.progress, True)
         self.app._set_busy(True)
         self.status.set(f"{profile['name']} · Teknik takip taraması sürüyor...")
         def worker():
@@ -220,6 +234,7 @@ class TrackingTab(ttk.Frame):
             pass
         else:
             self.running = False
+            set_indeterminate(self.progress, False)
             self.app._set_busy(False)
             self.alert.set(f"{profile['name']} · Takip: " + (f"{result[0]}/{result[1]} URL · {result[2]} istek · {result[3]['Yeni bulgu']} yeni, {result[3]['Artık gözlenmedi']} artık gözlenmiyor, {result[3]['HTTP değişti']} HTTP değişimi, {result[3]['Bilinmiyor']} bilinmiyor."
                                                            if result else f"Hata: {error}"))
@@ -287,6 +302,8 @@ class TrackingTab(ttk.Frame):
         if not self.available():
             return
         self.sample = True
+        self.settings_visible.set(False)
+        self.toggle_settings()
         rows = demo()
         metrics = {("GSC CSV · TEMSİLİ", rows[0]["url"], "tıklama"): [
                     ("2026-11-01", "2026-11-07", Decimal(1200), "TEMSİLİ"),
