@@ -528,8 +528,9 @@ https://developers.google.com/webmaster-tools/limits
 - Paket kabulü yalnız 1334×678 ve 840×650 pencerelerde, açık/koyu tema,
   grafik açık/kapalı, görünür tam tablo satırları, gerçek satır seçimi,
   ayrıntı içeriği ve grafik seçimiyle yapılacak. CI görsel kanıtı ayrı
-  PNG artifact olarak üretir; Pillow yalnız CI'da paket derlendikten
-  sonra kurulur, dağıtım bağımlılığı değildir.
+  PNG artifact olarak üretir; Pillow yalnız CI'da ayrı geçici dizine kurulur; paketlenmez.
+  CI ekran yöneticisi sınır koyarsa aynı tam istemci ölçüsünde
+  çerçevesiz test penceresi kullanılır; gerçek ölçü zorunlu doğrulanır.
 - Yerel mevcut çevrimdışı paketler: SiteHealth 17/17; diğer 110 başarılı,
   1 Tk ekran testi atlandı. Görsel kabul Windows CI'da gerçekleştirilecek;
   fiziksel kullanıcı ekranı ve Google hesabı bu teslimin kapsamı dışı.

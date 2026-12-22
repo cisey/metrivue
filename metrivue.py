@@ -22,11 +22,23 @@ def check_overview_layout(app, capture=None):
         return tree.winfo_height(), detail.winfo_height()
 
     app.open_section(app.overview_tab)
+    # Hosted Windows desktops can be smaller than the requested client size.
+    # Raise Tk's test-window max before geometry; never change production sizing.
+    app.maxsize(max(2000, app.winfo_screenwidth()), max(1200, app.winfo_screenheight()))
     overview = app.overview_tab
     for width, height in ((1334, 678), (840, 650)):
         app.geometry(f"{width}x{height}+0+0")
+        app.update_idletasks()
         app.update()
-        assert (app.winfo_width(), app.winfo_height()) == (width, height)
+        if (app.winfo_width(), app.winfo_height()) != (width, height):
+            # A constrained CI window manager can still cap decorated windows.
+            # Test the same exact Tk client area undecorated in that case.
+            app.overrideredirect(True)
+            app.geometry(f"{width}x{height}+0+0")
+            app.update_idletasks()
+            app.update()
+        assert (app.winfo_width(), app.winfo_height()) == (width, height), (
+            "client geometry", app.winfo_width(), app.winfo_height(), width, height)
         for theme in ("light", "dark"):
             app.ui_preferences["theme"] = theme
             app.apply_appearance()

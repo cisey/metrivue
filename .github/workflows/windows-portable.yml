@@ -31,6 +31,23 @@ jobs:
           architecture: 'x64'
       - name: Install build dependencies
         run: python -m pip install -r requirements.txt pyinstaller==6.11.1
+      - name: Two-size overview visual acceptance
+        shell: pwsh
+        run: |
+          python -m pip install --target "$env:RUNNER_TEMP/overview-deps" pillow==11.3.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $oldPath = $env:PYTHONPATH
+          $env:PYTHONPATH = "$env:RUNNER_TEMP/overview-deps"
+          try {
+            python -u tools/overview_visual_acceptance.py "$env:RUNNER_TEMP/overview-acceptance"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally { $env:PYTHONPATH = $oldPath }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Overview-visual-acceptance
+          path: ${{ runner.temp }}/overview-acceptance/
+          if-no-files-found: error
+          retention-days: 30
       - name: Build standalone folder
         shell: pwsh
         run: |
@@ -72,19 +89,6 @@ jobs:
           } finally { Pop-Location }
           Get-ChildItem dist/Metrivue -File -Recurse | Where-Object { $_.Name -match '^(token|client_secret|ayarlar|ui_settings|site_profiles)\.json$|\.sqlite3?$' } | Remove-Item -Force
           Get-ChildItem dist/Metrivue -Directory | Where-Object { $_.Name -in @('ciktilar', 'diagnostics') } | Remove-Item -Recurse -Force
-      - name: Two-size overview visual acceptance
-        shell: pwsh
-        run: |
-          python -m pip install pillow==11.3.0
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -u tools/overview_visual_acceptance.py "$env:RUNNER_TEMP/overview-acceptance"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Overview-visual-acceptance
-          path: ${{ runner.temp }}/overview-acceptance/
-          if-no-files-found: error
-          retention-days: 30
       - uses: actions/upload-artifact@v4
         id: upload
         with:
