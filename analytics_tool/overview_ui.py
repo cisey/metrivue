@@ -22,9 +22,8 @@ class OverviewTab(ttk.Frame):
         self.summary = tk.StringVar()
         self.filter = tk.StringVar(value="Tümü")
         self.query = tk.StringVar()
-        ttk.Label(self, text="Genel Bakış", font=("Segoe UI", 17, "bold")).pack(anchor="w")
         bar = ttk.Frame(self)
-        bar.pack(fill="x", pady=6)
+        bar.pack(fill="x", pady=(0, 4))
         ttk.Button(bar, text="Sonuçları birleştir", command=self.refresh,
                    style="Primary.TButton").pack(side="left", padx=(0, 6))
         ttk.Button(bar, text="Trafik kaybını incele", command=lambda: app.open_section(app.traffic_tab)).pack(side="left", padx=(0, 6))
@@ -105,12 +104,10 @@ class OverviewTab(ttk.Frame):
             self.comparison_charts.append(canvas)
         self.action_body.bind("<Configure>", self.resize_charts)
 
-        controls = ttk.Frame(actions)
-        controls.grid(row=2, column=0, sticky="ew", pady=3)
-        self.source_button = ttk.Button(controls, text="Kaynak sekmesine git", command=self.jump)
-        self.source_button.pack(side="left")
         detail_frame = ttk.Frame(actions)
-        detail_frame.grid(row=3, column=0, sticky="ew")
+        detail_frame.grid(row=2, column=0, sticky="ew", pady=(4, 0))
+        self.source_button = ttk.Button(detail_frame, text="Kaynak sekmesine git", command=self.jump)
+        self.source_button.pack(side="right", anchor="n", padx=(6, 0))
         self.detail = tk.Text(detail_frame, height=3, wrap="word", state="disabled")
         detail_scroll = ttk.Scrollbar(detail_frame, orient="vertical", command=self.detail.yview)
         self.detail.configure(yscrollcommand=detail_scroll.set)
@@ -323,7 +320,7 @@ class OverviewTab(ttk.Frame):
         for idx, row in matches[:300]:
             self.tree.insert("", "end", iid=str(idx), values=(LEVELS[row[0]], *row[1:4]),
                              tags=("high",) if row[0] == 3 else ())
-        self.status.set(f"{len(matches)}/{len(self.data['actions'])} eylem filtreye uyuyor; ekranda en fazla 300, raporda tümü. " + " Teknik bulgular kesin neden değildir.")
+        self.status.set(f"{len(matches)}/{len(self.data['actions'])} eylem · En fazla 300 ekranda; tümü raporda. Teknik bulgular kesin neden değildir.")
         if matches:
             self.tree.selection_set(str(matches[0][0]))
             self.select()

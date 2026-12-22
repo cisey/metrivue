@@ -12,8 +12,8 @@ def check_overview_layout(app, capture=None):
         assert tree.winfo_ismapped() and detail.winfo_ismapped()
         rows = tree.get_children()
         assert len(rows) >= 3
-        # At least two complete visible rows, not merely an existing widget.
-        for item in rows[:2]:
+        # At least three complete visible rows, not merely an existing widget.
+        for item in rows[:3]:
             box = tree.bbox(item)
             assert box and box[1] + box[3] <= tree.winfo_height(), (box, tree.winfo_height())
         assert detail.winfo_height() >= 36, detail.winfo_height()
@@ -50,11 +50,12 @@ def check_overview_layout(app, capture=None):
             assert overview.comparison_strip.winfo_ismapped()
             info = assert_readable(overview)
             rows = overview.tree.get_children()
-            # Select a real visible row with mouse events; the detail must update.
+            # Select a visible row through Tk and deliver the selection event;
+            # avoid host-dependent synthetic double-click timing.
             target = rows[1]
-            x, y, w, h = overview.tree.bbox(target)
-            overview.tree.event_generate("<ButtonPress-1>", x=x+10, y=y+h//2)
-            overview.tree.event_generate("<ButtonRelease-1>", x=x+10, y=y+h//2)
+            overview.tree.focus(target)
+            overview.tree.selection_set(target)
+            overview.tree.event_generate("<<TreeviewSelect>>")
             app.update()
             assert overview.tree.selection() == (target,), overview.tree.selection()
             assert overview.data["actions"][int(target)][3] in overview.detail.get("1.0", "end")

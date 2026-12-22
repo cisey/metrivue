@@ -1,6 +1,5 @@
-"""Capture actual Windows Tk windows for the two-size overview acceptance."""
+"""Capture actual Tk client areas on an adequately sized virtual display."""
 import base64
-import ctypes
 from pathlib import Path
 import sys
 
@@ -15,17 +14,17 @@ def main(destination):
     destination = Path(destination)
     destination.mkdir(parents=True, exist_ok=True)
     app = App()
-    user32 = ctypes.windll.user32
-    user32.GetAncestor.restype = ctypes.c_void_p
-    user32.GetAncestor.argtypes = [ctypes.c_void_p, ctypes.c_uint]
-
     def capture(root, name):
         root.update_idletasks()
         root.update()
-        hwnd = user32.GetAncestor(root.winfo_id(), 2)
-        shot = ImageGrab.grab(window=hwnd)
-        assert shot.width >= root.winfo_width() and shot.height >= root.winfo_height(), shot.size
-        assert shot.convert("RGB").getcolors(256) is None or len(shot.convert("RGB").getcolors(256)) > 10, "blank screenshot"
+        x, y = root.winfo_rootx(), root.winfo_rooty()
+        w, h = root.winfo_width(), root.winfo_height()
+        assert x >= 0 and y >= 0 and x+w <= root.winfo_screenwidth() and y+h <= root.winfo_screenheight(), (
+            "client not entirely on the capture display", x, y, w, h)
+        shot = ImageGrab.grab(bbox=(x, y, x+w, y+h))
+        assert shot.size == (w, h), shot.size
+        colors = shot.convert("RGB").getcolors(256)
+        assert colors is None or len(colors) > 10, "blank screenshot"
         path = destination / (name + ".png")
         shot.save(path)
         # Small log thumbnails let the reviewer inspect the actual window;

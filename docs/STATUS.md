@@ -526,12 +526,13 @@ https://developers.google.com/webmaster-tools/limits
   Panel kısa olduğunda tek grafik seçilir, yüksek panelde ikisi görünür.
   Rapor verileri, hesaplamalar ve diğer ekranlar değiştirilmedi.
 - Paket kabulü yalnız 1334×678 ve 840×650 pencerelerde, açık/koyu tema,
-  grafik açık/kapalı, görünür tam tablo satırları, gerçek satır seçimi,
-  ayrıntı içeriği ve grafik seçimiyle yapılacak. CI görsel kanıtı ayrı
-  PNG artifact olarak üretir; Pillow yalnız CI'da ayrı geçici dizine kurulur; paketlenmez.
+  grafik açık/kapalı, en az üç tam görünür tablo satırı, Tk satır seçimi,
+  ayrıntı içeriği ve grafik seçimiyle yapılacak. CI görsel kanıtı 1600×900 Linux Xvfb ekranındaki tam istemci
+  görüntülerinden ayrı PNG artifact olarak üretilir; Pillow yalnız görsel
+  işte kullanılır, Windows paketine eklenmez.
   CI ekran yöneticisi sınır koyarsa aynı tam istemci ölçüsünde
   çerçevesiz test penceresi kullanılır; gerçek ölçü zorunlu doğrulanır.
 - Yerel mevcut çevrimdışı paketler: SiteHealth 17/17; diğer 110 başarılı,
-  1 Tk ekran testi atlandı. Görsel kabul Windows CI'da gerçekleştirilecek;
+  1 Tk ekran testi atlandı. Windows CI iki boyutu işlevsel doğrulayacak, tam görsel kabul Xvfb üzerinde yapılacak;
   fiziksel kullanıcı ekranı ve Google hesabı bu teslimin kapsamı dışı.
   Main dalı değişmedi.
