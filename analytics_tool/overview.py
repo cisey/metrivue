@@ -6,6 +6,8 @@ import re
 from pathlib import Path
 from uuid import uuid4
 
+from SiteHealth import TLS_CONTEXT_HINT, display_finding
+
 from .page_analysis import row_values, within_site, number
 from .technical import scoped
 from .traffic_loss import FIELDS, display_value
@@ -271,10 +273,14 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
                 action(cross["severity"], "AdSense kimlik kontrolü", health["url"],
                        f"Profil: {cross['expected']} · HTML: {cross['html']} ({cross['html_ids']}) · ads.txt: {cross['ads']} ({cross['ads_ids']})",
                        "Yayıncı kimliklerini ve yetkili satıcıları kontrol edin. Çoklu yayıncı veya JS yüklemesi mümkün; kesin gelir kaybı değildir.", caption)
+        tls_hint_present = ("info", TLS_CONTEXT_HINT) in health["findings"]
         for level, msg in health["findings"]:
             if level in ("bad", "warn"):
-                action(2 if level == "bad" else 1, "Site Sağlığı", health["url"], msg,
-                       "Yerel SiteHealth bulgusunu doğrula; sezgisel politika bulgusu Google kararı değildir.", caption)
+                advice = "Yerel SiteHealth bulgusunu doğrula; sezgisel politika bulgusu Google kararı değildir."
+                if tls_hint_present and msg.startswith(("✖ TLS verification failed on this connection:",
+                                                       "✖ SSL certificate invalid:", "✖ Could not open page:")):
+                    advice = display_finding(TLS_CONTEXT_HINT, "tr")
+                action(2 if level == "bad" else 1, "Site Sağlığı", health["url"], msg, advice, caption)
     else:
         sources.append(("Site Sağlığı", "Seçili host için denetim yok."))
 

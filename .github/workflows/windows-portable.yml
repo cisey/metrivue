@@ -159,5 +159,5 @@ jobs:
           gh release create "$tag" Metrivue-Windows-x64.zip SHA256SUMS.txt \
             --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "Metrivue Windows x64 — Pilot (${GITHUB_SHA:0:7})" \
-            --notes "MV-12: Genel Bakış grafik paneli yatayda açılıp kapanır; öncelikli eylemler ve seçili bulgu ayrıntıları ayrı dikey alanlarda kalır. ZIP tamamını çıkarın, Metrivue.exe açın; _internal klasörünü koruyun. Gerçek kullanıcı ve Google metrik kabulü bekliyor. Ana dala birleştirilmedi."
+            --notes "Site Sağlığı, Trafik, Gelir, Takip ve Genel Bakış; dört çapraz kaynak analizi, yerel veri aktarımı, rapor hizalaması ve TLS teşhis açıklaması. ZIP tamamını çıkarın, Metrivue.exe açın; _internal klasörünü koruyun. Python kurulumu gerekmez. Gerçek kullanıcı, Windows cihazı ve Google metrik kabulü bekliyor. Ana dala birleştirilmedi."
           gh release view "$tag" --json url,isPrerelease,assets

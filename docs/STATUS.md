@@ -650,3 +650,18 @@ https://developers.google.com/webmaster-tools/limits
   kabulüne sıralama rengi ve İngilizce rapor gösterimi eklendi.
 - PILOT.md başına gerçek cihazda izlenecek, henüz tamamlanmamış
   öncelik listesi eklendi. Windows paketi üretilmedi, main değişmedi.
+
+## Dot son paketleme denetimi / MV-13
+
+- Bağımsız Dot raporu, f676f5c üzerinde paketlemeyi engelleyen doğrulanmış
+  hata bulmadı. 14 odaklı testi ve gerçek Linux Tk kontrollerini bildirdi;
+  CI 51158023690 Linux görsel kabulü başarılı, Windows derleme atlandı.
+- MV-13 için ayrı TLS sorgusundaki kesin "SSL certificate invalid" ifadesi
+  bağlantıya özgü doğrulama başarısızlığına çevrildi. Genel Bakış eylem
+  ayrıntısında yerel güven deposu/ağ/site zinciri olasılığı ve doğrulamanın
+  atlanmadığı belirtilir. TLS ayarları değiştirilmedi.
+- Hedefli paket öncesi testler 5/5; SiteHealth 17/17; diğer paket 141 test
+  (140 başarılı, 1 yerel ekran gerektiren test atlandı).
+- Kullanıcının isteğiyle Windows pilot derlemesi ve prerelease tetiklenecek;
+  gerçek Windows cihazı, Google hesabı ve geçmiş kabulü hâlâ bekliyor.
+  Main birleştirilmedi. Yeni genel denetim veya özellik eklenmedi.

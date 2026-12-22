@@ -56,3 +56,25 @@ class ReportPolishTests(unittest.TestCase):
         with patch("SiteHealth.fetch", side_effect=OSError("connection timeout")):
             findings = SiteHealth.run_check("https://example.com")
         self.assertNotIn(("info", SiteHealth.TLS_CONTEXT_HINT), findings)
+
+
+    def test_separate_tls_probe_and_overview_context(self):
+        from test_sitehealth import _article_html, _make_fetch_response
+        from analytics_tool.overview import build
+        from analytics_tool.integration import scan_snapshot
+        from analytics_tool.site_profiles import make_profile
+        url = "https://example.com/"
+        def fetch(target, timeout=20):
+            body = "User-agent: *\nAllow: /" if target.endswith("/robots.txt") else _article_html()
+            return dict(_make_fetch_response(body, target), status=200)
+        with patch("SiteHealth.fetch", side_effect=fetch), patch("SiteHealth.check_ssl", return_value={
+            "ok": False, "error": "certificate verification failed: unable to get local issuer certificate"
+        }):
+            findings = SiteHealth.run_check(url, mode="general")
+        self.assertFalse(any("SSL certificate invalid" in msg for _, msg in findings))
+        self.assertIn(("info", SiteHealth.TLS_CONTEXT_HINT), findings)
+        self.assertTrue(any(msg.startswith("✖ TLS verification failed on this connection:") for _, msg in findings))
+        report = build(make_profile("Example", url), health=scan_snapshot(url, "general", findings))
+        action = next(row for row in report["actions"] if row[3].startswith("✖ TLS verification failed"))
+        self.assertIn("site hatası kesinleşmedi", action[4])
+        self.assertIn("Doğrulama atlanmadı", action[4])

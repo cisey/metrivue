@@ -521,7 +521,7 @@ def check(url, emit, mode="auto", evidence=None):
         if not ssl_info["ok"]:
             err = ssl_info.get("error", "unknown error")
             if "certificate verification failed" in err:
-                emit("bad", "✖ SSL certificate invalid: " + err)
+                emit("bad", "✖ TLS verification failed on this connection: " + err)
                 emit("info", TLS_CONTEXT_HINT)
             else:
                 emit("warn", "SSL certificate could not be read: " + err)
@@ -1115,7 +1115,7 @@ _HEALTH_PATTERNS = (
     (r"Mode: (.*)", r"Mod: \1"),
     (r"✖ Could not open page: (.*)", r"✖ Sayfa açılamadı: \1"),
     (r"✖ Unexpected error: (.*)", r"✖ Beklenmeyen hata: \1"),
-    (r"✖ SSL certificate invalid: (.*)", r"✖ SSL sertifikası doğrulanamadı: \1"),
+    (r"✖ (?:SSL certificate invalid|TLS verification failed on this connection): (.*)", r"✖ Bu bağlantıda TLS doğrulaması başarısız: \1"),
     (r"SSL certificate could not be read: (.*)", r"SSL sertifikası okunamadı: \1"),
     (r"SSL certificate valid until (.*?) \((\d+) days left\)", r"SSL sertifikası \1 tarihine kadar geçerli (\2 gün kaldı)"),
     (r"SSL issued to: (.*?); issuer: (.*)", r"SSL sahibi: \1; sağlayıcı: \2"),
