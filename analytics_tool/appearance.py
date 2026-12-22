@@ -254,27 +254,27 @@ def apply_palette(root, theme):
                     font=("Segoe UI", 19, "bold"))
     style.configure("BrandMuted.TLabel", background=p["header"], foreground=p["muted"])
     style.configure("Primary.TButton", foreground=p["on_primary"], background=p["primary"],
-                    font=("Segoe UI", 10, "bold"), padding=(12, 6))
+                    font=("Segoe UI", 10, "bold"), padding=(12, 5))
     style.map("Primary.TButton", foreground=[("disabled", p["muted"]), ("!disabled", p["on_primary"])])
     style.configure("TFrame", background=p["bg"])
     style.configure("TLabel", background=p["bg"], foreground=p["text"])
     style.configure("Muted.TLabel", foreground=p["muted"])
     style.configure("Alert.TLabel", foreground=p["warn"])
-    style.configure("TButton", background=p["surface"], foreground=p["text"], padding=(10, 5))
+    style.configure("TButton", background=p["surface"], foreground=p["text"], padding=(10, 4))
     style.map("TButton", background=[("active", p["selected"])], foreground=[("disabled", p["disabled"]), ("active", p["selected_text"])])
     for name in ("TEntry", "TCombobox"):
         style.configure(name, fieldbackground=p["surface"], foreground=p["text"], insertcolor=p["text"],
-                        bordercolor=p["border"], padding=(6, 4), insertwidth=2, selectbackground=p["selected"], selectforeground=p["selected_text"])
+                        bordercolor=p["border"], padding=(6, 3), insertwidth=2, selectbackground=p["selected"], selectforeground=p["selected_text"])
         style.map(name, fieldbackground=[("readonly", p["surface"]), ("disabled", p["bg"])],
                   foreground=[("disabled", p["disabled"]), ("readonly", p["text"])])
-    style.configure("TNotebook", background=p["bg"], borderwidth=0, tabmargins=(0, 2, 0, 6))
-    style.configure("TNotebook.Tab", padding=(14, 8), background=p["bg"], foreground=p["muted"])
+    style.configure("TNotebook", background=p["bg"], borderwidth=0, tabmargins=(0, 2, 0, 3))
+    style.configure("TNotebook.Tab", padding=(14, 5), background=p["bg"], foreground=p["muted"])
     style.map("TNotebook.Tab", background=[("selected", p["selected"]), ("active", p["selected"])],
               foreground=[("selected", p["selected_text"]), ("active", p["selected_text"])])
-    style.configure("Shell.TNotebook.Tab", font=("Segoe UI", 11, "bold"), padding=(20, 10))
-    style.configure("Treeview", borderwidth=0, relief="flat", background=p["surface"], fieldbackground=p["surface"], foreground=p["text"], rowheight=28)
+    style.configure("Shell.TNotebook.Tab", font=("Segoe UI", 11, "bold"), padding=(20, 7))
+    style.configure("Treeview", borderwidth=0, relief="flat", background=p["surface"], fieldbackground=p["surface"], foreground=p["text"], rowheight=26)
     style.map("Treeview", background=[("selected", p["selected"])], foreground=[("selected", p["selected_text"])])
-    style.configure("Treeview.Heading", background=p["bg"], foreground=p["muted"], relief="flat", padding=(8, 7), font=("Segoe UI", 10, "bold"))
+    style.configure("Treeview.Heading", background=p["bg"], foreground=p["muted"], relief="flat", padding=(8, 5), font=("Segoe UI", 10, "bold"))
     style.map("Treeview.Heading", background=[("active", p["selected"])])
     style.configure("TProgressbar", background=p["accent"], troughcolor=p["surface"], borderwidth=0, thickness=6)
     for orient in ("Vertical", "Horizontal"):
@@ -283,8 +283,8 @@ def apply_palette(root, theme):
         style.map(orient + ".TScrollbar", background=[("active", p["muted"])])
     style.configure("TLabelframe", borderwidth=1, relief="solid")
     for name in ("TCheckbutton", "TRadiobutton", "Health.TRadiobutton"):
-        style.configure(name, background=p["bg"], foreground=p["text"])
-        style.map(name, background=[("active", p["bg"])], foreground=[("disabled", p["disabled"]), ("active", p["text"])])
+        style.configure(name, background=p["bg"], foreground=p["text"], indicatorbackground=p["surface"], indicatorforeground=p["accent"])
+        style.map(name, background=[("active", p["bg"])], foreground=[("disabled", p["disabled"]), ("active", p["text"])], indicatorbackground=[("selected", p["accent"]), ("!selected", p["surface"])])
     root.option_add("*TCombobox*Listbox.background", p["surface"])
     root.option_add("*TCombobox*Listbox.foreground", p["text"])
     root.option_add("*TCombobox*Listbox.selectBackground", p["selected"])
