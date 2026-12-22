@@ -4,7 +4,7 @@ import queue
 import threading
 from pathlib import Path
 import tkinter as tk
-from tkinter import ttk, filedialog
+from tkinter import ttk, filedialog, messagebox
 
 from .config import OUT
 from .layout import wrapped_label, result_split, set_indeterminate
@@ -86,6 +86,8 @@ class TrafficLossTab(ttk.Frame):
         self.scan_button.pack(side="left")
         self.index_button = ttk.Button(actions, text="Google dizin durumu", command=self.index, state="disabled")
         self.index_button.pack(side="left", padx=6)
+        ttk.Button(actions, text="Bilgi", command=lambda: messagebox.showinfo(
+            "Kapsam ve dönem", self.loaded_notice or SCOPE_NOTICE, parent=self)).pack(side="right")
         self.progress = ttk.Progressbar(self, mode="determinate", value=0)
         self.progress.pack(fill="x", pady=(0, 3))
         wrapped_label(self, textvariable=self.status).pack(fill="x", anchor="w", pady=2)
@@ -249,7 +251,7 @@ class TrafficLossTab(ttk.Frame):
                 self.tree.selection_set(self.tree.get_children()[0])
         prop, dates = self.loaded_scope
         self.status.set(("TEMSİLİ veri. " if self.sample else "") + f"{prop} · {dates[0]}–{dates[1]} / {dates[2]}–{dates[3]} · "
-                        + str(len(self.rows)) + " URL. " + self.loaded_notice)
+                        + str(len(self.rows)) + " URL · Eksikler bilinmiyor; kapsam: Bilgi.")
         if self.first:
             self.tree.selection_set(first_item)
             self.tree.see(first_item)
