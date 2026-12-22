@@ -517,3 +517,20 @@ https://developers.google.com/webmaster-tools/limits
   Windows paket kontrolüne 840x650 grafik seçimi eklendi. Fiziksel Windows
   1366x768/%125 görsel kabul, gerçek Google değer karşılaştırması ve gerçek
   geçmiş akışı henüz doğrulanmadı. Main birleştirmesi yok.
+
+## 2026-12-22 — MV-12: Genel Bakış yükseklik düzeltmesi
+
+- Grafikler artık tabloyla aynı yatay satırda, ayrı açılıp kapanabilen
+  bir panelde. Tablo satırı genişler, seçili bulgu ayrıntısı ve kaynak
+  düğmesi bağımsız dikey satırlarda kalır; ayrıntı kaydırılabilir.
+  Panel kısa olduğunda tek grafik seçilir, yüksek panelde ikisi görünür.
+  Rapor verileri, hesaplamalar ve diğer ekranlar değiştirilmedi.
+- Paket kabulü yalnız 1334×678 ve 840×650 pencerelerde, açık/koyu tema,
+  grafik açık/kapalı, görünür tam tablo satırları, gerçek satır seçimi,
+  ayrıntı içeriği ve grafik seçimiyle yapılacak. CI görsel kanıtı ayrı
+  PNG artifact olarak üretir; Pillow yalnız CI'da paket derlendikten
+  sonra kurulur, dağıtım bağımlılığı değildir.
+- Yerel mevcut çevrimdışı paketler: SiteHealth 17/17; diğer 110 başarılı,
+  1 Tk ekran testi atlandı. Görsel kabul Windows CI'da gerçekleştirilecek;
+  fiziksel kullanıcı ekranı ve Google hesabı bu teslimin kapsamı dışı.
+  Main dalı değişmedi.

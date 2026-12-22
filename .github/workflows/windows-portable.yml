@@ -72,6 +72,19 @@ jobs:
           } finally { Pop-Location }
           Get-ChildItem dist/Metrivue -File -Recurse | Where-Object { $_.Name -match '^(token|client_secret|ayarlar|ui_settings|site_profiles)\.json$|\.sqlite3?$' } | Remove-Item -Force
           Get-ChildItem dist/Metrivue -Directory | Where-Object { $_.Name -in @('ciktilar', 'diagnostics') } | Remove-Item -Recurse -Force
+      - name: Two-size overview visual acceptance
+        shell: pwsh
+        run: |
+          python -m pip install pillow==11.3.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -u tools/overview_visual_acceptance.py "$env:RUNNER_TEMP/overview-acceptance"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Overview-visual-acceptance
+          path: ${{ runner.temp }}/overview-acceptance/
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         id: upload
         with:
@@ -128,5 +141,5 @@ jobs:
           gh release create "$tag" Metrivue-Windows-x64.zip SHA256SUMS.txt \
             --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "Metrivue Windows x64 — Pilot (${GITHUB_SHA:0:7})" \
-            --notes "İkinci bağımsız denetim düzeltmeleri: GA4 eksik dönem uyarısı, tekil URL kanıtı birleşik raporda, güncel AdSense koruması, güncel metrik kapsamı ve dar ekran düzeni. ZIP tamamını çıkarın, Metrivue.exe açın; _internal klasörünü koruyun. Gerçek kullanıcı ve Google metrik kabulü bekliyor. Ana dala birleştirilmedi."
+            --notes "MV-12: Genel Bakış grafik paneli yatayda açılıp kapanır; öncelikli eylemler ve seçili bulgu ayrıntıları ayrı dikey alanlarda kalır. ZIP tamamını çıkarın, Metrivue.exe açın; _internal klasörünü koruyun. Gerçek kullanıcı ve Google metrik kabulü bekliyor. Ana dala birleştirilmedi."
           gh release view "$tag" --json url,isPrerelease,assets

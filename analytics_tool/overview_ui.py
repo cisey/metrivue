@@ -42,23 +42,17 @@ class OverviewTab(ttk.Frame):
         self.guide = ttk.Label(self, text="1. Üstten site seçin · 2. Trafik kaybında iki dönemi getirin · 3. Kayıp URL’yi denetleyin · 4. Sonuçları birleştirin",
                                style="Muted.TLabel", wraplength=700)
         self.guide.pack(fill="x", pady=(0, 4))
-        self.summary_label = ttk.Label(self, textvariable=self.summary, font=("Segoe UI", 12, "bold"), wraplength=700)
-        self.summary_label.pack(fill="x")
+        summary_bar = ttk.Frame(self)
+        summary_bar.pack(fill="x")
+        self.chart_visible = tk.BooleanVar(value=True)
+        self.chart_toggle = ttk.Checkbutton(summary_bar, text="Dönem grafikleri",
+                                            variable=self.chart_visible, command=self.layout_charts,
+                                            state="disabled")
+        self.chart_toggle.pack(side="right", padx=(8, 0))
+        self.summary_label = ttk.Label(summary_bar, textvariable=self.summary, font=("Segoe UI", 12, "bold"), wraplength=700)
+        self.summary_label.pack(side="left", fill="x", expand=True)
         self.status_label = ttk.Label(self, textvariable=self.status, wraplength=700)
         self.status_label.pack(fill="x", pady=4)
-        self.comparison_strip = ttk.Frame(self)
-        self.chart_choice = tk.IntVar(value=0)
-        self.chart_picker = ttk.Frame(self.comparison_strip)
-        for i, label in enumerate(("Search Console", "AdSense")):
-            ttk.Radiobutton(self.chart_picker, text=label, variable=self.chart_choice, value=i,
-                            command=self.layout_charts).pack(side="left", padx=6)
-        self.comparison_charts = []
-        self.compact_charts = None
-        for i in range(2):
-            canvas = tk.Canvas(self.comparison_strip, height=158, width=280, highlightthickness=0)
-            self.comparison_strip.columnconfigure(i, weight=1, uniform="comparison")
-            canvas.bind("<Configure>", lambda _: self.draw_comparisons())
-            self.comparison_charts.append(canvas)
         self.bind("<Configure>", self.resize_overview)
         self.notebook = notebook = ttk.Notebook(self)
         notebook.pack(fill="both", expand=True)
@@ -68,27 +62,56 @@ class OverviewTab(ttk.Frame):
         notebook.add(actions, text="Öncelikli eylemler")
         notebook.add(sources, text="Kaynaklar ve dönemler")
         notebook.add(library, text="Rapor kütüphanesi")
+        self.actions_tab = actions
+        actions.columnconfigure(0, weight=1)
+        actions.rowconfigure(1, weight=1)
         filters = ttk.Frame(actions)
-        filters.pack(fill="x", pady=4)
+        filters.grid(row=0, column=0, sticky="ew", pady=4)
         ttk.Label(filters, text="Göster").pack(side="left")
         combo = ttk.Combobox(filters, textvariable=self.filter, state="readonly", width=24,
                              values=("Tümü", "Yüksek", "İncele", "Fırsat / kontrol", "GSC CTR fırsatı", "AdSense", "Trafik kaybı"))
         combo.pack(side="left", padx=5)
         combo.bind("<<ComboboxSelected>>", lambda _: self.render_actions())
         ttk.Label(filters, text="URL / bulgu ara").pack(side="left")
-        ttk.Entry(filters, textvariable=self.query, width=35).pack(side="left", padx=5)
+        ttk.Entry(filters, textvariable=self.query, width=25).pack(side="left", padx=5, fill="x", expand=True)
         self.query.trace_add("write", lambda *_: self.render_actions())
-        table = ttk.Frame(actions)
-        table.pack(fill="both", expand=True)
+
+        # The chart panel competes only for horizontal space. The table and
+        # detail have independent rows and remain usable with charts expanded.
+        self.action_body = ttk.Frame(actions)
+        self.action_body.grid(row=1, column=0, sticky="nsew")
+        self.action_body.rowconfigure(0, weight=1)
+        self.action_body.columnconfigure(0, weight=1)
+        table = ttk.Frame(self.action_body)
+        table.grid(row=0, column=0, sticky="nsew")
         self.tree = self.table(table, ("Öncelik", "Kaynak", "URL", "Kanıt"), (130, 165, 360, 560))
+        self.tree.configure(height=3)
         self.tree.tag_configure("high", foreground="#b42318")
         self.tree.bind("<<TreeviewSelect>>", self.select)
+
+        self.comparison_strip = ttk.Frame(self.action_body, width=340)
+        self.comparison_strip.grid_propagate(False)
+        self.comparison_strip.columnconfigure(0, weight=1)
+        self.chart_choice = tk.IntVar(value=0)
+        self.chart_picker = ttk.Frame(self.comparison_strip)
+        for i, label in enumerate(("Search Console", "AdSense")):
+            ttk.Radiobutton(self.chart_picker, text=label, variable=self.chart_choice, value=i,
+                            command=self.layout_charts).pack(side="left", padx=6)
+        self.comparison_charts = []
+        self.compact_charts = None
+        for i in range(2):
+            canvas = tk.Canvas(self.comparison_strip, height=158, width=280, highlightthickness=0)
+            canvas.bind("<Configure>", lambda _: self.draw_comparisons())
+            self.comparison_charts.append(canvas)
+        self.action_body.bind("<Configure>", self.resize_charts)
+
         controls = ttk.Frame(actions)
-        controls.pack(fill="x", pady=3)
-        ttk.Button(controls, text="Kaynak sekmesine git", command=self.jump).pack(side="left")
+        controls.grid(row=2, column=0, sticky="ew", pady=3)
+        self.source_button = ttk.Button(controls, text="Kaynak sekmesine git", command=self.jump)
+        self.source_button.pack(side="left")
         detail_frame = ttk.Frame(actions)
-        detail_frame.pack(fill="x")
-        self.detail = tk.Text(detail_frame, height=4, wrap="word", state="disabled")
+        detail_frame.grid(row=3, column=0, sticky="ew")
+        self.detail = tk.Text(detail_frame, height=3, wrap="word", state="disabled")
         detail_scroll = ttk.Scrollbar(detail_frame, orient="vertical", command=self.detail.yview)
         self.detail.configure(yscrollcommand=detail_scroll.set)
         detail_scroll.pack(side="right", fill="y")
@@ -112,23 +135,38 @@ class OverviewTab(ttk.Frame):
     def resize_overview(self, event):
         if event.widget is not self:
             return
-        for label in (self.guide, self.summary_label, self.status_label):
+        for label in (self.guide, self.status_label):
             label.configure(wraplength=max(240, event.width - 32))
-        compact = event.width < 900
+        self.summary_label.configure(wraplength=max(240, event.width - 205))
+        self.comparison_strip.configure(width=360 if event.width >= 1050 else 290)
+        self.resize_charts()
+
+    def resize_charts(self, event=None):
+        # Both charts fit vertically only when there is sufficient room;
+        # otherwise the existing selector gives each chart the full panel.
+        compact = self.action_body.winfo_height() < 340 or self.winfo_width() < 900
         if compact != self.compact_charts:
             self.compact_charts = compact
             self.layout_charts()
 
     def layout_charts(self):
+        if not self.data or not self.data.get("comparisons") or not self.chart_visible.get():
+            self.comparison_strip.grid_remove()
+            return
+        self.comparison_strip.grid(row=0, column=1, sticky="ns", padx=(8, 0))
         for canvas in self.comparison_charts:
             canvas.grid_remove()
+        for row in (0, 1, 2):
+            self.comparison_strip.rowconfigure(row, weight=0)
         if self.compact_charts:
-            self.chart_picker.grid(row=0, column=0, columnspan=2, sticky="w")
-            self.comparison_charts[self.chart_choice.get()].grid(row=1, column=0, columnspan=2, sticky="ew")
+            self.chart_picker.grid(row=0, column=0, sticky="ew")
+            self.comparison_strip.rowconfigure(1, weight=1)
+            self.comparison_charts[self.chart_choice.get()].grid(row=1, column=0, sticky="nsew")
         else:
             self.chart_picker.grid_remove()
             for i, canvas in enumerate(self.comparison_charts):
-                canvas.grid(row=0, column=i, columnspan=1, sticky="ew", padx=(0, 6) if i == 0 else 0)
+                self.comparison_strip.rowconfigure(i, weight=1)
+                canvas.grid(row=i, column=0, sticky="nsew", pady=(0, 6) if i == 0 else 0)
         self.draw_comparisons()
 
     @staticmethod
@@ -155,8 +193,9 @@ class OverviewTab(ttk.Frame):
 
     def reset(self):
         self.data = None
-        self.comparison_strip.pack_forget()
-        self.guide.pack(fill="x", pady=(0, 4), before=self.summary_label)
+        self.comparison_strip.grid_remove()
+        self.chart_toggle.configure(state="disabled")
+        self.guide.pack(fill="x", pady=(0, 4), before=self.summary_label.master)
         self.tree.delete(*self.tree.get_children())
         self.source_tree.delete(*self.source_tree.get_children())
         self.source_detail.set("")
@@ -215,7 +254,7 @@ class OverviewTab(ttk.Frame):
         if data["actions"] or data.get("comparisons"):
             self.guide.pack_forget()
         if data.get("comparisons"):
-            self.comparison_strip.pack(fill="x", before=self.notebook, pady=(0, 5))
+            self.chart_toggle.configure(state="normal")
             self.layout_charts()
         counts = {n: sum(row[0] == n for row in data["actions"]) for n in (3, 2, 1)}
         self.summary.set(("TEMSİLİ · " if data["sample"] else "") + data["profile"] +
@@ -237,6 +276,7 @@ class OverviewTab(ttk.Frame):
             canvas.delete("all")
             canvas.configure(background=palette["surface"])
             width = max(canvas.winfo_width(), 280)
+            height = canvas.winfo_height()
             canvas.create_text(12, 9, text=self.app.tr(title), anchor="nw", fill=palette["text"],
                                font=("Segoe UI", 11, "bold"))
             m = by_title.get(title)
@@ -259,7 +299,8 @@ class OverviewTab(ttk.Frame):
             color = palette["bad"] if delta is not None and delta < 0 else palette["good"] if delta is not None and delta > 0 else palette["muted"]
             canvas.create_text(12, 91, text=f'{self.app.tr("Fark")}: {metric_value(m, "delta")} · {metric_value(m, "percent")}',
                                anchor="nw", fill=color, font=("Segoe UI", 10, "bold"))
-            canvas.create_text(12, 111, text=m["note"], anchor="nw", width=width-24, fill=palette["muted"], font=("Segoe UI", 8))
+            if height >= 145:
+                canvas.create_text(12, 111, text=m["note"], anchor="nw", width=width-24, fill=palette["muted"], font=("Segoe UI", 8))
             # Long notes remain accessible in the report and source panel.
     def render_actions(self):
         if not self.data:

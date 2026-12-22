@@ -51,6 +51,7 @@ def write_preferences(path, values):
 
 # UI text only. Existing exports, metric names, API keys, and dynamic evidence stay intact.
 EN = {
+    "Dönem grafikleri": "Period charts",
     "Rapor işlemleri": "Report actions",
     "1. Üstten site seçin · 2. Trafik kaybında iki dönemi getirin · 3. Kayıp URL’yi denetleyin · 4. Sonuçları birleştirin": "1. Select a site · 2. Compare traffic periods · 3. Inspect a lost URL · 4. Combine results",
     "Search Console · eşleşen URL'ler": "Search Console · matched URLs",

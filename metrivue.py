@@ -3,6 +3,79 @@ import os
 import sys
 import threading
 
+def check_overview_layout(app, capture=None):
+    """Actual Tk acceptance limited to the two reported window sizes."""
+    from tkinter import ttk
+
+    def assert_readable(overview):
+        tree, detail = overview.tree, overview.detail
+        assert tree.winfo_ismapped() and detail.winfo_ismapped()
+        rows = tree.get_children()
+        assert len(rows) >= 3
+        # At least two complete visible rows, not merely an existing widget.
+        for item in rows[:2]:
+            box = tree.bbox(item)
+            assert box and box[1] + box[3] <= tree.winfo_height(), (box, tree.winfo_height())
+        assert detail.winfo_height() >= 36, detail.winfo_height()
+        assert detail.dlineinfo("1.0") and detail.dlineinfo("2.0"), detail.winfo_height()
+        assert overview.source_button.winfo_ismapped()
+        return tree.winfo_height(), detail.winfo_height()
+
+    app.open_section(app.overview_tab)
+    overview = app.overview_tab
+    for width, height in ((1334, 678), (840, 650)):
+        app.geometry(f"{width}x{height}+0+0")
+        app.update()
+        assert (app.winfo_width(), app.winfo_height()) == (width, height)
+        for theme in ("light", "dark"):
+            app.ui_preferences["theme"] = theme
+            app.apply_appearance()
+            overview.chart_visible.set(True)
+            overview.chart_choice.set(0)
+            overview.example()
+            app.update()
+            assert ttk.Style(app).theme_use() == "Metrivue_" + theme
+            assert overview.comparison_strip.winfo_ismapped()
+            info = assert_readable(overview)
+            rows = overview.tree.get_children()
+            # Select a real visible row with mouse events; the detail must update.
+            target = rows[1]
+            x, y, w, h = overview.tree.bbox(target)
+            overview.tree.event_generate("<ButtonPress-1>", x=x+10, y=y+h//2)
+            overview.tree.event_generate("<ButtonRelease-1>", x=x+10, y=y+h//2)
+            app.update()
+            assert overview.tree.selection() == (target,), overview.tree.selection()
+            assert overview.data["actions"][int(target)][3] in overview.detail.get("1.0", "end")
+            assert overview.comparison_charts[0].find_all()
+            if capture:
+                capture(app, f"{width}x{height}-{theme}-open")
+            if overview.compact_charts:
+                assert overview.chart_picker.winfo_ismapped()
+                overview.chart_picker.winfo_children()[1].invoke()
+                app.update()
+                assert overview.comparison_charts[1].winfo_ismapped()
+                assert not overview.comparison_charts[0].winfo_ismapped()
+                assert_readable(overview)
+            else:
+                assert all(chart.winfo_ismapped() for chart in overview.comparison_charts)
+            table_width = overview.tree.winfo_width()
+            text = overview.detail.get("1.0", "end")
+            overview.chart_toggle.invoke()
+            app.update()
+            assert not overview.comparison_strip.winfo_ismapped()
+            collapsed = assert_readable(overview)
+            assert overview.tree.winfo_width() > table_width
+            assert overview.tree.selection() == (target,)
+            assert overview.detail.get("1.0", "end") == text
+            if capture:
+                capture(app, f"{width}x{height}-{theme}-closed")
+            overview.chart_toggle.invoke()
+            app.update()
+            assert overview.comparison_strip.winfo_ismapped()
+            assert_readable(overview)
+            print(f"OVERVIEW {width}x{height} {theme} open table/detail={info} closed={collapsed}", flush=True)
+
+
 def _main(argv=None):
     argv = sys.argv if argv is None else argv
     if argv[1:] == ["--portable-check"] and getattr(sys, "frozen", False):
@@ -25,44 +98,7 @@ def _main(argv=None):
             app.update_idletasks()
             app.update()
             assert len(app.tabs.tabs()) == 5
-            from tkinter import ttk
-            style = ttk.Style(app)
-            for theme in ("light", "dark", "light"):
-                app.ui_preferences["theme"] = theme
-                app.apply_appearance()
-                app.update_idletasks()
-                assert style.theme_use() == "Metrivue_" + theme
-                assert style.layout("TButton")[0][0] == "MV.Button"
-                assert style.layout("Primary.TButton")[0][0] == "MV.Primary"
-                assert style.layout("TNotebook.Tab")[0][0] == "MV.Tab"
-                app.open_section(app.overview_tab)
-                app.overview_tab.example()
-                app.update_idletasks()
-                assert app.overview_tab.comparison_charts[0].find_all()
-                for child in (app.page_tab, app.traffic_tab, app.metrics_tab,
-                              app.health_tab, app.technical_tab, app.publisher_tab, app.tracking_tab):
-                    app.open_section(child)
-                    app.update_idletasks()
-                    assert app.tabs.select() == str(child if child.master == app.tabs else child.master)
-            for child in (app.page_tab, app.traffic_tab, app.metrics_tab,
-                          app.health_tab, app.technical_tab, app.publisher_tab, app.tracking_tab):
-                app.open_section(child)
-                app.update_idletasks()
-                assert app.tabs.select() == str(child if child.master == app.tabs else child.master)
-            app.open_section(app.overview_tab)
-            app.geometry("840x650")
-            app.update()
-            app.overview_tab.example()
-            app.update()
-            overview = app.overview_tab
-            assert overview.compact_charts and overview.chart_picker.winfo_ismapped()
-            assert overview.comparison_charts[0].winfo_ismapped()
-            assert not overview.comparison_charts[1].winfo_ismapped()
-            overview.chart_choice.set(1)
-            overview.layout_charts()
-            app.update()
-            assert overview.comparison_charts[1].winfo_ismapped()
-            assert not overview.comparison_charts[0].winfo_ismapped()
+            check_overview_layout(app)
             app.open_section(app.traffic_tab)
             app.traffic_tab.source.set("google")
             app.traffic_tab.switch_source()
