@@ -1,6 +1,6 @@
 """URL-exact combined page reports. Each Google source can fail independently."""
 from contextlib import closing
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 import json
 from pathlib import Path
@@ -8,6 +8,7 @@ import sqlite3
 from urllib.parse import urlsplit
 
 from SiteHealth import validate_http_url
+from .formatting import format_position
 from .traffic_loss import property_contains
 
 LIMIT = 5000
@@ -119,6 +120,11 @@ def collect(client, profile, access, start, end, history_path):
             # Do not leak credentials or raw request URL into the report.
             status = getattr(getattr(exc, "resp", None), "status", None)
             statuses[name] = "Alınamadı" + (f" (HTTP {status})" if status else f" ({type(exc).__name__})")
+            if name == "AdSense" and status == 400:
+                statuses[name] += (
+                    " · Sayfa geliri bilinmiyor. PAGE_URL yalnızca İçerik için AdSense'te "
+                    "son 30 günde yeterli gösterim alan sayfaları kapsar. Site toplamı için AdSense Merkezi'ne bakın."
+                )
 
     def ga():
         body = {"dateRanges": [{"startDate": start.isoformat(), "endDate": end.isoformat()}],
@@ -148,8 +154,12 @@ def collect(client, profile, access, start, end, history_path):
     def ads():
         nonlocal currency
         from .publisher import recent_period
-        if recent_period(end):
+        today = datetime.now(timezone.utc).date()
+        if recent_period(end, today):
             return [], "Bilinmiyor: bitiş en az 3 gün önce olmalı (UTC); güncel tahmini gelir önceliklendirilmez."
+        # https://support.google.com/adsense/answer/11988478
+        if start < today - timedelta(days=30):
+            return [], "Sayfa geliri bilinmiyor. PAGE_URL için son 30 gün içinde bir dönem seçin."
         if not profile["ad_domain"]:
             raise ValueError("Site alan adı gerekli")
         r = client.ads.accounts().reports().generate(
@@ -188,7 +198,8 @@ def row_values(row, currency):
     scan = row["scan"]
     return (row["url"], show_number(row["clicks"]), show_number(row["impressions"]),
             "Bilinmiyor" if row["ctr"] is None else f'{row["ctr"] * 100:.2f}%',
-            show_number(row["position"]), show_number(row["views"]),
+            "Bilinmiyor" if row["position"] is None else format_position(row["position"]),
+            show_number(row["views"]),
             "Bilinmiyor" if row["earnings"] is None else f'{row["earnings"]:.2f} {currency or "(para birimi bilinmiyor)"}',
             str(scan["status"]) if scan and scan.get("status") is not None else "Bilinmiyor",
             scan["scanned_at"] if scan else "Geçmiş yok")

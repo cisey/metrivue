@@ -665,3 +665,13 @@ https://developers.google.com/webmaster-tools/limits
 - Kullanıcının isteğiyle Windows pilot derlemesi ve prerelease tetiklenecek;
   gerçek Windows cihazı, Google hesabı ve geçmiş kabulü hâlâ bekliyor.
   Main birleştirilmedi. Yeni genel denetim veya özellik eklenmedi.
+
+## Pilot — Sayfa geliri ve ortalama sıra
+
+- [Google'ın PAGE_URL koşulları](https://support.google.com/adsense/answer/11988478?hl=tr)
+  gereği 30 günden eski başlangıçlarda sayfa geliri sorgulanmaz. HTTP 400
+  durumunda kapsam açıklanır ve gelir bilinmiyor kalır. Pilot yanıtının
+  hata ayrıntısı olmadan kesin neden doğrulanamadı.
+- Search Console ortalama sırası en fazla iki ondalıkla gösterilir.
+  Sayısal sıralama ham değerleri kullanır.
+- 8 hedefli test ve iki çevrimdışı paket (17 + 143) geçti.

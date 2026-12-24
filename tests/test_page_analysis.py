@@ -1,10 +1,12 @@
 """Focused tests for URL identity, optional source data and report scope."""
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import Mock
+
+from analytics_tool.formatting import fmt, sort_report_rows
 
 from analytics_tool.page_analysis import collect, demo, joined_pages, unique_rows, latest_history, row_values
 from analytics_tool.site_profiles import make_profile
@@ -39,6 +41,7 @@ class PageAnalysisTests(unittest.TestCase):
         self.assertIsNone(data["https://pilot.example/other"][0])
 
     def test_independent_sources_and_explicit_adsense_site(self):
+        today = datetime.now(timezone.utc).date()
         client = Mock()
         url = self.profile["url"]
         run = client.data.properties.return_value.runReport
@@ -56,7 +59,8 @@ class PageAnalysisTests(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as d:
             rows, statuses, currency = collect(client, self.profile, ("g", "s", "a", "pilot.example"),
-                                              date(2026, 12, 1), date(2026, 12, 7), Path(d) / "absent.sqlite")
+                                              today - timedelta(days=10), today - timedelta(days=5),
+                                              Path(d) / "absent.sqlite")
         self.assertEqual(rows[0]["views"], Decimal(12))
         self.assertEqual(rows[0]["earnings"], Decimal(0))
         self.assertIsNone(rows[0]["clicks"])
@@ -66,8 +70,38 @@ class PageAnalysisTests(unittest.TestCase):
         self.assertEqual(ads.call_args.kwargs["filters"], ["OWNED_SITE_DOMAIN_NAME==pilot.example"])
         self.assertEqual(ads.call_args.kwargs["dimensions"], ["PAGE_URL"])
 
+    def test_page_revenue_outside_window_or_rejected_is_unknown(self):
+        today = datetime.now(timezone.utc).date()
+        client = Mock()
+        error = RuntimeError("private response")
+        error.resp = Mock(status=400)
+        ads = client.ads.accounts.return_value.reports.return_value.generate
+        ads.return_value.execute.side_effect = error
+        client.sc.searchanalytics.return_value.query.return_value.execute.return_value = {
+            "rows": [{"keys": [self.profile["url"]], "position": 4.56789}]}
+        with tempfile.TemporaryDirectory() as d:
+            for days, message in [(31, "30 gün"), (10, "HTTP 400")]:
+                rows, statuses, currency = collect(
+                    client, self.profile, (None, "s", "a", "pilot.example"),
+                    today - timedelta(days=days), today - timedelta(days=5), Path(d) / "absent.sqlite")
+                self.assertIn(message, statuses["AdSense"])
+                self.assertIn("PAGE_URL", statuses["AdSense"])
+                self.assertNotIn("private response", statuses["AdSense"])
+                self.assertIsNone(rows[0]["earnings"])
+                self.assertIsNone(currency)
+                self.assertEqual(row_values(rows[0], currency)[4], "4.57")
+                self.assertEqual(rows[0]["position"], Decimal("4.56789"))
+                if days == 31:
+                    ads.assert_not_called()
+        ads.assert_called_once()
+
+    def test_position_sort_uses_unrounded_numbers(self):
+        table = {"rows": [[10.2], [2.344], [None], [2.341]]}
+        sort_report_rows(table, 0)
+        self.assertEqual(table["rows"], [[2.341], [2.344], [10.2], [None]])
+        self.assertEqual([fmt("pos", row[0]) for row in table["rows"]], ["2,34", "2,34", "10,2", ""])
+
     def test_truncated_ga_and_recent_adsense(self):
-        from datetime import datetime, timezone
         today = datetime.now(timezone.utc).date()
         client = Mock()
         url = self.profile["url"]

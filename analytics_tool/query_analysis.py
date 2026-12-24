@@ -2,7 +2,7 @@
 import math
 
 from .traffic_loss import GOOGLE_LIMIT, property_contains, validate_periods
-from .formatting import sc_safe_range
+from .formatting import format_position, sc_safe_range
 
 METRICS = ("clicks", "impressions", "ctr", "position")
 NOTICE = ("Yalnız web araması ve tamamlanmış veri; dönem başına en fazla 5.000 üst sorgu satırı. "
@@ -79,7 +79,7 @@ def values(row, unknown="Bilinmiyor"):
             return f"{value:+d}" if change else str(value)
         if index == 2:
             return f"{value * 100:+.2f} pp" if change else f"{value * 100:.2f}%"
-        return f"{value:+.1f}" if change else f"{value:.1f}"
+        return format_position(value, change=change)
 
     return (query, *(fmt(group[i], i, group is changes)
                      for i in range(len(METRICS)) for group in (old, new, changes)))
