@@ -96,6 +96,7 @@ class PageAnalysisTests(unittest.TestCase):
         ads.assert_called_once()
 
     def test_position_sort_uses_unrounded_numbers(self):
+        self.assertEqual(fmt("pos", 5.405), fmt("pos", Decimal("5.405")))
         table = {"rows": [[10.2], [2.344], [None], [2.341]]}
         sort_report_rows(table, 0)
         self.assertEqual(table["rows"], [[2.341], [2.344], [10.2], [None]])

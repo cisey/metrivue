@@ -2,6 +2,7 @@
 """Tarih hesaplama, Türkçe biçimlendirme, tablo oluşturma ve site eşleştirme."""
 
 import datetime as dt
+from decimal import Decimal
 import math
 import re
 
@@ -95,6 +96,8 @@ def fnum(v, d=0):
 
 
 def format_position(value, *, change=False):
+    if isinstance(value, float):
+        value = Decimal(str(value))
     text = f"{value:+.2f}" if change else f"{value:.2f}"
     return text.rstrip("0").rstrip(".")
 
