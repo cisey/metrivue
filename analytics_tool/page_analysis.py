@@ -1,6 +1,6 @@
 """URL-exact combined page reports. Each Google source can fail independently."""
 from contextlib import closing
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 import json
 from pathlib import Path
@@ -8,6 +8,7 @@ import sqlite3
 from urllib.parse import urlsplit
 
 from SiteHealth import validate_http_url
+from .formatting import format_position
 from .traffic_loss import property_contains
 
 LIMIT = 5000
@@ -96,6 +97,38 @@ def joined_pages(profile, ga, sc, ads, history):
     return sorted(rows, key=sort_key)
 
 
+def adsense_error_reason(exc):
+    """Only render known API codes. Free-text messages can contain request data."""
+    reasons = {
+        "invalidParameter": "Geçersiz parametre",
+        "required": "Zorunlu parametre eksik",
+        "badRequest": "Geçersiz istek",
+        "INVALID_ARGUMENT": "Geçersiz istek parametresi",
+        "FAILED_PRECONDITION": "İstek ön koşulu sağlanmadı",
+        "PERMISSION_DENIED": "Erişim izni yok",
+        "UNAUTHENTICATED": "Kimlik doğrulanamadı",
+        "RESOURCE_EXHAUSTED": "Kaynak sınırına ulaşıldı",
+        "NOT_FOUND": "Kaynak bulunamadı",
+    }
+    try:
+        payload = json.loads(getattr(exc, "content", b""))
+    except (TypeError, ValueError, RecursionError):
+        payload = None
+    error = payload.get("error") if isinstance(payload, dict) else None
+    if not isinstance(error, dict):
+        return "Hata nedeni bilinmiyor"
+    codes = []
+    for key in ("details", "errors"):
+        items = error.get(key)
+        if isinstance(items, list):
+            codes.extend(item.get("reason") for item in items if isinstance(item, dict))
+    codes.append(error.get("status"))
+    for code in codes:
+        if isinstance(code, str) and code in reasons:
+            return f"{reasons[code]} ({code})"
+    return "Hata nedeni bilinmiyor"
+
+
 def collect(client, profile, access, start, end, history_path):
     """One bounded call per available source. 'access' is exact resolved IDs from the app."""
     statuses, sources, currency = {}, {}, None
@@ -118,7 +151,11 @@ def collect(client, profile, access, start, end, history_path):
             sources[name] = {}
             # Do not leak credentials or raw request URL into the report.
             status = getattr(getattr(exc, "resp", None), "status", None)
+            if not isinstance(status, int) or not 100 <= status <= 599:
+                status = None
             statuses[name] = "Alınamadı" + (f" (HTTP {status})" if status else f" ({type(exc).__name__})")
+            if name == "AdSense" and status:
+                statuses[name] += f" · {adsense_error_reason(exc)} · Sayfa geliri bilinmiyor."
 
     def ga():
         body = {"dateRanges": [{"startDate": start.isoformat(), "endDate": end.isoformat()}],
@@ -148,8 +185,12 @@ def collect(client, profile, access, start, end, history_path):
     def ads():
         nonlocal currency
         from .publisher import recent_period
-        if recent_period(end):
+        today = datetime.now(timezone.utc).date()
+        if recent_period(end, today):
             return [], "Bilinmiyor: bitiş en az 3 gün önce olmalı (UTC); güncel tahmini gelir önceliklendirilmez."
+        # https://support.google.com/adsense/answer/11988478
+        if start < today - timedelta(days=30):
+            return [], "Sayfa geliri bilinmiyor. PAGE_URL için son 30 gün içinde bir dönem seçin."
         if not profile["ad_domain"]:
             raise ValueError("Site alan adı gerekli")
         r = client.ads.accounts().reports().generate(
@@ -188,7 +229,8 @@ def row_values(row, currency):
     scan = row["scan"]
     return (row["url"], show_number(row["clicks"]), show_number(row["impressions"]),
             "Bilinmiyor" if row["ctr"] is None else f'{row["ctr"] * 100:.2f}%',
-            show_number(row["position"]), show_number(row["views"]),
+            "Bilinmiyor" if row["position"] is None else format_position(row["position"]),
+            show_number(row["views"]),
             "Bilinmiyor" if row["earnings"] is None else f'{row["earnings"]:.2f} {currency or "(para birimi bilinmiyor)"}',
             str(scan["status"]) if scan and scan.get("status") is not None else "Bilinmiyor",
             scan["scanned_at"] if scan else "Geçmiş yok")

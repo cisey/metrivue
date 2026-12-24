@@ -9,6 +9,7 @@ from uuid import uuid4
 from SiteHealth import TLS_CONTEXT_HINT, display_finding
 
 from .page_analysis import row_values, within_site, number
+from .formatting import format_position
 from .technical import scoped
 from .traffic_loss import FIELDS, display_value
 from .index_inspection import NOTICE as INDEX_NOTICE, display as index_display
@@ -187,7 +188,7 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
                     and 0 <= ctr <= CTR_THRESHOLD and pos is not None and 4 <= pos <= 20):
                 opportunities.append(r)
         for r in sorted(opportunities, key=lambda r: (-r["impressions"], r["url"])):
-            action(1, "GSC CTR fırsatı", r["url"], f"{r['impressions']} gösterim · CTR %{r['ctr']*100:.2f} · sıra {r['position']}",
+            action(1, "GSC CTR fırsatı", r["url"], f"{r['impressions']} gösterim · CTR %{r['ctr']*100:.2f} · sıra {format_position(r['position'])}",
                    "Sorgu niyetini, başlığı ve açıklamayı incele; artış garantisi yok.", caption)
     else:
         sources.append(("Sayfa analizi", "Veri yüklenmedi."))
@@ -239,9 +240,11 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
                    "Yalnız dönen satırlar; farklı URL sorgu çakışması kesin içerik rekabeti değildir.")
         overlaps = query_overlap(profile, query_report["table"])
         section("Sorgu çakışması adayları", caption + f" | {len(overlaps)} aday sorgu.", ("Sorgu", "URL", "Gösterim", "Ort. sıra"),
-                [(query, *row) for query, candidates in overlaps for row in candidates])
+                [(query, url, impressions, format_position(position))
+                 for query, candidates in overlaps for url, impressions, position in candidates])
         for query, candidates in overlaps:
-            details = " | ".join(f"{url}: {impressions} gösterim, sıra {position}" for url, impressions, position in candidates)
+            details = " | ".join(f"{url}: {impressions} gösterim, sıra {format_position(position)}"
+                                 for url, impressions, position in candidates)
             action(1, "GSC sorgu çakışması", candidates[0][0], f"{query} · {details}",
                    "Arama niyetini ve içerik farklarını incele; tek başına sayfaları birleştirme gerekçesi değildir.", caption)
     if sitemap_report and sitemap_report.get("property") == profile["sc"] and profile["sc"]:

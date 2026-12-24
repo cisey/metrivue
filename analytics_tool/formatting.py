@@ -2,6 +2,7 @@
 """Tarih hesaplama, Türkçe biçimlendirme, tablo oluşturma ve site eşleştirme."""
 
 import datetime as dt
+from decimal import Decimal
 import math
 import re
 
@@ -94,6 +95,13 @@ def fnum(v, d=0):
     return tr(f"{v:,.{d}f}")
 
 
+def format_position(value, *, change=False):
+    if isinstance(value, float):
+        value = Decimal(str(value))
+    text = f"{value:+.2f}" if change else f"{value:.2f}"
+    return text.rstrip("0").rstrip(".")
+
+
 def fmt(kind, v):
     """Değeri sütun türüne göre okunabilir metne dönüştürür."""
     if v is None:
@@ -107,7 +115,7 @@ def fmt(kind, v):
     if kind == "pct":
         return "%" + tr(f"{v * 100:.1f}")
     if kind == "pos":
-        return tr(f"{v:.1f}")
+        return tr(format_position(v))
     if kind == "dur":
         s = int(round(v))
         m, s = divmod(s, 60)

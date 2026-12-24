@@ -64,7 +64,7 @@ class CrossSignalTests(unittest.TestCase):
 
     def test_overlap_ignores_variants_missing_and_outside_scope(self):
         table = dict(cols=QUERY_COLS, rows=[
-            ["q", HOST+"/a", 1, 200, .005, 7],
+            ["q", HOST+"/a", 1, 200, .005, 7.12678],
             ["q", HOST+"/a?m=1", 1, 150, .005, 8],
             ["q", HOST+"/b", 1, 120, .008, 9],
             ["q", HOST+"/missing", None, None, None, None],
@@ -77,6 +77,10 @@ class CrossSignalTests(unittest.TestCase):
         self.assertEqual([item[0] for item in rows[0][1]], [HOST+"/a", HOST+"/b"])
         report = build(PROFILE, query_report=dict(property=PROFILE["sc"], period=("2026-11-01","2026-11-07"), table=table))
         self.assertEqual(report["actions"][0][1], "GSC sorgu çakışması")
+        overlap = next(section for section in report["sections"] if section[0] == "Sorgu çakışması adayları")
+        self.assertEqual(overlap[3][0][-1], "7.13")
+        self.assertIn("sıra 7.13", report["actions"][0][3])
+        self.assertEqual(table["rows"][0][-1], 7.12678)
         self.assertFalse(build(PROFILE, query_report=dict(property="sc-domain:foreign.example", period=("a","b"), table=table))["actions"])
 
     def test_sitemap_seed_not_counted_and_missing_gsc_not_zero(self):
