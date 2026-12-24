@@ -240,7 +240,8 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
                    "Yalnız dönen satırlar; farklı URL sorgu çakışması kesin içerik rekabeti değildir.")
         overlaps = query_overlap(profile, query_report["table"])
         section("Sorgu çakışması adayları", caption + f" | {len(overlaps)} aday sorgu.", ("Sorgu", "URL", "Gösterim", "Ort. sıra"),
-                [(query, *row) for query, candidates in overlaps for row in candidates])
+                [(query, url, impressions, format_position(position))
+                 for query, candidates in overlaps for url, impressions, position in candidates])
         for query, candidates in overlaps:
             details = " | ".join(f"{url}: {impressions} gösterim, sıra {format_position(position)}"
                                  for url, impressions, position in candidates)

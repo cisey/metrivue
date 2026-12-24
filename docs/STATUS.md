@@ -669,9 +669,13 @@ https://developers.google.com/webmaster-tools/limits
 ## Pilot — Sayfa geliri ve ortalama sıra
 
 - [Google'ın PAGE_URL koşulları](https://support.google.com/adsense/answer/11988478?hl=tr)
-  gereği 30 günden eski başlangıçlarda sayfa geliri sorgulanmaz. HTTP 400
-  durumunda kapsam açıklanır ve gelir bilinmiyor kalır. Pilot yanıtının
-  hata ayrıntısı olmadan kesin neden doğrulanamadı.
+  gereği 30 günden eski başlangıçlarda sayfa geliri sorgulanmaz. 14–20 Aralık
+  pilotu bu sınır içindeydi. [Filtre belgelerinde](https://developers.google.com/adsense/management/reporting/filtering)
+  `PRODUCT_CODE==AFC` zorunluluğu doğrulanamadı. HTTP 400'ün kesin nedeni
+  bilinmiyor. Tanıda yalnız HTTP kodu ve tanınan hata kodlarının sabit
+  açıklamaları gösterilir. Sayfa geliri bilinmiyor kalır.
 - Search Console ortalama sırası en fazla iki ondalıkla gösterilir.
   Sayısal sıralama ham değerleri kullanır.
 - 8 hedefli test ve iki çevrimdışı paket (17 + 143) geçti.
+- Takip düzeltmesinde sorgu parametreleri, güvenli hata tanısı ve
+  sorgu çakışması tablosu için 4 hedefli test geçti.

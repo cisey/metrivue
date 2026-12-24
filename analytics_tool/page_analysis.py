@@ -97,6 +97,38 @@ def joined_pages(profile, ga, sc, ads, history):
     return sorted(rows, key=sort_key)
 
 
+def adsense_error_reason(exc):
+    """Only render known API codes. Free-text messages can contain request data."""
+    reasons = {
+        "invalidParameter": "Geçersiz parametre",
+        "required": "Zorunlu parametre eksik",
+        "badRequest": "Geçersiz istek",
+        "INVALID_ARGUMENT": "Geçersiz istek parametresi",
+        "FAILED_PRECONDITION": "İstek ön koşulu sağlanmadı",
+        "PERMISSION_DENIED": "Erişim izni yok",
+        "UNAUTHENTICATED": "Kimlik doğrulanamadı",
+        "RESOURCE_EXHAUSTED": "Kaynak sınırına ulaşıldı",
+        "NOT_FOUND": "Kaynak bulunamadı",
+    }
+    try:
+        payload = json.loads(getattr(exc, "content", b""))
+    except (TypeError, ValueError, RecursionError):
+        payload = None
+    error = payload.get("error") if isinstance(payload, dict) else None
+    if not isinstance(error, dict):
+        return "Hata nedeni bilinmiyor"
+    codes = []
+    for key in ("details", "errors"):
+        items = error.get(key)
+        if isinstance(items, list):
+            codes.extend(item.get("reason") for item in items if isinstance(item, dict))
+    codes.append(error.get("status"))
+    for code in codes:
+        if isinstance(code, str) and code in reasons:
+            return f"{reasons[code]} ({code})"
+    return "Hata nedeni bilinmiyor"
+
+
 def collect(client, profile, access, start, end, history_path):
     """One bounded call per available source. 'access' is exact resolved IDs from the app."""
     statuses, sources, currency = {}, {}, None
@@ -119,12 +151,11 @@ def collect(client, profile, access, start, end, history_path):
             sources[name] = {}
             # Do not leak credentials or raw request URL into the report.
             status = getattr(getattr(exc, "resp", None), "status", None)
+            if not isinstance(status, int) or not 100 <= status <= 599:
+                status = None
             statuses[name] = "Alınamadı" + (f" (HTTP {status})" if status else f" ({type(exc).__name__})")
-            if name == "AdSense" and status == 400:
-                statuses[name] += (
-                    " · Sayfa geliri bilinmiyor. PAGE_URL yalnızca İçerik için AdSense'te "
-                    "son 30 günde yeterli gösterim alan sayfaları kapsar. Site toplamı için AdSense Merkezi'ne bakın."
-                )
+            if name == "AdSense" and status:
+                statuses[name] += f" · {adsense_error_reason(exc)} · Sayfa geliri bilinmiyor."
 
     def ga():
         body = {"dateRanges": [{"startDate": start.isoformat(), "endDate": end.isoformat()}],
