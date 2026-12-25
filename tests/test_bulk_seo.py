@@ -459,7 +459,7 @@ class BulkSeoTests(unittest.TestCase):
         self.assertIsInstance(window, BulkSeoWindow)
         self.assertIsNone(app.grab_current())
         self.assertIn("TEMSİLİ", window.title())
-        self.assertEqual(len(window.notebook.tabs()), 4)
+        self.assertEqual(len(window.notebook.tabs()), 5)
 
         for width, height in ((1334, 678), (840, 650)):
             window.geometry(f"{width}x{height}+0+0")
@@ -472,10 +472,10 @@ class BulkSeoTests(unittest.TestCase):
                 window.update_idletasks()
                 window.update()
                 self.assertEqual(ttk.Style(window).theme_use(), "Metrivue_" + theme)
-                for idx in range(4):
+                for idx in range(5):
                     window.notebook.select(idx)
                     window.update_idletasks()
-                    key = ("duplicates", "links", "meta", "structured")[idx]
+                    key = ("duplicates", "links", "meta", "structured", "language")[idx]
                     self.assertTrue(window.trees[key].winfo_ismapped())
                 for widget in walk(window):
                     if widget.winfo_ismapped() and isinstance(widget, ttk.Button):
