@@ -3,6 +3,12 @@
 Bu belge kabul planıdır; aşağıdaki gerçek adımlar henüz tamamlanmadı.
 Python kaynak sürümü veya Windows taşınabilir EXE kullanılabilir. Rust dalları ve main değiştirilmeyecek.
 
+## Haftalık performans kabulü
+
+- [ ] Genel Bakış → Haftalık performans → Temsili örnek ile TR/EN, açık/koyu tema ve küçük ekranı kontrol edin.
+- [ ] Her iki döneme not ekleyin, düzenleyin, silmeyi iptal edin ve onaylayın. Profil değişiminde eski not ve sonuç görünmemeli.
+- [ ] Canlı kabulde eşit özel dönemleri GA4 tüm trafik, GSC web/final mülk toplamı ve AdSense eşlenmiş site ile kendi saat dilimlerinde karşılaştırın. Uyarılı tutarı ve para birimi farkında yüzde gizlemeyi kontrol edin.
+
 ## Bilgisayara geçildiğinde öncelik sırası
 
 - [ ] Kullanıcının talebi üzerine güncel pilot EXE ZIP'i üret ve sürüm/commit

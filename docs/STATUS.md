@@ -734,3 +734,21 @@ depo ve Windows paketi değiştirilmedi; canlı Google API çağrısı yapılmad
 - Kullanıcı onayından sonra uzak dala aktarım, PR/birleştirme ve istenirse
   Windows EXE üretimi.
 
+
+## 2026-12-25 — Haftalık performans ve değişiklik günlüğü
+
+- Taban `pilot-onceligi` @ `3e46c58`. Genel Bakış’taki TR/EN penceresinde
+  varsayılan 7 + 7 gün, dört gün UTC gecikme payı, özel eşit dönemler ve ağsız örnek.
+- Kullanıcı isteğiyle tek profil için en fazla beş rapor çağrısı.
+  GA4 mülkü tek çift dönem sorgusu, GSC web/final mülkü ve AdSense eşlenmiş
+  sitesi dönem başına birer sorgu. Kapsam, kalite ve zaman dilimleri ayrı.
+  Uyarı, eksik veri veya farklı para biriminde farklar bastırılır.
+- Değişiklik günlüğü mevcut Takip kimliğiyle yerel SQLite içinde eklemeli
+  tablo kullanır. Kapalı uygulamadan yerel aktarıma dahildir. Günlük
+  Google sorgularına ve raporlara eklenmez.
+- Linux ve Tk 8.6, çevrimdışı paketler birer kez: SiteHealth 17/17,
+  tests 168/168 (9 yeni test dahil). Tk testleri birlikte çalışırken önceki
+  zamanlayıcılardan Tcl uyarıları çıktı. Yeni pencere testinin geri çağrıları
+  yalıtıldı ve yalnız bu test ayrı süreçte uyarısız geçti.
+- Gerçek Google hesabı, resmî panel mutabakatı, ağ taraması, Windows görsel
+  kabulü ve EXE doğrulaması yapılmadı.

@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 from .config import OUT
+from .weekly_ui import WeeklyWindow
 from .layout import wrapped_label
 from .page_analysis import latest_history
 from .page_analysis_ui import HISTORY
@@ -46,6 +47,8 @@ class OverviewTab(ttk.Frame):
         self.guide.pack(fill="x", pady=(0, 4))
         summary_bar = ttk.Frame(self)
         summary_bar.pack(fill="x")
+        self.weekly = None
+        ttk.Button(summary_bar, text="Haftalık performans", command=self.show_weekly).pack(side="right")
         self.chart_visible = tk.BooleanVar(value=True)
         self.chart_toggle = ttk.Checkbutton(summary_bar, text="Dönem grafikleri",
                                             variable=self.chart_visible, command=self.layout_charts,
@@ -132,12 +135,15 @@ class OverviewTab(ttk.Frame):
         library_table.pack(fill="both", expand=True)
         self.library_tree = self.table(library_table, ("Rapor dosyası", "Boyut (bayt)"), (650, 160))
 
+    def show_weekly(self):
+        self.weekly = WeeklyWindow(self.app)
+
     def resize_overview(self, event):
         if event.widget is not self:
             return
         for label in (self.guide, self.status_label):
             label.configure(wraplength=max(240, event.width - 32))
-        self.summary_label.configure(wraplength=max(240, event.width - 205))
+        self.summary_label.configure(wraplength=max(240, event.width - 375))
         self.comparison_strip.configure(width=360 if event.width >= 1050 else 290)
         self.resize_charts()
 
@@ -193,6 +199,9 @@ class OverviewTab(ttk.Frame):
         self.detail.config(state="disabled")
 
     def reset(self):
+        if self.weekly and self.weekly.winfo_exists():
+            self.weekly.destroy()
+        self.weekly = None
         self.data = None
         self.comparison_strip.grid_remove()
         self.chart_toggle.configure(state="disabled")
