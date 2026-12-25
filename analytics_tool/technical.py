@@ -75,6 +75,49 @@ def request(url):
     return status, headers, raw
 
 
+class TrackingPage(Page):
+    """Collect heading text during the existing parse, including inline elements."""
+    def __init__(self):
+        super().__init__()
+        self.headings = []
+        self.in_heading = False
+        self.complete = False
+        self.template_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "template":
+            self.template_depth += 1
+        if self.template_depth:
+            return
+        super().handle_starttag(tag, attrs)
+        if tag == "h1" and not self._skip:
+            self.headings.append([])
+            self.in_heading = True
+
+    def handle_data(self, data):
+        if self.template_depth:
+            return
+        super().handle_data(data)
+        if self.in_heading and not self._skip:
+            self.headings[-1].append(data)
+
+    def handle_endtag(self, tag):
+        if self.template_depth:
+            if tag == "template":
+                self.template_depth -= 1
+            return
+        super().handle_endtag(tag)
+        if tag == "h1" and not self._skip:
+            self.in_heading = False
+        if tag in ("body", "html") and not self._skip:
+            self.complete = True
+
+    def is_complete(self):
+        return bool(self.tags) and self.complete and not (
+            self.in_heading or self._in_title or self.template_depth
+        )
+
+
 class Crawl:
     def __init__(self, base, budget=100, delay=0.5, stop=None, transport=request, on_request=None):
         validate_http_url(base)
@@ -215,6 +258,7 @@ class Crawl:
         status, headers, body, chain, error = self.follow(url)
         issues, links = [], []
         html_checked = False
+        evidence = {}
         def add(level, message):
             issues.append((level, message))
         if error:
@@ -226,7 +270,10 @@ class Crawl:
         redirects = sum(code in REDIRECTS for _, code in chain)
         if redirects:
             add(2 if redirects > 1 else 1, f"{redirects} yönlendirme")
-        if any(re.search(r"\b(?:noindex|none)\b", val, re.I) for val in _header_values(headers, "X-Robots-Tag")):
+        x_robots = tuple(_header_values(headers, "X-Robots-Tag"))
+        if status is not None and 200 <= status < 300 and not error:
+            evidence["x_robots"] = x_robots
+        if any(re.search(r"\b(?:noindex|none)\b", val, re.I) for val in x_robots):
             add(2, "X-Robots-Tag noindex sinyali (aracı kapsamı kontrol edilmeli)")
         content_type = headers.get("Content-Type", "").lower()
         if status == 200 and not error and ("html" in content_type or not content_type and b"<html" in body[:1024].lower()):
@@ -238,8 +285,21 @@ class Crawl:
             page = Page()
             page.feed(html)
             page.close()
-            html_checked = True
+            diff = TrackingPage()
+            diff.feed(html)
+            diff.close()
+            # The parser can find issues without a closing document marker.
+            html_checked = bool(page.tags)
+            # Require a document boundary before interpreting absent values as empty.
+            evidence["html_complete"] = diff.is_complete()
             signals = indexing_signals(page, headers)
+            if evidence["html_complete"]:
+                diff_signals = indexing_signals(diff, headers)
+                descriptions = [attrs.get("content", "").strip() for tag, attrs, _, _ in diff.tags
+                                if tag == "meta" and attrs.get("name", "").lower() == "description"]
+                evidence.update(robots=diff_signals["robots"], canonical=diff_signals["canonical"],
+                                title=diff.title.strip(), description=descriptions,
+                                h1=["".join(parts).strip() for parts in diff.headings], words=diff.words)
             if any(re.search(r"\b(?:noindex|none)\b", val, re.I) for val in signals["robots"]):
                 add(3, "Meta noindex sinyali")
             if not page.title.strip():
@@ -272,7 +332,8 @@ class Crawl:
         elif status == 200 and not error:
             add(1, "HTML olmayan veya tipi bilinmeyen yanıt; SEO incelenmedi")
         return dict(url=url, status=status, chain=chain, issues=issues, links=links,
-                    scanned=datetime.now(timezone.utc).isoformat(timespec="seconds"), error=error, html_checked=html_checked)
+                    scanned=datetime.now(timezone.utc).isoformat(timespec="seconds"), error=error,
+                    html_checked=html_checked, **evidence)
 
 
 def priority(row, metrics):

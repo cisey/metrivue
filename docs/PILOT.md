@@ -89,6 +89,10 @@ gelir/performans kabulü mevcut gerçek ziyaretçili ve eşleştirilmiş sitede 
 
 ## 3. Yerel takip
 
+**Temsili örnek → Geçmiş grafikleri → Teknik karşılaştırma** yoluyla ilk iki
+taramadaki boş başlığı ve noindex değişimini kontrol edin. Son kayıtta HTML
+alanları bilinmiyor görünmeli. TR/EN ve iki temada yerel Markdown çıktısını kontrol edin.
+
 1. Takip ve Geçmiş'te kendi site profiliniz için bir URL'yi iki kez
    **Şimdi tara** ile denetleyin. Grafik ve son değişimler görünmeli.
    Değişiklik yoksa yeni sorun uydurulmamalı.
@@ -216,4 +220,3 @@ Windows, gerçek Google ve gerçek geçmiş kabulünden önce main'e birleştirm
   3. Gelirsiz uyumluluk testi: `OWNED_SITE_DOMAIN_NAME==mckahveci.blogspot.com`
      filtresiyle `dimensions=["PAGE_URL"]`, `metrics=["IMPRESSIONS"]`,
      `LAST_7_DAYS` ve `limit=1` çalıştır.
-

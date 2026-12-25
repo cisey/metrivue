@@ -247,7 +247,7 @@ def changes(old, new):
     def signals(row):
         return {msg for _, msg in row["issues"] if not msg.startswith(("HTTP ", "Kırık bağlantı"))}
     before, after = signals(old), signals(new)
-    if not (old.get("html_checked") and new.get("html_checked")):
+    if not all(row.get("html_checked") and row.get("html_complete", True) for row in (old, new)):
         # HTTP is known but absence of HTML signals cannot be interpreted.
         out.append(("Bilinmiyor", "Her iki gözlemde HTML incelenmedi; SEO bulguları karşılaştırılmadı."))
         return out
@@ -258,7 +258,9 @@ def changes(old, new):
 
 def technical_points(rows):
     # Count only comparable HTML inspections. Unknown is a gap, not a zero.
-    return [(row["scanned"], len(row["issues"]) if row.get("html_checked") and not row.get("error") else None) for row in rows]
+    return [(row["scanned"], len(row["issues"])
+             if row.get("html_checked") and row.get("html_complete", True) and not row.get("error")
+             else None) for row in rows]
 
 
 def demo():

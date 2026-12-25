@@ -16,6 +16,7 @@ FILES = (
     "docs/GMETRICS_UPSTREAM.md", "docs/SITEHEALTH_UPSTREAM.md", "docs/SONRAKI-TESLIM.md",
 )
 MODULES = (
+    "technical_diff.py",
     "__init__.py", "app.py", "appearance.py", "config.py", "cross_signals.py", "diagnostics.py", "exporters.py", "formatting.py", "google_api.py",
     "index_inspection.py", "index_inspection_ui.py", "integration.py", "layout.py", "local_transfer.py", "overview.py", "overview_ui.py", "page_analysis.py", "page_analysis_ui.py",
     "publisher.py", "publisher_ui.py", "query_analysis.py", "query_analysis_ui.py", "site_profiles.py", "site_profiles_ui.py", "technical.py",
