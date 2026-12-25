@@ -204,8 +204,11 @@ class OverviewTab(ttk.Frame):
 
     def reset(self):
         if self.weekly and self.weekly.winfo_exists():
-            self.weekly.destroy()
-        self.weekly = None
+            if self.weekly.profile != (self.app.active_profile() or {}):
+                self.weekly.destroy()
+                self.weekly = None
+            elif not self.app.connected:
+                self.weekly.changed()
         self.clear_overview()
 
     def clear_overview(self):

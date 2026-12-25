@@ -214,6 +214,16 @@ class NotesTests(unittest.TestCase):
         with patch("analytics_tool.weekly_ui.messagebox.askyesno", return_value=False):
             window.delete()
         self.assertTrue(self.history.notes(self.a))
+        # A successful URL inspection resets the overview on the same profile.
+        window.note.set("Unsaved draft")
+        tab.reset()
+        self.assertEqual(window.note.get(), "Unsaved draft")
+        self.assertEqual(len(window.metrics.get_children()), 13)
+        # Google reconnect clears provider data while preserving the local editor.
+        app.connected = False
+        tab.reset()
+        self.assertFalse(window.metrics.get_children())
+        self.assertEqual(window.note.get(), "Unsaved draft")
         app.active_profile = lambda: self.b
         tab.reset()
         self.assertFalse(window.winfo_exists())
