@@ -29,6 +29,22 @@ def _display_raw(raw, limit=160):
     return text[:limit] + ("…" if len(text) > limit else "")
 
 
+def _scan_outcome(rows, total, cancelled):
+    if cancelled:
+        return "cancelled"
+    if len(rows) < total:
+        return "partial"
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        if row.get("error") == "İstek sınırı":
+            return "partial"
+        for entry in row.get("links", ()) or ():
+            if len(entry) == 3 and entry[1] is None and entry[2] == "İptal/istek sınırı":
+                return "partial"
+    return "complete"
+
+
 class UrlListWindow(tk.Toplevel):
     def __init__(self, app, tab, analysis, base, parent=None):
         super().__init__(parent or app)
@@ -488,6 +504,7 @@ class TechnicalTab(ttk.Frame):
                 "size": "Dosya boyutu sınırı aşıldı (en fazla 1 MiB).",
                 "encoding": "Dosya UTF-8 olarak okunamadı.",
                 "read": "Dosya okunamadı.",
+                "format": "CSV biçimi geçersiz veya alan çok uzun.",
             }
             message = self.app.tr(messages.get(exc.code, "URL listesi okunamadı."))
             self.status.set(message)
@@ -730,8 +747,7 @@ class TechnicalTab(ttk.Frame):
                 self.messages.put(("progress", len(rows), total, crawl.calls, budget))
                 rows.append(crawl.audit(url))
                 self.messages.put(("progress", len(rows), total, crawl.calls, budget))
-            cancelled = self.stop.is_set()
-            outcome = "cancelled" if cancelled else ("complete" if len(rows) == total else "partial")
+            outcome = _scan_outcome(rows, total, self.stop.is_set())
             return "rows", rows, total, crawl.calls, outcome
         self.run(job, total=len(selected))
 

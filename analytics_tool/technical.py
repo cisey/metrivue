@@ -366,7 +366,7 @@ class Crawl:
         if self.pause is None:
             return True
         while self.pause.is_set() and not self.stop.is_set():
-            self.pause.wait(0.05)
+            self.stop.wait(0.05)
         return not self.stop.is_set()
 
     def _delay_wait(self):

@@ -429,6 +429,7 @@ EN = {
     "Dosya boyutu sınırı aşıldı (en fazla 1 MiB).": "File size limit exceeded (at most 1 MiB).",
     "Dosya UTF-8 olarak okunamadı.": "The file could not be read as UTF-8.",
     "Dosya okunamadı.": "The file could not be read.", "URL listesi okunamadı.": "Could not read URL list.",
+    "CSV biçimi geçersiz veya alan çok uzun.": "CSV format is invalid or a field is too long.",
     "Duraklat": "Pause", "Devam et": "Resume",
     "Duraklatıldı; aktif istek bittiğinde yeni istek başlatılmayacak.": "Paused; no new request will start after the active request finishes.",
     "Devam ediyor…": "Resuming…",

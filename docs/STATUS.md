@@ -30,11 +30,19 @@ yoktur.
 - `analytics_tool/appearance.py`: yeni liste/duraklatma/durum metinleri ve
   nedenleri için TR/EN karşılıkları; `tools/build_pilot.py` izin listesine
   `url_list.py` eklendi.
+- Bağımsız denetim düzeltmeleri (Paket 5): `wait_if_paused` artık
+  `pause.wait` busy-loop'u yerine `stop.wait(0.05)` ile gerçekten bekler;
+  iptal hızlı, devam güvenli ve duraklatma sırasında yeni ağ isteği yok.
+  CSV ayrıştırma `strict=True` ve `csv.Error` (bozuk CSV veya 131072
+  karakteri aşan alan) `ListReadError("format")` olarak yakalanır; arayüz
+  güvenli TR/EN mesajı gösterir. Son URL tarama bütçesini link kontrolünde
+  tüketirse `İptal/istek sınırı` kanıtı veya `İstek sınırı` hatası durumu
+  **eksik** sayar; tamamlandı iddiası üretilmez.
 - Doğrulama: `tests.test_url_list`, `tests.test_technical`,
-  `tests.test_bulk_seo`, `tests.test_appearance`: **36/36 OK** (sentetik
+  `tests.test_bulk_seo`, `tests.test_appearance`: **39/39 OK** (sentetik
   yerel hedefler; gerçek dış ağ yok). `test_sitehealth`: **17/17 OK**.
   `check_pilot_layout`: **LAYOUT_OK** (1334x678 ve 840x650, açık/koyu tema).
-  Tam `unittest discover -s tests`: 217 testte 211 geçti; Paket 5 dışı
+  Tam `unittest discover -s tests`: 221 testte 215 geçti; Paket 5 dışı
   ortam sorunları 2 başarısız test, 3 hata (Windows SQLite dosya kilidi, Tk
   eşleme, Python 3.11 `<template>` ayrıştırma) ve 1 atlama olarak kaldı.
 - Kalan risk/kabul: gerçek Windows görsel kullanıcı kabulü, canlı site

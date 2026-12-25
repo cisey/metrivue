@@ -77,30 +77,33 @@ def _csv_entries(text):
     truncated = False
     column = None
     header_checked = False
-    reader = csv.reader(io.StringIO(text))
-    for row_number, row in enumerate(reader, 1):
-        cells = [cell.strip() for cell in row]
-        if not any(cells):
-            continue
-        if not header_checked:
-            header_checked = True
-            lowered = [cell.casefold() for cell in cells]
-            if not any(cell.startswith(("http://", "https://")) for cell in lowered):
-                for index, cell in enumerate(lowered):
-                    if cell in URL_HEADERS:
-                        column = index
-                        break
-                if column is not None:
-                    continue
-        if column is not None:
-            raw = cells[column] if column < len(cells) else ""
-        else:
-            absolute = [cell for cell in cells if cell.lower().startswith(("http://", "https://"))]
-            raw = absolute[0] if absolute else cells[0]
-        if len(entries) >= MAX_LIST_ROWS:
-            truncated = True
-            break
-        entries.append((row_number, raw))
+    reader = csv.reader(io.StringIO(text), strict=True)
+    try:
+        for row_number, row in enumerate(reader, 1):
+            cells = [cell.strip() for cell in row]
+            if not any(cells):
+                continue
+            if not header_checked:
+                header_checked = True
+                lowered = [cell.casefold() for cell in cells]
+                if not any(cell.startswith(("http://", "https://")) for cell in lowered):
+                    for index, cell in enumerate(lowered):
+                        if cell in URL_HEADERS:
+                            column = index
+                            break
+                    if column is not None:
+                        continue
+            if column is not None:
+                raw = cells[column] if column < len(cells) else ""
+            else:
+                absolute = [cell for cell in cells if cell.lower().startswith(("http://", "https://"))]
+                raw = absolute[0] if absolute else cells[0]
+            if len(entries) >= MAX_LIST_ROWS:
+                truncated = True
+                break
+            entries.append((row_number, raw))
+    except csv.Error as exc:
+        raise ListReadError("format") from exc
     return entries, truncated
 
 

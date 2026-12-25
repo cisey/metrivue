@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 from analytics_tool import url_list
 from analytics_tool.appearance import PALETTES, apply_palette, localize, translate, walk
 from analytics_tool.technical import Crawl
-from analytics_tool.technical_ui import TechnicalTab, UrlListWindow
+from analytics_tool.technical_ui import TechnicalTab, UrlListWindow, _scan_outcome
 
 HOST = "https://pilot.example"
 
@@ -73,6 +73,21 @@ class UrlListTests(unittest.TestCase):
         self.assertTrue(capped["row_limit"])
         self.assertEqual([item["url"] for item in capped["valid"]], [HOST + "/a", HOST + "/b"])
 
+    def test_csv_parse_errors_become_safe_list_read_errors(self):
+        overlong = "A," + ("a" * 140000) + "\n"
+        with self.assertRaises(url_list.ListReadError) as raised:
+            url_list.parse_text(overlong, "pages.csv", HOST + "/")
+        self.assertEqual(raised.exception.code, "format")
+        with self.assertRaises(url_list.ListReadError) as raised:
+            url_list.parse_text('A,"https://pilot.example/a\n', "pages.csv", HOST + "/")
+        self.assertEqual(raised.exception.code, "format")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "bad.csv"
+            path.write_text(overlong, encoding="utf-8")
+            with self.assertRaises(url_list.ListReadError) as raised:
+                url_list.read_list_file(path, HOST + "/")
+            self.assertEqual(raised.exception.code, "format")
+
     def test_file_read_limits_encoding_and_profile_scope(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "list.txt"
@@ -98,6 +113,85 @@ class UrlListTests(unittest.TestCase):
 
 
 class PauseResumeTests(unittest.TestCase):
+    def test_wait_if_paused_blocks_without_busy_looping_and_cancels_promptly(self):
+        class StrictPause:
+            def __init__(self):
+                self.event = threading.Event()
+                self.wait_calls = 0
+
+            def is_set(self):
+                return self.event.is_set()
+
+            def wait(self, timeout=None):
+                self.wait_calls += 1
+                return self.event.wait(timeout)
+
+            def set(self):
+                self.event.set()
+
+            def clear(self):
+                self.event.clear()
+
+        pause, stop = StrictPause(), threading.Event()
+        seen = []
+        crawl = Crawl(HOST, delay=0, stop=stop, pause=pause,
+                      transport=lambda url: seen.append(url) or (200, {}, b""))
+        pause.set()
+        result = []
+        worker = threading.Thread(target=lambda: result.append(crawl.raw(HOST + "/a")))
+        worker.start()
+        time.sleep(0.2)
+        self.assertTrue(worker.is_alive())
+        self.assertEqual(pause.wait_calls, 0)
+        self.assertEqual(seen, [])
+        started = time.monotonic()
+        stop.set()
+        worker.join(1)
+        self.assertFalse(worker.is_alive())
+        self.assertLess(time.monotonic() - started, 0.5)
+        self.assertEqual(seen, [])
+        self.assertEqual(result[0][3], "İptal")
+
+        pause, stop = StrictPause(), threading.Event()
+        seen = []
+        crawl = Crawl(HOST, delay=0, stop=stop, pause=pause,
+                      transport=lambda url: seen.append(url) or (200, {}, b""))
+        pause.set()
+        result = []
+        worker = threading.Thread(target=lambda: result.append(crawl.raw(HOST + "/a")))
+        worker.start()
+        time.sleep(0.15)
+        self.assertTrue(worker.is_alive())
+        self.assertEqual(seen, [])
+        pause.clear()
+        worker.join(1)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(pause.wait_calls, 0)
+        self.assertEqual(seen, [HOST + "/a"])
+        self.assertEqual(result[0][0], 200)
+
+    def test_scan_outcome_marks_last_url_budget_exhaustion_partial(self):
+        message = type("Header", (), {
+            "get": lambda self, key, default="": "text/html" if key == "Content-Type" else default,
+            "get_content_charset": lambda self: "utf-8",
+        })()
+        data = {
+            HOST + "/robots.txt": (200, {}, b"User-agent: *\nAllow: /"),
+            HOST + "/": (200, message, b'<html><title>Home</title><body><a href="/b">B</a></body></html>'),
+            HOST + "/b": (200, message, b'<html><title>B</title><body>B</body></html>'),
+        }
+        crawl = Crawl(HOST + "/", budget=2, delay=0, transport=data.__getitem__)
+        row = crawl.audit(HOST + "/")
+        self.assertIn((HOST + "/b", None, "İptal/istek sınırı"), row["links"])
+        self.assertEqual(_scan_outcome([row], 1, False), "partial")
+
+        complete = {"url": HOST + "/", "status": 200, "error": "", "links": []}
+        self.assertEqual(_scan_outcome([complete], 1, False), "complete")
+        self.assertEqual(_scan_outcome([{"url": HOST + "/", "status": None, "error": "İstek sınırı", "links": []}],
+                                       1, False), "partial")
+        self.assertEqual(_scan_outcome([complete], 2, False), "partial")
+        self.assertEqual(_scan_outcome([complete], 1, True), "cancelled")
+
     def test_pause_finishes_active_request_then_blocks_new_network_and_resumes(self):
         pause, stop = threading.Event(), threading.Event()
         started, release = threading.Event(), threading.Event()
@@ -306,6 +400,17 @@ class UrlListUiTests(unittest.TestCase):
                 self.tab.open_import()
             error_mock.assert_called_once()
             self.assertIn("UTF-8", self.tab.status.get())
+            self.assertIsNone(self.tab.import_window)
+
+            bad_csv = Path(folder) / "bad.csv"
+            bad_csv.write_text("A," + ("a" * 140000) + "\n", encoding="utf-8")
+            with patch("analytics_tool.technical_ui.filedialog.askopenfilename", return_value=str(bad_csv)), \
+                    patch("analytics_tool.technical_ui.messagebox.showerror") as error_mock:
+                self.tab.open_import()
+            error_mock.assert_called_once()
+            self.assertIn("CSV biçimi geçersiz", self.tab.status.get())
+            self.assertEqual(translate("CSV biçimi geçersiz veya alan çok uzun.", "en"),
+                             "CSV format is invalid or a field is too long.")
             self.assertIsNone(self.tab.import_window)
 
     def test_pause_toggle_and_complete_partial_cancelled_status(self):
