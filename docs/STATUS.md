@@ -1,5 +1,67 @@
 # Durum / Status
 
+## 2026-12-25 — Paket 3: Haftalık yerel eşik uyarıları ve teknik olay geçmişi
+
+Dal: `paket-3-esik-uyarilari` (taban: `pilot-onceligi` @ `433ce5b`). Haftalık
+performans penceresine kullanıcı isteğine bağlı (**varsayılan kapalı**) yerel
+düşüş eşiği kuralları (GA4 Oturum, GSC Tıklama, AdSense Tahmini gelir) ve
+tekrarsız teknik olay geçmişi (`HTTP değişti`, `Yeni bulgu`, `Artık gözlenmedi`)
+eklendi. Yeni ağ/Google API çağrısı, arka plan polling, dış bildirim veya
+ücretli bağımlılık yoktur.
+
+- `analytics_tool/alerts.py`: eşik doğrulama (`0 < % <= 100`, boş = kapalı),
+  yalnız `quality == "Tam"`, eşit/tamamlanmış dönem, `old > 0`, geçerli/eşdeğer
+  para birimi ve profil kapsamı doğrulanmış düşüşler için olay üretimi; kısmi
+  HTML, başarısız tarama, `None`/`bool`, kapsam dışı URL ve saat dilimsiz
+  zaman damgalarından yanlış alarm üretilmez.
+- `analytics_tool/tracking.py`: mevcut tablolara dokunmadan eklemeli
+  `alert_rules` ve `alert_events` (`UNIQUE(profile, dedup_key)`) tabloları;
+  `run_scan` sonunda ve pencere yenilemesinde yerel olay senkronizasyonu.
+  Eski SQLite verileri ve yerel klasör aktarımı korunur.
+- `analytics_tool/weekly_ui.py` ve `analytics_tool/appearance.py`: alt alanda
+  kompakt **Değişiklik günlüğü** / **Uyarılar ve olay geçmişi** sekmeleri;
+  TR/EN etiketler, açık/koyu tema uyumu ve temsili örnekte veritabanına
+  dokunmadan ayrı sentetik olaylar.
+- `tools/build_pilot.py`: `alerts.py` izin listesine eklendi.
+- Bağımsız denetim düzeltmeleri (B1–B5, PR #6):
+  - **B1 (eşleme kapsam izolasyonu):** `event_matches_profile` ile yeniden
+    eşleşen Google mülklerinde eski mülkün eşik uyarıları `alert_events` ve
+    `WeeklyWindow` gösteriminden filtrelenir; SQLite geçmiş kayıtları
+    silinmez ve özel hesap kimlikleri (`properties/...`, `accounts/pub-...`)
+    tabloda gösterilmez.
+  - **B2 (kronolojik UTC ve çakışma güvenliği):** `extract_technical_events`
+    URL başına geçerli UTC anına göre sıralar; aynı UTC anına düşen çakışan
+    taramaları `technical_diff.timeline` gibi güvenle dışlar.
+  - **B3 (tutarlı eşik doğrulaması):** `parse_threshold` metin ve sayısal
+    girdilerde (`Decimal`/`float`/`int`) en fazla iki ondalık kuralını eşit
+    uygular (`0.125`, `0.001`, `0.1 + 0.2` → `ValueError`); geçerli eşikler
+    DB round-trip sonrası sessizce `None` olmaz ve `_fmt_pct`/`_fmt_num`
+    `-0`/`-0%` üretmez.
+  - **B4 (`weekly_ui.py` / `overview_ui.py` / `appearance.py`):** kayıt
+    durum mesajları EN çevrilir (`Uyarılar zaten kayıtlı.`,
+    `<N> yeni yerel uyarı kaydedildi.`); tarih değişiminde ve düşüş yokken
+    bayat `alert_status` temizlenir; `save_alert_rules` ikinci korumasız DB
+    okuması yerine dönüş değerini kullanır; açık `WeeklyWindow`
+    `show_weekly()` ile öne gelince yerel olayları ağ çağrısı olmadan
+    yeniler; profil yokken veya temsili modda tüm kural kontrolleri pasiftir.
+  - **B5 (doğrudan çağrı ve bozuk SQLite savunması):** `evaluate_weekly_alerts`
+    doğrulanmış `Decimal` değerlerle hesaplar; `_parse_enabled` ile `"false"`
+    ve `"0"` metinleri opt-in açmaz; bozuk `status=bool`, eksik/hatalı
+    `issues` ve UTC `OverflowError` tarihleri güvenle atlanır; Google kaynak
+    kimliği biçimi (`properties/[0-9]+`, `accounts/pub-[0-9]+`, alan adı/SC
+    kapsamı ve HTTP URL) doğrulanır.
+- Doğrulama (çevrimdışı ve Linux Xvfb Tk):
+  - `tests.test_alerts`, `tests.test_weekly`, `tests.test_tracking`,
+    `tests.test_technical_diff`, `tests.test_local_transfer`,
+    `tests.test_appearance`: **54/54 OK** (4,821 sn; B1–B5 regresyonları,
+    manifest, SHA256 ve izole ZIP içe aktarma testi dahil).
+  - `check_pilot_layout`: **LAYOUT_OK** (`1334x678` ve `840x650`, açık/koyu
+    tema, tüm sekmeler).
+  - İlk Paket 3 koşusunda (`f43c362`) `WeeklyWindow` Tab 2 (`Uyarılar ve olay
+    geçmişi`): **WEEKLY_ALL_OK** (`1334x678` ve `840x650`, açık/koyu tema).
+- Gerçek Windows masaüstü ve canlı Google OAuth/API kabulü bu bulut ortamında
+  **yapılmadı**.
+
 Takip geçmişinde iki UTC kaydının teknik karşılaştırması ve yerel Markdown
 çıktısı eklendi. Yeni gözlemler mevcut JSON içinde başlıkları, meta verileri,
 canonical, robots ve kelime sayısını saklar. Eski teknik SEO denetimi

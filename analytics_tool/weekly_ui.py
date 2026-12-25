@@ -8,7 +8,7 @@ from types import MappingProxyType
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from . import weekly
+from . import alerts, weekly
 from .site_profiles import FIELDS
 from .tracking import CATEGORIES, identity
 
@@ -64,6 +64,11 @@ class WeeklyWindow(tk.Toplevel):
         self.revision = 0
         self.editing = None
         self.records = {}
+        self.last_results = None
+        self.last_dates = None
+        self.event_records = []
+        self.rules = dict(alerts.DEFAULT_RULES)
+        self.db = None
         self.transient(parent or app)
         self.title(self.tr("Haftalık performans") + " · " +
                    (self.tr("Temsili örnek") if sample else self.profile.get("name", "—")))
@@ -95,33 +100,91 @@ class WeeklyWindow(tk.Toplevel):
         body.bind("<Configure>", lambda e: status.configure(wraplength=max(300, e.width - 30)))
         ttk.Label(body, text=self.tr("— bilinmiyor · CTR farkı yüzde puan · kalite önceki / güncel"),
                   style="Muted.TLabel").pack(anchor="w")
-        if not sample and self.profile:
-            self.editor(body)
         tables = ttk.Frame(body)
         tables.pack(fill="both", expand=True)
         tables.columnconfigure(0, weight=1)
-        tables.rowconfigure(0, weight=4)
-        tables.rowconfigure(2, weight=1)
-        self.metrics = self.table(tables, 0, ("Metrik", "Önceki", "Güncel", "Fark", "%"), (236, 135, 135, 130, 88), 13)
-        caption = self.tr("Değişiklik günlüğü") + " · " + self.tr("Notlar gözlemdir, neden kanıtı değildir.")
-        ttk.Label(tables, text=caption).grid(row=1, column=0, sticky="w", pady=4)
-        self.notes = self.table(tables, 2, ("Dönem", "Tarih", "Kategori", "Not"), (95, 110, 100, 500), 3)
+        tables.rowconfigure(0, weight=3)
+        tables.rowconfigure(1, weight=2)
+        self.metrics = self.table(tables, 0, ("Metrik", "Önceki", "Güncel", "Fark", "%"), (236, 135, 135, 130, 88), 10)
+        self.bottom_tabs = ttk.Notebook(tables)
+        self.bottom_tabs.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
+        notes_tab = ttk.Frame(self.bottom_tabs, padding=(4, 4))
+        alerts_tab = ttk.Frame(self.bottom_tabs, padding=(4, 4))
+        self.bottom_tabs.add(notes_tab, text=self.tr("Değişiklik günlüğü"))
+        self.bottom_tabs.add(alerts_tab, text=self.tr("Uyarılar ve olay geçmişi"))
+
+        caption = self.tr("Notlar gözlemdir, neden kanıtı değildir.")
+        ttk.Label(notes_tab, text=caption, style="Muted.TLabel").pack(anchor="w", pady=(0, 3))
+        if not sample and self.profile:
+            self.editor(notes_tab)
+        notes_frame = ttk.Frame(notes_tab)
+        notes_frame.pack(fill="both", expand=True)
+        self.notes = self.app.overview_tab.table(notes_frame, ("Dönem", "Tarih", "Kategori", "Not"), (95, 110, 100, 500))
+        self.notes.configure(height=3)
+        self.notes.column("Not", stretch=True, minwidth=200)
+        for col in ("Dönem", "Tarih", "Kategori", "Not"):
+            self.notes.heading(col, text=self.tr(col))
+
+        self.alerts_enabled = tk.BooleanVar(self, value=False)
+        self.alert_ga = tk.StringVar(self, value=alerts.format_threshold(alerts.DEFAULT_RULES["ga_sessions"]))
+        self.alert_gsc = tk.StringVar(self, value=alerts.format_threshold(alerts.DEFAULT_RULES["gsc_clicks"]))
+        self.alert_ads = tk.StringVar(self, value=alerts.format_threshold(alerts.DEFAULT_RULES["adsense_earnings"]))
+        self.alert_status = tk.StringVar(self, value="")
+        rules_bar = ttk.Frame(alerts_tab)
+        rules_bar.pack(fill="x", pady=(0, 3))
+        rules_disabled = sample or not self.profile
+        self.alerts_check = ttk.Checkbutton(
+            rules_bar, text=self.tr("Yerel eşik uyarıları"),
+            variable=self.alerts_enabled, state="disabled" if rules_disabled else "normal",
+        )
+        self.alerts_check.pack(side="left", padx=(0, 8))
+        self.alert_entries = []
+        for label_text, var in (("GA4 %", self.alert_ga), ("GSC %", self.alert_gsc), ("AdSense %", self.alert_ads)):
+            ttk.Label(rules_bar, text=label_text).pack(side="left")
+            entry = ttk.Entry(rules_bar, textvariable=var, width=5, state="readonly" if rules_disabled else "normal")
+            entry.pack(side="left", padx=(3, 8))
+            self.alert_entries.append(entry)
+        if not rules_disabled:
+            self.save_rules_btn = ttk.Button(
+                rules_bar, text=self.tr("Eşikleri kaydet"), command=self.save_alert_rules,
+            )
+            self.save_rules_btn.pack(side="right")
+        ttk.Label(
+            alerts_tab,
+            text=self.tr("Yerel değerlendirme; yeni ağ isteği yok. Gözlemler kesin neden kanıtı değildir."),
+            style="Muted.TLabel",
+        ).pack(anchor="w")
+        ttk.Label(alerts_tab, textvariable=self.alert_status).pack(anchor="w", pady=(0, 2))
+        events_frame = ttk.Frame(alerts_tab)
+        events_frame.pack(fill="both", expand=True)
+        event_cols = ("Dönem", "Zaman / Aralık", "Tür", "Kaynak / URL", "Ayrıntı")
+        self.events = self.app.overview_tab.table(events_frame, event_cols, (85, 130, 105, 190, 320))
+        self.events.configure(height=4)
+        self.events.column("Ayrıntı", stretch=True, minwidth=200)
+        for col in event_cols:
+            self.events.heading(col, text=self.tr(col))
+
         if sample:
             self.records = {1: (self.dates[2].get(), "Tema", "Demo · A → B")}
+            self.event_records = alerts.demo_events(self.dates_text())
             self.render(weekly.demo())
         elif self.profile:
             self.status.set(self.tr(PERIOD_ERROR if app.connected else "Profil seçip Google’a bağlanın."))
             self.notes.bind("<<TreeviewSelect>>", self.select)
             self.reload_notes()
+            self.reload_events()
         else:
             self.status.set(self.tr("Profil seçin."))
         self.show_notes()
+        self.show_events()
 
     def table(self, body, row, headings, widths, height):
         frame = ttk.Frame(body)
         frame.grid(row=row, column=0, sticky="nsew")
         tree = self.app.overview_tab.table(frame, headings, widths)
         tree.configure(height=height)
+        for col in headings:
+            tree.heading(col, text=self.tr(col))
         if row == 0:
             for col in headings[1:]:
                 tree.column(col, stretch=True, minwidth=85, anchor="e")
@@ -142,9 +205,12 @@ class WeeklyWindow(tk.Toplevel):
         active = self.app.active_profile() or {}
         if self.profile_id != (identity(active) if active else None):
             return False
-        if scope(self.profile) != scope(active) or not self.app.connected:
-            self.changed()
+        scope_changed = scope(self.profile) != scope(active)
         self.profile = dict(active)
+        if scope_changed:
+            self.reload_events(sync_rules=False)
+        if scope_changed or not self.app.connected:
+            self.changed()
         self.title(self.tr("Haftalık performans") + " · " + active.get("name", "—"))
         return True
 
@@ -153,9 +219,13 @@ class WeeklyWindow(tk.Toplevel):
 
     def changed(self, *_):
         self.revision += 1
+        self.last_results = None
+        self.last_dates = None
         self.metrics.delete(*self.metrics.get_children())
         self.status.set(self.tr(PERIOD_ERROR))
+        self.alert_status.set("")
         self.show_notes()
+        self.show_events()
 
     def load(self):
         if self.app.busy or not self.sync_profile():
@@ -205,12 +275,12 @@ class WeeklyWindow(tk.Toplevel):
             if result is None:
                 self.status.set(self.tr("Sorgu hatası"))
             else:
-                self.render(result)
+                self.render(result, dates=dates)
 
         threading.Thread(target=worker, daemon=True).start()
         self.app.after(100, poll)
 
-    def render(self, results):
+    def render(self, results, dates=None):
         scopes = {
             "GA4": ("Mülk · tüm trafik · mülk saati", self.profile.get("ga")),
             "GSC": ("Mülk · web/final · Pasifik", self.profile.get("sc")),
@@ -219,15 +289,116 @@ class WeeklyWindow(tk.Toplevel):
         lines = []
         for source, labels in weekly.LABELS.items():
             before, after = results[source]
-            scope, key = scopes[source]
+            scope_text, key = scopes[source]
             quality = self.tr(before.quality) + " / " + self.tr(after.quality)
             if before.currency and after.currency and before.currency != after.currency:
                 quality += " · " + self.tr("Para birimi farklı")
-            lines.append(f"{source} · {key or '—'} · {self.tr(scope)} · {quality}")
+            lines.append(f"{source} · {key or '—'} · {self.tr(scope_text)} · {quality}")
             for i, label in enumerate(labels):
                 cells = metric_row(source, label, i, before, after)
                 self.metrics.insert("", "end", values=(source + " · " + self.tr(label), *cells))
         self.status.set("\n".join(lines))
+        if not self.sample and dates is not None:
+            self.last_results = results
+            self.last_dates = dates
+            self.evaluate_loaded_alerts()
+
+    def reload_events(self, sync_rules=True):
+        if self.sample or not self.db or not self.profile:
+            return False
+        try:
+            self.db.sync_technical_events(self.profile)
+            if sync_rules:
+                rules = self.db.alert_rules(self.profile)
+            event_records = self.db.alert_events(self.profile)
+        except (OSError, sqlite3.Error):
+            self.event_records = []
+            self.alert_status.set(self.tr("Yerel geçmiş açılamadı."))
+            return False
+        self.event_records = event_records
+        if sync_rules:
+            self.rules = rules
+            self.alerts_enabled.set(bool(self.rules["enabled"]))
+            self.alert_ga.set(alerts.format_threshold(self.rules["ga_sessions"]))
+            self.alert_gsc.set(alerts.format_threshold(self.rules["gsc_clicks"]))
+            self.alert_ads.set(alerts.format_threshold(self.rules["adsense_earnings"]))
+        if self.alert_status.get() == self.tr("Yerel geçmiş açılamadı."):
+            self.alert_status.set("")
+        return True
+
+    def show_events(self):
+        self.events.delete(*self.events.get_children())
+        try:
+            spans = weekly.periods(self.dates_text())
+        except ValueError:
+            spans = ()
+        for idx, event in enumerate(self.event_records):
+            if not self.sample and not alerts.event_matches_profile(self.profile, event):
+                continue
+            p_start = event.get("period_start") or event["event_time"][:10]
+            p_end = event.get("period_end") or p_start
+            period = next(
+                (self.tr(name) for name, (start, end) in zip(("Önceki", "Güncel"), spans)
+                 if (event["kind"] == "Eşik uyarısı" and (p_start, p_end) == (start.isoformat(), end.isoformat()))
+                 or (event["kind"] != "Eşik uyarısı" and start.isoformat() <= p_end <= end.isoformat())),
+                "—",
+            )
+            source_col = self.tr(event["source"]) if event["kind"] == "Eşik uyarısı" else event["target"]
+            self.events.insert(
+                "", "end", iid=f"ev_{idx}",
+                values=(period, event["event_time"], self.tr(event["kind"]), source_col, event["summary"]),
+            )
+
+    def evaluate_loaded_alerts(self, keep_status=False):
+        if (self.sample or not self.db or self.last_results is None or self.last_dates is None
+                or not self.sync_profile()):
+            return
+        triggered = alerts.evaluate_weekly_alerts(self.profile, self.last_dates, self.last_results, self.rules)
+        try:
+            added = self.db.record_alert_events(self.profile, triggered)
+        except (OSError, sqlite3.Error):
+            self.alert_status.set(self.tr("Yerel geçmiş açılamadı."))
+            return
+        if not self.reload_events(sync_rules=False):
+            return
+        self.show_events()
+        if triggered:
+            if added:
+                self.alert_status.set(self.tr(f"{added} yeni yerel uyarı kaydedildi."))
+            else:
+                self.alert_status.set(self.tr("Uyarılar zaten kayıtlı."))
+        elif not keep_status:
+            self.alert_status.set("")
+
+    def save_alert_rules(self):
+        if self.sample or not self.sync_profile() or not self.db:
+            return
+        try:
+            saved = self.db.save_alert_rules(
+                self.profile,
+                bool(self.alerts_enabled.get()),
+                {
+                    "ga_sessions": self.alert_ga.get(),
+                    "gsc_clicks": self.alert_gsc.get(),
+                    "adsense_earnings": self.alert_ads.get(),
+                },
+            )
+        except ValueError:
+            messagebox.showerror(
+                self.title(), self.tr("Eşik %0 ile %100 arasında olmalı (boş = kapalı)."), parent=self,
+            )
+            return
+        except (OSError, sqlite3.Error):
+            messagebox.showerror(self.title(), self.tr("Yerel geçmiş açılamadı."), parent=self)
+            return
+        self.rules = dict(saved)
+        self.alerts_enabled.set(bool(saved["enabled"]))
+        self.alert_ga.set(alerts.format_threshold(saved["ga_sessions"]))
+        self.alert_gsc.set(alerts.format_threshold(saved["gsc_clicks"]))
+        self.alert_ads.set(alerts.format_threshold(saved["adsense_earnings"]))
+        self.alert_status.set(self.tr("Eşikler kaydedildi."))
+        if self.last_results is not None and self.last_dates is not None:
+            self.evaluate_loaded_alerts(keep_status=True)
 
     def editor(self, body):
         bar = ttk.Frame(body)

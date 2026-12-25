@@ -79,6 +79,28 @@ class History:
               profile TEXT NOT NULL, source TEXT NOT NULL, url TEXT NOT NULL, start TEXT NOT NULL,
               end TEXT NOT NULL, unit TEXT NOT NULL, value TEXT NOT NULL, imported TEXT NOT NULL,
               PRIMARY KEY(profile,source,url,start,end,unit));
+            CREATE TABLE IF NOT EXISTS alert_rules (
+              profile TEXT PRIMARY KEY,
+              enabled INTEGER NOT NULL,
+              ga_sessions TEXT,
+              gsc_clicks TEXT,
+              adsense_earnings TEXT,
+              updated TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS alert_events (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              profile TEXT NOT NULL,
+              dedup_key TEXT NOT NULL,
+              event_time TEXT NOT NULL,
+              kind TEXT NOT NULL,
+              source TEXT NOT NULL,
+              target TEXT NOT NULL,
+              summary TEXT NOT NULL,
+              period_start TEXT NOT NULL DEFAULT '',
+              period_end TEXT NOT NULL DEFAULT '',
+              UNIQUE(profile, dedup_key)
+            );
+            CREATE INDEX IF NOT EXISTS alert_events_lookup ON alert_events(profile, event_time DESC, id DESC);
             """)
 
     @contextmanager
@@ -211,6 +233,106 @@ class History:
                 out.setdefault((source, url, unit), []).append((start, end, Decimal(value), imported))
             return out
 
+    def alert_rules(self, profile):
+        from .alerts import DEFAULT_RULES, normalize_rules
+        with self.db() as con:
+            row = con.execute(
+                "SELECT enabled, ga_sessions, gsc_clicks, adsense_earnings FROM alert_rules WHERE profile=?",
+                (identity(profile),),
+            ).fetchone()
+        if not row:
+            return dict(DEFAULT_RULES)
+        return normalize_rules(
+            {
+                "enabled": row[0],
+                "ga_sessions": row[1],
+                "gsc_clicks": row[2],
+                "adsense_earnings": row[3],
+            },
+            strict=False,
+        )
+
+    def save_alert_rules(self, profile, enabled, thresholds, now=None):
+        from .alerts import format_threshold, normalize_rules
+        rules = normalize_rules({"enabled": enabled, **(thresholds or {})}, strict=True)
+        updated = stamp(now or utcnow())
+        with self.db() as con:
+            con.execute(
+                "INSERT OR REPLACE INTO alert_rules(profile, enabled, ga_sessions, gsc_clicks, adsense_earnings, updated) "
+                "VALUES(?,?,?,?,?,?)",
+                (
+                    identity(profile),
+                    int(rules["enabled"]),
+                    format_threshold(rules["ga_sessions"]) if rules["ga_sessions"] is not None else None,
+                    format_threshold(rules["gsc_clicks"]) if rules["gsc_clicks"] is not None else None,
+                    format_threshold(rules["adsense_earnings"]) if rules["adsense_earnings"] is not None else None,
+                    updated,
+                ),
+            )
+        return rules
+
+    def record_alert_events(self, profile, events):
+        if not events:
+            return 0
+        key = identity(profile)
+        added = 0
+        with self.db() as con:
+            for event in events:
+                cur = con.execute(
+                    "INSERT OR IGNORE INTO alert_events("
+                    "profile, dedup_key, event_time, kind, source, target, summary, period_start, period_end"
+                    ") VALUES(?,?,?,?,?,?,?,?,?)",
+                    (
+                        key,
+                        event["dedup_key"],
+                        event["event_time"],
+                        event["kind"],
+                        event["source"],
+                        event["target"],
+                        event["summary"],
+                        event.get("period_start", ""),
+                        event.get("period_end", ""),
+                    ),
+                )
+                if cur.rowcount == 1:
+                    added += 1
+        return added
+
+    def alert_events(self, profile, limit=200, current_scope_only=True):
+        limit = max(0, int(limit))
+        if limit == 0:
+            return []
+        from .alerts import event_matches_profile
+        out = []
+        with self.db() as con:
+            cursor = con.execute(
+                "SELECT dedup_key, event_time, kind, source, target, summary, period_start, period_end "
+                "FROM alert_events WHERE profile=? ORDER BY event_time DESC, id DESC",
+                (identity(profile),),
+            )
+            for r in cursor:
+                event = {
+                    "dedup_key": r[0],
+                    "event_time": r[1],
+                    "kind": r[2],
+                    "source": r[3],
+                    "target": r[4],
+                    "summary": r[5],
+                    "period_start": r[6],
+                    "period_end": r[7],
+                }
+                if current_scope_only and not event_matches_profile(profile, event):
+                    continue
+                out.append(event)
+                if len(out) >= limit:
+                    break
+        return out
+
+    def sync_technical_events(self, profile):
+        from .alerts import extract_technical_events
+        events = extract_technical_events(profile, self.observations(profile))
+        return self.record_alert_events(profile, events)
+
 
 def run_scan(db, profile, cfg, stop, transport=None):
     opts = dict(budget=cfg["budget"], delay=cfg["delay"], stop=stop)
@@ -228,6 +350,8 @@ def run_scan(db, profile, cfg, stop, transport=None):
                 alerts[kind] += 1
         db.add(profile, row)
         count += 1
+    if count > 0:
+        db.sync_technical_events(profile)
     return count, len(cfg["urls"]), crawl.calls, alerts
 
 

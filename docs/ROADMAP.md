@@ -60,3 +60,21 @@ Resmi API referansları:
 Benzer araçlardan ilham: Supermetrics (veri birleştirme), Screaming Frog (tarama),
 Databox (performans takibi), sitespeed.io (performans geçmişi). Herhangi bir üçüncü
 taraf proje kodu bu ilk sürüme eklenmemiştir.
+
+## Pilot dalı ilerleme özeti (2026-12-25)
+
+- **Paket 1 (birleştirildi):** Haftalık performans özeti (GA4/GSC/AdSense çift
+  dönem doğrudan toplamları, en fazla 5 API çağrısı) ve yerel değişiklik günlüğü.
+- **Paket 2 — PR #5 (birleştirildi, `433ce5b`):** Takip geçmişinde aynı URL'nin
+  iki UTC teknik taramasını karşılaştırma, yerel güvenli Markdown çıktısı,
+  `<template>` içi eski SEO denetiminin korunması ve eşdeğer boş değer
+  normalizasyonu.
+- **Paket 3 — `paket-3-esik-uyarilari` (PR incelemesinde):** Mevcut haftalık
+  raporlarda isteğe bağlı yerel düşüş eşik uyarıları ve tekrarsız teknik olay
+  geçmişi (`alert_rules`, `alert_events`); yeni ağ/API çağrısı ve arka plan
+  yoklaması yok.
+- **Rakip araştırması önerileri (kapsam onayı bekliyor):** Ahrefs, Screaming
+  Frog, Sitechecker ve Databox karşılaştırmasından çıkarılan eksik özellikler
+  onay verilmeden kodlanmayacaktır. Gerçek Windows ve canlı Google paneli
+  kabulü henüz tamamlanmadı.
+
