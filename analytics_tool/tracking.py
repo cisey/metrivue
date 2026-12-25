@@ -258,7 +258,9 @@ def changes(old, new):
 
 def technical_points(rows):
     # Count only comparable HTML inspections. Unknown is a gap, not a zero.
-    return [(row["scanned"], len(row["issues"]) if row.get("html_checked") and not row.get("error") else None) for row in rows]
+    return [(row["scanned"], len(row["issues"])
+             if row.get("html_checked") and row.get("html_complete", True) and not row.get("error")
+             else None) for row in rows]
 
 
 def demo():

@@ -66,11 +66,19 @@ class TechnicalDiffTests(unittest.TestCase):
         self.assertEqual(evidence(empty)["H1"], [])
 
     def test_optional_html_tags_do_not_hide_existing_findings(self):
-        row = self.audit(b"<!doctype html><title>A</title><h1>A</h1>")
-        self.assertIsNotNone(technical_points([row])[0][1])
-        self.assertIsNone(evidence(row)["Meta description"])
         row = self.audit(b"<!doctype html><title>A</title><body><h1>A</h1></body>")
+        self.assertIsNotNone(technical_points([row])[0][1])
         self.assertEqual(evidence(row)["Title"], "A")
+
+    def test_partial_document_and_template_end_do_not_verify_html(self):
+        partial = self.audit(b'<html><title>A</title>')
+        template = b'<template><meta name="robots" content="noindex"></body></template>'
+        fake_end = self.audit(b'<html><title>A</title>' + template)
+        for row in (partial, fake_end):
+            self.assertIsNone(technical_points([row])[0][1])
+            self.assertIsNone(evidence(row)["Robots meta"])
+        full = self.audit(b'<html><body>' + template + b'</body></html>')
+        self.assertEqual(evidence(full)["Robots meta"], ())
 
     def test_non_html_robots_header_is_independent_of_body(self):
         def scan(headers):

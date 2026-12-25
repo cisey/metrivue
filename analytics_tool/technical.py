@@ -82,23 +82,34 @@ class TrackingPage(Page):
         self.headings = []
         self.in_heading = False
         self.complete = False
+        self.template_depth = 0
 
     def handle_starttag(self, tag, attrs):
+        if tag == "template":
+            self.template_depth += 1
+        if self.template_depth:
+            return
         super().handle_starttag(tag, attrs)
         if tag == "h1":
             self.headings.append([])
             self.in_heading = True
 
     def handle_data(self, data):
+        if self.template_depth:
+            return
         super().handle_data(data)
         if self.in_heading and not self._skip:
             self.headings[-1].append(data)
 
     def handle_endtag(self, tag):
+        if self.template_depth:
+            if tag == "template":
+                self.template_depth -= 1
+            return
         super().handle_endtag(tag)
         if tag == "h1":
             self.in_heading = False
-        if tag in ("body", "html"):
+        if tag in ("body", "html") and not self._skip:
             self.complete = True
 
 
