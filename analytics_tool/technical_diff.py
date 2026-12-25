@@ -24,6 +24,47 @@ def timeline(rows, url):
 HTML_FIELDS = (("title", "Title"), ("description", "Meta description"), ("h1", "H1"),
                ("canonical", "Canonical"), ("robots", "Robots meta"),
                ("words", "Kelime sayısı"))
+SCALAR_INT_FIELDS = frozenset(("HTTP", "Kelime sayısı"))
+SCALAR_TEXT_FIELDS = frozenset(("Son URL", "Title"))
+SEQUENCE_TEXT_FIELDS = frozenset(("Meta description", "H1", "Canonical", "Robots meta", "X-Robots-Tag"))
+CHAIN_FIELD = "İstek zinciri"
+
+
+def _is_valid_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _normalize_value(field, value):
+    if value is None:
+        return None
+    if field in SCALAR_INT_FIELDS:
+        return value if _is_valid_int(value) else None
+    if field in SCALAR_TEXT_FIELDS:
+        if value in ("", [], ()):
+            return ""
+        if isinstance(value, str):
+            return value
+        if isinstance(value, (list, tuple)) and len(value) == 1 and isinstance(value[0], str):
+            return value[0]
+        return str(value)
+    if field == CHAIN_FIELD:
+        if isinstance(value, (list, tuple)) and value and all(
+            isinstance(item, (list, tuple)) and len(item) == 2 for item in value
+        ):
+            return tuple(
+                (url, code if (code is None or _is_valid_int(code)) else None)
+                for url, code in value
+            )
+        return None
+    if field in SEQUENCE_TEXT_FIELDS:
+        if value in ("", [], ()):
+            return ()
+        if isinstance(value, str):
+            return (value,)
+        if isinstance(value, (list, tuple)):
+            return tuple(value)
+        return (value,)
+    return value
 
 
 def verified_html(row):
@@ -33,15 +74,20 @@ def verified_html(row):
 
 def evidence(row):
     status = row.get("status")
+    valid_status = _is_valid_int(status)
     chain = row.get("chain")
     final = row.get("final_url")
-    if chain and status and not row.get("error") and chain[-1][1] == status:
+    if (chain and valid_status and not row.get("error")
+            and isinstance(chain[-1], (list, tuple)) and len(chain[-1]) == 2
+            and chain[-1][1] == status):
         final = chain[-1][0]
     values = {"HTTP": status, "Son URL": final, "İstek zinciri": chain or None}
     checked = verified_html(row)
     for key, label in HTML_FIELDS:
         values[label] = row.get(key) if checked else None
-    values["X-Robots-Tag"] = row.get("x_robots") if status and 200 <= status < 300 and not row.get("error") else None
+    values["X-Robots-Tag"] = (
+        row.get("x_robots") if valid_status and 200 <= status < 300 and not row.get("error") else None
+    )
     return values
 
 
@@ -58,26 +104,35 @@ def report(before, after, tr, sample=False):
             state = " · " + tr("HTML doğrulanamadı")
         lines.append(f"{tr(label)} UTC  {time}{state}")
 
-    def display(value):
+    def display(field, value):
         if value is None:
             return tr("Bilinmiyor")
-        if value in ("", [], ()):
+        if field == CHAIN_FIELD:
+            return " → ".join(
+                f"{url} ({tr('Bilinmiyor') if code is None else json.dumps(code, ensure_ascii=False)})"
+                for url, code in value
+            )
+        if field in SEQUENCE_TEXT_FIELDS:
+            if not value:
+                return tr("Boş")
+            return " | ".join(
+                tr("Bilinmiyor") if item is None else json.dumps(item, ensure_ascii=False)
+                for item in value
+            )
+        if field in SCALAR_TEXT_FIELDS and value == "":
             return tr("Boş")
-        if isinstance(value, (list, tuple)) and isinstance(value[0], (list, tuple)):
-            return " → ".join(f"{url} ({display(code)})" for url, code in value)
-        if isinstance(value, (list, tuple)):
-            return " | ".join(display(item) for item in value)
         return json.dumps(value, ensure_ascii=False)
 
     old, new = map(evidence, scans.values())
-    for field, left in old.items():
-        right = new[field]
+    for field, raw_left in old.items():
+        left = _normalize_value(field, raw_left)
+        right = _normalize_value(field, new[field])
         if left is None or right is None:
             change = "Bilinmiyor"
         else:
             change = "Değişmedi" if left == right else "Değişti"
         lines.append(f"\n{tr(field)} · {tr(change)}")
-        lines.append(f"{display(left)}  →  {display(right)}")
+        lines.append(f"{display(field, left)}  →  {display(field, right)}")
     return "\n".join(lines)
 
 

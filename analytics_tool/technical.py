@@ -90,7 +90,7 @@ class TrackingPage(Page):
         if self.template_depth:
             return
         super().handle_starttag(tag, attrs)
-        if tag == "h1":
+        if tag == "h1" and not self._skip:
             self.headings.append([])
             self.in_heading = True
 
@@ -107,10 +107,15 @@ class TrackingPage(Page):
                 self.template_depth -= 1
             return
         super().handle_endtag(tag)
-        if tag == "h1":
+        if tag == "h1" and not self._skip:
             self.in_heading = False
         if tag in ("body", "html") and not self._skip:
             self.complete = True
+
+    def is_complete(self):
+        return bool(self.tags) and self.complete and not (
+            self.in_heading or self._in_title or self.template_depth
+        )
 
 
 class Crawl:
@@ -277,20 +282,24 @@ class Crawl:
                 html = body.decode(charset or "utf-8", "replace")
             except LookupError:
                 html = body.decode("utf-8", "replace")
-            page = TrackingPage()
+            page = Page()
             page.feed(html)
             page.close()
+            diff = TrackingPage()
+            diff.feed(html)
+            diff.close()
             # The parser can find issues without a closing document marker.
-            html_checked = bool(page.tags) and not (page.in_heading or page._in_title)
+            html_checked = bool(page.tags)
             # Require a document boundary before interpreting absent values as empty.
-            evidence["html_complete"] = html_checked and page.complete
+            evidence["html_complete"] = diff.is_complete()
             signals = indexing_signals(page, headers)
             if evidence["html_complete"]:
-                descriptions = [attrs.get("content", "").strip() for tag, attrs, _, _ in page.tags
+                diff_signals = indexing_signals(diff, headers)
+                descriptions = [attrs.get("content", "").strip() for tag, attrs, _, _ in diff.tags
                                 if tag == "meta" and attrs.get("name", "").lower() == "description"]
-                evidence.update(robots=signals["robots"], canonical=signals["canonical"],
-                                title=page.title.strip(), description=descriptions,
-                                h1=["".join(parts).strip() for parts in page.headings], words=page.words)
+                evidence.update(robots=diff_signals["robots"], canonical=diff_signals["canonical"],
+                                title=diff.title.strip(), description=descriptions,
+                                h1=["".join(parts).strip() for parts in diff.headings], words=diff.words)
             if any(re.search(r"\b(?:noindex|none)\b", val, re.I) for val in signals["robots"]):
                 add(3, "Meta noindex sinyali")
             if not page.title.strip():

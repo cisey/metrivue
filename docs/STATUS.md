@@ -2,12 +2,20 @@
 
 Takip geçmişinde iki UTC kaydının teknik karşılaştırması ve yerel Markdown
 çıktısı eklendi. Yeni gözlemler mevcut JSON içinde başlıkları, meta verileri,
-canonical, robots ve kelime sayısını saklar. Karşılaştırma, HTML alanları için
-belge sonu işareti arar. Eski kayıtlar korunur.
+canonical, robots ve kelime sayısını saklar. Eski teknik SEO denetimi
+(`SiteHealth.Page`) `<template>` içi davranışıyla aynen korunur; karşılaştırma
+kanıtı ise `<template>` dışında ayrı ayrıştırılır ve belge sınırı
+doğrulanamıyorsa kısmi HTML alanları bilinmiyor bırakılır. Karşılaştırma raporu
+eşdeğer boş temsilleri (`""`/`[]`/`()`) alan semantiğine göre eşit sayar,
+`None` (bilinmiyor) ile gerçek boş/`0` değerlerini ayırır ve tuple/list
+sıralarını normalize eder. Eski SQLite kayıtları korunur.
 
-Tek koşuda SiteHealth 17/17, uygulama 178/179 geçti (altı yeni test dahil).
-Paket manifesti ve özetler doğrulandı. İzole paket alt süreci geçici Tkinter
-yolunu kullanamadığı için uygulama içe aktarımı doğrulanamadı.
+İlk koşuda SiteHealth 17/17, uygulama 178/179 geçti (izole paket alt süreci
+geçici Tkinter yoluna erişemediği için). Bağımsız denetim düzeltmelerinden
+sonra kalıcı sistem Tkinter ortamında hedefli paket (`test_technical_diff`,
+`test_technical`, `test_tracking`, `test_pilot_completion`, `test_appearance`)
+39/39 geçti (iki yeni regresyon testi, paket manifesti ve izole ZIP içe
+aktarma testi dahil). Windows ve canlı servis kabulü henüz yapılmadı.
 
 2026-12-21 — ilk Python birleşim adayı.
 
