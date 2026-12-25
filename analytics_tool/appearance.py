@@ -298,6 +298,7 @@ EN = {
     "Yerel eşik uyarıları": "Local threshold alerts",
     "Eşikleri kaydet": "Save thresholds",
     "Eşikler kaydedildi.": "Thresholds saved.",
+    "Uyarılar zaten kayıtlı.": "Alerts already recorded.",
     "Eşik %0 ile %100 arasında olmalı (boş = kapalı).": "Threshold must be between 0% and 100% (blank = off).",
     "Yerel değerlendirme; yeni ağ isteği yok. Gözlemler kesin neden kanıtı değildir.":
         "Local evaluation only; no extra network requests. Observations do not prove causation.",
@@ -350,6 +351,10 @@ def translate(text, language):
     if ready:
         ga, sc, ad, note = ready.groups()
         return f"Ready. Found {ga} Analytics properties, {sc} Search Console properties and {ad} AdSense accounts.{note}"
+    saved_alerts = re.fullmatch(r"(\d+) yeni yerel uyarı kaydedildi\.", text)
+    if saved_alerts:
+        count = saved_alerts.group(1)
+        return f"{count} new local alert recorded." if count == "1" else f"{count} new local alerts recorded."
     # Compound report headings are generated from stable Turkish identifiers.
     for prefix, label in (("Önceki ", "Previous "), ("Değişim ", "Change "),
                           ("GA · ", "GA · "), ("SC · ", "SC · "), ("AD · ", "AD · "),

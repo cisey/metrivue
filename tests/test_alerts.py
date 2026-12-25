@@ -14,7 +14,7 @@ from analytics_tool.appearance import translate
 from analytics_tool.local_transfer import transfer_local_data
 from analytics_tool.overview_ui import OverviewTab
 from analytics_tool.site_profiles import make_profile, persisted_profile
-from analytics_tool.tracking import History, run_scan, settings
+from analytics_tool.tracking import History, identity, run_scan, settings
 from analytics_tool.weekly_ui import WeeklyWindow
 
 
@@ -311,3 +311,271 @@ class AlertsCoreTests(unittest.TestCase):
             app.overview_tab.show_weekly()
             self.assertEqual(len(app.overview_tab.weekly.events.get_children()), 0)
             self.assertFalse(app.overview_tab.weekly.alerts_enabled.get())
+
+    def test_b1_remapped_property_scope_isolation_preserves_db_and_hides_ids(self):
+        remapped = persisted_profile(
+            make_profile(
+                self.a["name"], self.a["url"], self.a["sc"],
+                "properties/99", self.a["ad_account"], self.a["ad_domain"],
+            ),
+            previous=self.a,
+        )
+        self.assertEqual(identity(remapped), identity(self.a))
+        with tempfile.TemporaryDirectory() as folder:
+            db = History(Path(folder) / "tracking.sqlite3")
+            events = alerts.evaluate_weekly_alerts(self.a, _dates(), _complete_results(), self.rules_on, today=_today())
+            self.assertEqual(db.record_alert_events(self.a, events), 3)
+
+            remapped_events = db.alert_events(remapped)
+            self.assertEqual(len(remapped_events), 2)
+            self.assertFalse(any(e["source"] == "GA4 · Oturum" for e in remapped_events))
+
+            with db.db() as con:
+                self.assertEqual(con.execute("SELECT COUNT(*) FROM alert_events").fetchone()[0], 3)
+            self.assertEqual(len(db.alert_events(self.a)), 3)
+
+            try:
+                app = tk.Tk()
+            except tk.TclError as exc:
+                self.skipTest(str(exc))
+            self.addCleanup(app.destroy)
+            active = {"p": self.a}
+            app.active_profile = lambda: active["p"]
+            app.connected = True
+            app.busy = False
+            app.client = MagicMock()
+            app._set_busy = MagicMock()
+            app.props, app.sites, app.accts, app.ad_sites = {}, {}, {}, {}
+            app.tracking_tab = MagicMock()
+            app.tracking_tab.database.return_value = db
+            app.tr = lambda text: translate(text, "tr")
+            app.overview_tab = OverviewTab(app, app, lambda: None)
+
+            app.overview_tab.show_weekly()
+            window = app.overview_tab.weekly
+            self.assertEqual(len(window.events.get_children()), 3)
+
+            active["p"] = remapped
+            app.overview_tab.reset()
+            rows = window.events.get_children()
+            self.assertEqual(len(rows), 2)
+            for item_id in rows:
+                joined = " | ".join(str(v) for v in window.events.item(item_id, "values"))
+                for secret in ("properties/10", "properties/99", "accounts/pub-10"):
+                    self.assertNotIn(secret, joined)
+
+    def test_b2_technical_events_chronological_and_utc_collision_safe(self):
+        url_ooo = "https://alpha.example/out-of-order"
+        obs_ooo = [
+            _scan_row(url_ooo, "2026-12-01T10:00:00+00:00", issues=[(2, "Title eksik")]),
+            _scan_row(url_ooo, "2026-12-01T09:00:00+00:00", issues=[]),
+            _scan_row(url_ooo, "2026-12-01T11:00:00+00:00", issues=[(2, "Title eksik")]),
+        ]
+        events_ooo = alerts.extract_technical_events(self.a, obs_ooo)
+        self.assertEqual(len(events_ooo), 1)
+        self.assertEqual(events_ooo[0]["source"], "Yeni bulgu")
+        self.assertEqual(events_ooo[0]["event_time"], "2026-12-01T10:00:00+00:00")
+        self.assertIn("(önceki: 2026-12-01)", events_ooo[0]["summary"])
+
+        url_col = "https://alpha.example/collide"
+        obs_col = [
+            _scan_row(url_col, "2026-12-01T08:00:00+00:00", issues=[]),
+            _scan_row(url_col, "2026-12-01T09:00:00+00:00", issues=[]),
+            _scan_row(url_col, "2026-12-01T12:00:00+03:00", issues=[(2, "Title eksik")]),
+            _scan_row(url_col, "2026-12-01T10:00:00+00:00", issues=[(3, "Meta noindex sinyali")]),
+        ]
+        events_col = alerts.extract_technical_events(self.a, obs_col)
+        self.assertEqual(len(events_col), 1)
+        self.assertEqual(events_col[0]["source"], "Yeni bulgu")
+        self.assertEqual(events_col[0]["event_time"], "2026-12-01T10:00:00+00:00")
+        self.assertIn("Meta noindex sinyali", events_col[0]["summary"])
+
+        with tempfile.TemporaryDirectory() as folder:
+            db = History(Path(folder) / "tracking.sqlite3")
+            for row in obs_ooo + obs_col:
+                db.add(self.a, row)
+            db.sync_technical_events(self.a)
+            with db.db() as con:
+                self.assertEqual(con.execute("SELECT COUNT(*) FROM observations").fetchone()[0], len(obs_ooo) + len(obs_col))
+
+    def test_b3_threshold_two_decimal_parity_db_roundtrip_and_no_negative_zero(self):
+        for bad in (0.125, 0.001, 0.1 + 0.2, Decimal("0.125"), Decimal("0.001"), "0.125", "0.001"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    alerts.parse_threshold(bad)
+
+        with tempfile.TemporaryDirectory() as folder:
+            db = History(Path(folder) / "tracking.sqlite3")
+            valid_pairs = (
+                (Decimal("12.5"), Decimal("12.5")),
+                (0.25, Decimal("0.25")),
+                (0.01, Decimal("0.01")),
+                ("12,50", Decimal("12.5")),
+                (100, Decimal("100")),
+                (Decimal("20.00"), Decimal("20")),
+            )
+            for raw, expected in valid_pairs:
+                with self.subTest(raw=raw):
+                    db.save_alert_rules(self.a, True, {"ga_sessions": raw, "gsc_clicks": "", "adsense_earnings": ""})
+                    loaded = db.alert_rules(self.a)
+                    self.assertEqual(loaded["ga_sessions"], expected)
+
+        self.assertEqual(alerts._fmt_pct(Decimal("-0.002")), "0")
+        self.assertEqual(alerts._fmt_pct(Decimal("-0.0")), "0")
+        self.assertEqual(alerts._fmt_num(Decimal("-0.0")), "0")
+
+        tiny_drop = {"GA4": (weekly.total((10, 10000, 20000)), weekly.total((10, 9999, 20000)))}
+        tiny_rules = {"enabled": True, "ga_sessions": Decimal("0.01"), "gsc_clicks": None, "adsense_earnings": None}
+        events = alerts.evaluate_weekly_alerts(self.a, _dates(), tiny_drop, tiny_rules, today=_today())
+        self.assertEqual(len(events), 1)
+        self.assertIn("-0.01%", events[0]["summary"])
+        self.assertNotIn("-0%", events[0]["summary"])
+
+    def test_b4_weekly_ui_localization_status_clear_db_handling_refresh_and_disabled_controls(self):
+        try:
+            app = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        self.addCleanup(app.destroy)
+        with tempfile.TemporaryDirectory() as folder:
+            db = History(Path(folder) / "tracking.sqlite3")
+            active = {"p": self.a}
+            app.active_profile = lambda: active["p"]
+            app.connected = True
+            app.busy = False
+            app.client = MagicMock()
+            app._set_busy = MagicMock()
+            app.props, app.sites, app.accts, app.ad_sites = {}, {}, {}, {}
+            app.tracking_tab = MagicMock()
+            app.tracking_tab.database.return_value = db
+            app.tr = lambda text: translate(text, "en")
+            app.overview_tab = OverviewTab(app, app, lambda: None)
+
+            sample = WeeklyWindow(app, sample=True)
+            self.assertTrue(sample.alerts_check.instate(["disabled"]))
+            self.assertTrue(all(e.instate(["readonly"]) for e in sample.alert_entries))
+            self.assertFalse(hasattr(sample, "save_rules_btn"))
+            sample.destroy()
+
+            active["p"] = None
+            none_win = WeeklyWindow(app)
+            self.assertTrue(none_win.alerts_check.instate(["disabled"]))
+            self.assertTrue(all(e.instate(["readonly"]) for e in none_win.alert_entries))
+            self.assertFalse(hasattr(none_win, "save_rules_btn"))
+            none_win.destroy()
+
+            active["p"] = self.a
+            app.overview_tab.show_weekly()
+            window = app.overview_tab.weekly
+            window.alerts_enabled.set(True)
+            window.alert_ga.set("20")
+            window.alert_gsc.set("20")
+            window.alert_ads.set("30")
+            with patch.object(db, "alert_rules", side_effect=sqlite3.OperationalError("boom")) as read_mock:
+                window.save_alert_rules()
+                read_mock.assert_not_called()
+            self.assertEqual(window.alert_status.get(), "Thresholds saved.")
+
+            with patch("analytics_tool.weekly.utc_day", return_value=_today()):
+                for var, val in zip(window.dates, _dates()):
+                    var.set(val)
+                window.render(_complete_results(), dates=_dates())
+                self.assertEqual(window.alert_status.get(), "3 new local alerts recorded.")
+                window.render(_complete_results(), dates=_dates())
+                self.assertEqual(window.alert_status.get(), "Alerts already recorded.")
+
+                window.dates[0].set("2026-12-06")
+                self.assertEqual(window.alert_status.get(), "")
+
+                for var, val in zip(window.dates, _dates()):
+                    var.set(val)
+                mild = _complete_results(
+                    ga_cur=(100, 990, 1980), sc_cur=(190, 4900, 3.8, 8.2),
+                    ads_cur=(Decimal("95"), 990, 1980, 19, Decimal("96"), Decimal("2")),
+                )
+                window.render(_complete_results(), dates=_dates())
+                self.assertEqual(window.alert_status.get(), "Alerts already recorded.")
+                window.render(mild, dates=_dates())
+                self.assertEqual(window.alert_status.get(), "")
+
+                only_ga = _complete_results(
+                    sc_cur=(190, 4900, 3.8, 8.2),
+                    ads_cur=(Decimal("95"), 990, 1980, 19, Decimal("96"), Decimal("2")),
+                )
+                other_dates = ("2026-11-30", "2026-12-06", "2026-12-07", "2026-12-13")
+                for var, val in zip(window.dates, other_dates):
+                    var.set(val)
+                window.render(only_ga, dates=other_dates)
+                self.assertEqual(window.alert_status.get(), "1 new local alert recorded.")
+
+            db.add(self.a, _scan_row(self.a["url"], "2026-12-01T09:00:00+00:00", issues=[(2, "Title eksik")]))
+            db.add(self.a, _scan_row(self.a["url"], "2026-12-02T09:00:00+00:00", issues=[(3, "Meta noindex sinyali")]))
+            app.client.reset_mock()
+            before_count = len(window.events.get_children())
+            app.overview_tab.show_weekly()
+            self.assertIs(app.overview_tab.weekly, window)
+            self.assertEqual(len(window.events.get_children()), before_count + 2)
+            self.assertEqual(app.client.mock_calls, [])
+
+    def test_b5_direct_call_and_corrupt_sqlite_defenses(self):
+        str_results = {"GA4": (weekly.Total(("100", "1000", "2000")), weekly.Total(("100", "700", "1400")))}
+        events = alerts.evaluate_weekly_alerts(self.a, _dates(), str_results, self.rules_on, today=_today())
+        self.assertEqual(len(events), 1)
+        self.assertIn("-30%", events[0]["summary"])
+        bad_total = {"GA4": (weekly.Total(values=123), weekly.Total(values=456))}
+        self.assertEqual(alerts.evaluate_weekly_alerts(self.a, _dates(), bad_total, self.rules_on, today=_today()), [])
+
+        for disabled_raw in ("false", "0"):
+            with self.subTest(disabled_raw=disabled_raw):
+                self.assertFalse(alerts.normalize_rules({"enabled": disabled_raw, "ga_sessions": "20"}, strict=False)["enabled"])
+                self.assertEqual(
+                    alerts.evaluate_weekly_alerts(
+                        self.a, _dates(), _complete_results(), {"enabled": disabled_raw, "ga_sessions": 20}, today=_today()
+                    ),
+                    [],
+                )
+
+        with tempfile.TemporaryDirectory() as folder:
+            db = History(Path(folder) / "tracking.sqlite3")
+            for raw in ("false", "0"):
+                with db.db() as con:
+                    con.execute(
+                        "INSERT OR REPLACE INTO alert_rules(profile, enabled, ga_sessions, gsc_clicks, adsense_earnings, updated) "
+                        "VALUES(?, ?, '20', '20', '30', '2026-12-20T00:00:00+00:00')",
+                        (identity(self.a), raw),
+                    )
+                self.assertFalse(db.alert_rules(self.a)["enabled"])
+
+        url = "https://alpha.example/corrupt"
+        corrupt_obs = [
+            _scan_row(url, "2026-12-01T09:00:00+00:00", issues=[(2, "Title eksik")]),
+            _scan_row(url, "2026-12-01T10:00:00+00:00", status=True, issues=[]),
+            _scan_row(url, "2026-12-01T11:00:00+00:00", status=False, issues=[]),
+            {"url": url, "scanned": "2026-12-01T12:00:00+00:00", "status": 200, "error": "", "html_checked": True},
+            {"url": url, "scanned": "2026-12-01T13:00:00+00:00", "status": 200, "error": "", "html_checked": True, "issues": None},
+            {"url": url, "scanned": "2026-12-01T14:00:00+00:00", "status": 200, "error": "", "html_checked": True, "issues": ["bad_item"]},
+            _scan_row(url, "9999-12-31T23:59:59-05:00", status=500, issues=[(3, "HTTP 500")]),
+            _scan_row(url, "0001-01-01T00:00:00+05:00", status=500, issues=[(3, "HTTP 500")]),
+            _scan_row(url, "2026-12-02T09:00:00+00:00", issues=[(3, "Meta noindex sinyali")]),
+        ]
+        corrupt_events = alerts.extract_technical_events(self.a, corrupt_obs)
+        self.assertEqual(
+            {(e["source"], e["event_time"]) for e in corrupt_events},
+            {("Yeni bulgu", "2026-12-02T09:00:00+00:00"), ("Artık gözlenmedi", "2026-12-02T09:00:00+00:00")},
+        )
+
+        ga_only = {"GA4": _complete_results()["GA4"]}
+        ads_only = {"AdSense": _complete_results()["AdSense"]}
+        for bad_ga in ("bad", "properties/abc", "properties/", 123):
+            with self.subTest(bad_ga=bad_ga):
+                self.assertEqual(alerts.evaluate_weekly_alerts(dict(self.a, ga=bad_ga), _dates(), ga_only, self.rules_on, today=_today()), [])
+        for bad_acct in ("bad", "accounts/other", "accounts/pub-abc"):
+            with self.subTest(bad_acct=bad_acct):
+                self.assertEqual(alerts.evaluate_weekly_alerts(dict(self.a, ad_account=bad_acct), _dates(), ads_only, self.rules_on, today=_today()), [])
+        for bad_dom in ("../evil", ".alpha.example", "alpha..example"):
+            with self.subTest(bad_dom=bad_dom):
+                self.assertEqual(alerts.evaluate_weekly_alerts(dict(self.a, ad_domain=bad_dom), _dates(), ads_only, self.rules_on, today=_today()), [])
+        for bad_url in ("", "ftp://alpha.example/"):
+            with self.subTest(bad_url=bad_url):
+                self.assertEqual(alerts.evaluate_weekly_alerts(dict(self.a, url=bad_url), _dates(), _complete_results(), self.rules_on, today=_today()), [])
+

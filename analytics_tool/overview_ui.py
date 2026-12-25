@@ -138,6 +138,9 @@ class OverviewTab(ttk.Frame):
 
     def show_weekly(self):
         if self.weekly and self.weekly.winfo_exists():
+            if not self.weekly.sample and self.weekly.sync_profile():
+                self.weekly.reload_events(sync_rules=False)
+                self.weekly.show_events()
             self.weekly.deiconify()
             self.weekly.lift()
             return

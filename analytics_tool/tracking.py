@@ -244,7 +244,7 @@ class History:
             return dict(DEFAULT_RULES)
         return normalize_rules(
             {
-                "enabled": bool(row[0]),
+                "enabled": row[0],
                 "ga_sessions": row[1],
                 "gsc_clicks": row[2],
                 "adsense_earnings": row[3],
@@ -298,26 +298,35 @@ class History:
                     added += 1
         return added
 
-    def alert_events(self, profile, limit=200):
+    def alert_events(self, profile, limit=200, current_scope_only=True):
+        limit = max(0, int(limit))
+        if limit == 0:
+            return []
+        from .alerts import event_matches_profile
+        out = []
         with self.db() as con:
-            rows = con.execute(
+            cursor = con.execute(
                 "SELECT dedup_key, event_time, kind, source, target, summary, period_start, period_end "
-                "FROM alert_events WHERE profile=? ORDER BY event_time DESC, id DESC LIMIT ?",
-                (identity(profile), int(limit)),
-            ).fetchall()
-        return [
-            {
-                "dedup_key": r[0],
-                "event_time": r[1],
-                "kind": r[2],
-                "source": r[3],
-                "target": r[4],
-                "summary": r[5],
-                "period_start": r[6],
-                "period_end": r[7],
-            }
-            for r in rows
-        ]
+                "FROM alert_events WHERE profile=? ORDER BY event_time DESC, id DESC",
+                (identity(profile),),
+            )
+            for r in cursor:
+                event = {
+                    "dedup_key": r[0],
+                    "event_time": r[1],
+                    "kind": r[2],
+                    "source": r[3],
+                    "target": r[4],
+                    "summary": r[5],
+                    "period_start": r[6],
+                    "period_end": r[7],
+                }
+                if current_scope_only and not event_matches_profile(profile, event):
+                    continue
+                out.append(event)
+                if len(out) >= limit:
+                    break
+        return out
 
     def sync_technical_events(self, profile):
         from .alerts import extract_technical_events

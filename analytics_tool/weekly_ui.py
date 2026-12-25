@@ -132,16 +132,19 @@ class WeeklyWindow(tk.Toplevel):
         self.alert_status = tk.StringVar(self, value="")
         rules_bar = ttk.Frame(alerts_tab)
         rules_bar.pack(fill="x", pady=(0, 3))
+        rules_disabled = sample or not self.profile
         self.alerts_check = ttk.Checkbutton(
             rules_bar, text=self.tr("Yerel eşik uyarıları"),
-            variable=self.alerts_enabled, state="disabled" if sample else "normal",
+            variable=self.alerts_enabled, state="disabled" if rules_disabled else "normal",
         )
         self.alerts_check.pack(side="left", padx=(0, 8))
+        self.alert_entries = []
         for label_text, var in (("GA4 %", self.alert_ga), ("GSC %", self.alert_gsc), ("AdSense %", self.alert_ads)):
             ttk.Label(rules_bar, text=label_text).pack(side="left")
-            entry = ttk.Entry(rules_bar, textvariable=var, width=5, state="readonly" if sample else "normal")
+            entry = ttk.Entry(rules_bar, textvariable=var, width=5, state="readonly" if rules_disabled else "normal")
             entry.pack(side="left", padx=(3, 8))
-        if not sample and self.profile:
+            self.alert_entries.append(entry)
+        if not rules_disabled:
             self.save_rules_btn = ttk.Button(
                 rules_bar, text=self.tr("Eşikleri kaydet"), command=self.save_alert_rules,
             )
@@ -202,9 +205,12 @@ class WeeklyWindow(tk.Toplevel):
         active = self.app.active_profile() or {}
         if self.profile_id != (identity(active) if active else None):
             return False
-        if scope(self.profile) != scope(active) or not self.app.connected:
-            self.changed()
+        scope_changed = scope(self.profile) != scope(active)
         self.profile = dict(active)
+        if scope_changed:
+            self.reload_events(sync_rules=False)
+        if scope_changed or not self.app.connected:
+            self.changed()
         self.title(self.tr("Haftalık performans") + " · " + active.get("name", "—"))
         return True
 
@@ -217,6 +223,7 @@ class WeeklyWindow(tk.Toplevel):
         self.last_dates = None
         self.metrics.delete(*self.metrics.get_children())
         self.status.set(self.tr(PERIOD_ERROR))
+        self.alert_status.set("")
         self.show_notes()
         self.show_events()
 
@@ -296,21 +303,28 @@ class WeeklyWindow(tk.Toplevel):
             self.last_dates = dates
             self.evaluate_loaded_alerts()
 
-    def reload_events(self):
-        if self.sample or not self.db:
-            return
+    def reload_events(self, sync_rules=True):
+        if self.sample or not self.db or not self.profile:
+            return False
         try:
             self.db.sync_technical_events(self.profile)
-            self.rules = self.db.alert_rules(self.profile)
-            self.event_records = self.db.alert_events(self.profile)
+            if sync_rules:
+                rules = self.db.alert_rules(self.profile)
+            event_records = self.db.alert_events(self.profile)
         except (OSError, sqlite3.Error):
             self.event_records = []
             self.alert_status.set(self.tr("Yerel geçmiş açılamadı."))
-            return
-        self.alerts_enabled.set(bool(self.rules["enabled"]))
-        self.alert_ga.set(alerts.format_threshold(self.rules["ga_sessions"]))
-        self.alert_gsc.set(alerts.format_threshold(self.rules["gsc_clicks"]))
-        self.alert_ads.set(alerts.format_threshold(self.rules["adsense_earnings"]))
+            return False
+        self.event_records = event_records
+        if sync_rules:
+            self.rules = rules
+            self.alerts_enabled.set(bool(self.rules["enabled"]))
+            self.alert_ga.set(alerts.format_threshold(self.rules["ga_sessions"]))
+            self.alert_gsc.set(alerts.format_threshold(self.rules["gsc_clicks"]))
+            self.alert_ads.set(alerts.format_threshold(self.rules["adsense_earnings"]))
+        if self.alert_status.get() == self.tr("Yerel geçmiş açılamadı."):
+            self.alert_status.set("")
+        return True
 
     def show_events(self):
         self.events.delete(*self.events.get_children())
@@ -319,6 +333,8 @@ class WeeklyWindow(tk.Toplevel):
         except ValueError:
             spans = ()
         for idx, event in enumerate(self.event_records):
+            if not self.sample and not alerts.event_matches_profile(self.profile, event):
+                continue
             p_start = event.get("period_start") or event["event_time"][:10]
             p_end = event.get("period_end") or p_start
             period = next(
@@ -333,7 +349,7 @@ class WeeklyWindow(tk.Toplevel):
                 values=(period, event["event_time"], self.tr(event["kind"]), source_col, event["summary"]),
             )
 
-    def evaluate_loaded_alerts(self):
+    def evaluate_loaded_alerts(self, keep_status=False):
         if (self.sample or not self.db or self.last_results is None or self.last_dates is None
                 or not self.sync_profile()):
             return
@@ -343,19 +359,22 @@ class WeeklyWindow(tk.Toplevel):
         except (OSError, sqlite3.Error):
             self.alert_status.set(self.tr("Yerel geçmiş açılamadı."))
             return
-        self.reload_events()
+        if not self.reload_events(sync_rules=False):
+            return
         self.show_events()
         if triggered:
             if added:
-                self.alert_status.set(f"{added} yeni yerel uyarı kaydedildi.")
+                self.alert_status.set(self.tr(f"{added} yeni yerel uyarı kaydedildi."))
             else:
-                self.alert_status.set("Uyarılar zaten kayıtlı.")
+                self.alert_status.set(self.tr("Uyarılar zaten kayıtlı."))
+        elif not keep_status:
+            self.alert_status.set("")
 
     def save_alert_rules(self):
         if self.sample or not self.sync_profile() or not self.db:
             return
         try:
-            self.db.save_alert_rules(
+            saved = self.db.save_alert_rules(
                 self.profile,
                 bool(self.alerts_enabled.get()),
                 {
@@ -372,10 +391,14 @@ class WeeklyWindow(tk.Toplevel):
         except (OSError, sqlite3.Error):
             messagebox.showerror(self.title(), self.tr("Yerel geçmiş açılamadı."), parent=self)
             return
-        self.rules = self.db.alert_rules(self.profile)
+        self.rules = dict(saved)
+        self.alerts_enabled.set(bool(saved["enabled"]))
+        self.alert_ga.set(alerts.format_threshold(saved["ga_sessions"]))
+        self.alert_gsc.set(alerts.format_threshold(saved["gsc_clicks"]))
+        self.alert_ads.set(alerts.format_threshold(saved["adsense_earnings"]))
         self.alert_status.set(self.tr("Eşikler kaydedildi."))
         if self.last_results is not None and self.last_dates is not None:
-            self.evaluate_loaded_alerts()
+            self.evaluate_loaded_alerts(keep_status=True)
 
     def editor(self, body):
         bar = ttk.Frame(body)
