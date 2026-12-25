@@ -103,10 +103,69 @@ class PageAnalysisTests(unittest.TestCase):
         error = RuntimeError("private")
         error.content = b'{"error":{"errors":[{"reason":"invalidParameter","location":"private"}]}}'
         self.assertEqual(adsense_error_reason(error), "Geçersiz parametre (invalidParameter)")
+        error.content = (
+            b'{"error":{"status":"INVALID_ARGUMENT",'
+            b'"message":"Unsupported combination of dimension PAGE_URL and filter https://private.example",'
+            b'"details":[{"fieldViolations":[{"field":"filters[0].field","description":"private secret"},'
+            b'{"field":"privateField","description":"secret"}]}]}}'
+        )
+        reason = adsense_error_reason(error)
+        self.assertEqual(reason, "Boyut/filtre kombinasyonu uyumsuz (INVALID_ARGUMENT) · alan: filters")
+        self.assertNotIn("private", reason)
+        self.assertNotIn("secret", reason)
+        error.content = (
+            b'{"error":{"message":"Invalid combination of dimensions",'
+            b'"details":[{"fieldViolations":[{"field":"dimensions.name","description":"secret"}]}]}}'
+        )
+        self.assertEqual(adsense_error_reason(error), "Boyut/filtre kombinasyonu uyumsuz · alan: dimensions")
         for content in (b"private", b'{"error":{"status":"TOKEN_PRIVATE","message":"private"}}',
                         b'{"error":{"details":[{"reason":[]}],"status":{}}}'):
             error.content = content
             self.assertEqual(adsense_error_reason(error), "Hata nedeni bilinmiyor")
+
+    def test_skipped_sources_and_29_day_utc_buffer(self):
+        today = datetime.now(timezone.utc).date()
+        client = Mock()
+        client.ads.accounts.return_value.reports.return_value.generate.return_value.execute.return_value = {
+            "rows": [],
+            "headers": [{"name": "PAGE_URL"}, {"name": "ESTIMATED_EARNINGS", "currencyCode": "USD"}],
+        }
+        client.sc.searchanalytics.return_value.query.return_value.execute.return_value = {"rows": []}
+        with tempfile.TemporaryDirectory() as d:
+            _, statuses_30, _ = collect(
+                client, self.profile, (None, "s", "a", "pilot.example"),
+                today - timedelta(days=30), today - timedelta(days=5), Path(d) / "absent.sqlite")
+            self.assertTrue(statuses_30["AdSense"].startswith("Sorgulanmadı · "))
+            self.assertIn("30 gün", statuses_30["AdSense"])
+            self.assertIn("29 gün UTC", statuses_30["AdSense"])
+            self.assertNotIn("Satır dönmedi", statuses_30["AdSense"])
+            client.ads.accounts.assert_not_called()
+
+            _, statuses_29, _ = collect(
+                client, self.profile, (None, "s", "a", "pilot.example"),
+                today - timedelta(days=29), today - timedelta(days=5), Path(d) / "absent.sqlite")
+            client.ads.accounts.return_value.reports.return_value.generate.assert_called_once()
+            self.assertNotIn("Sorgulanmadı", statuses_29["AdSense"])
+
+            _, statuses_recent_gsc, _ = collect(
+                client, self.profile, (None, "s", None, None),
+                today, today, Path(d) / "absent.sqlite")
+            self.assertTrue(statuses_recent_gsc["GSC"].startswith("Sorgulanmadı · "))
+            self.assertNotIn("Satır dönmedi", statuses_recent_gsc["GSC"])
+
+    def test_gsc_5000_row_cap_warning(self):
+        today = datetime.now(timezone.utc).date()
+        client = Mock()
+        url = self.profile["url"]
+        client.sc.searchanalytics.return_value.query.return_value.execute.return_value = {
+            "rows": [{"keys": [f"{url}/{i}"], "clicks": 1, "impressions": 10, "ctr": 0.1, "position": 5.0}
+                     for i in range(5000)]
+        }
+        with tempfile.TemporaryDirectory() as d:
+            _, statuses, _ = collect(
+                client, self.profile, (None, "s", None, None),
+                today - timedelta(days=10), today - timedelta(days=5), Path(d) / "absent.sqlite")
+        self.assertIn("5.000 satır sınırına ulaşıldı; sonuçlar eksik olabilir", statuses["GSC"])
 
     def test_position_sort_uses_unrounded_numbers(self):
         self.assertEqual(fmt("pos", 5.405), fmt("pos", Decimal("5.405")))

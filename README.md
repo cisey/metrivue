@@ -65,7 +65,7 @@ adlarıyla seçip doğrulayabilirsiniz. Eşleşmeler onay olmadan kaydedilmez.
 
 Beş ana sekme:
 - **Genel Bakış:** Öncelikli eylemler, kaynaklar, birleşik rapor ve rapor arşivi.
-- **Trafik:** Sayfa performansı, trafik kaybı (Google veya CSV), ayrıntılı 33 Google raporu.
+- **Trafik:** Sayfa performansı, trafik kaybı (Google veya CSV), ayrıntılı 33 Google raporu (toplu **Getir** veya tek rapor için **Seçiliyi getir**).
 - **Site Denetimi:** Tek sayfa sağlık kontrolü veya çoklu URL teknik SEO taraması.
 - **Gelir:** AdSense politika kayıtları ve gelir kırılımları.
 - **Takip:** Tarama planı ve geçmiş değişiklikler.
@@ -133,8 +133,13 @@ sonuçlarını temizler, kaydedilen rapor ve geçmişi silmez.
 hesabınızı bağlayın ve tarih aralığını girin. Metrikler ayrı kaynaklardan alınır:
 GA4 tam `pageLocation` ve görüntüleme, Search Console web araması sayfa istatistikleri,
 AdSense `PAGE_URL` ve tahmini gelir. AdSense sorgusunda kaydedilmiş site filtresi
-zorunludur. Tek bir kaynak hata verirse diğerleri korunur. API kapsamı/kotaları
-nedeniyle eksik satırlar sıfır sayılmaz; her kaynaktan en çok 5.000 satır getirilir.
+zorunludur; site filtresi kaldırılarak tüm hesap geliri tek siteye mal edilmez.
+`PAGE_URL` yalnız son 30 gün içindeki dönemlerde (saat dilimi payıyla 29 gün UTC)
+ve bitiş tarihi en az 3 gün önceyse (UTC) sorgulanır; yeterli gösterim yoksa veya
+API desteklemiyorsa sayfa geliri bilinmiyor kalır. Yerelde atlanan kaynaklar
+`Sorgulanmadı` olarak gösterilir. Tek bir kaynak hata verirse diğerleri korunur.
+API kapsamı/kotaları nedeniyle eksik satırlar sıfır sayılmaz; her kaynaktan en çok
+5.000 satır getirilir ve sınıra ulaşılırsa uyarı gösterilir.
 Para birimi AdSense başlığından okunur, bilinmiyorsa belirtilir. Farklı URL'ler
 (`?m=1` dahil) birleştirilmez. Teknik durum yerel pilot geçmişinin son kaydıdır;
 seçilen URL için ayrıca canlı denetim yapılabilir.
@@ -174,9 +179,9 @@ python metrivue.py --adsense-demo
 
 ### Takip ve Geçmiş
 
-Site profili seçip **Takip ve Geçmiş** sekmesine geçin. Aynı hostta takip
-etmek istediğiniz tam URL'leri yazın veya Teknik SEO'daki seçili URL'leri
-ekleyin. **Şimdi tara** yerel bir gözlem kaydeder. **Planı etkinleştir**,
+Site profili seçip **Takip** sekmesine geçin. Aynı hostta takip
+etmek istediğiniz tam URL'leri yazın veya Site Denetimi → Çoklu URL'deki seçili
+URL'leri **Çoklu URL seçimlerini ekle** ile ekleyin. **Şimdi tara** yerel bir gözlem kaydeder. **Planı etkinleştir**,
 belirttiğiniz aralıkta (varsayılan 24 saat) uygulama açıkken otomatik
 sayfa düzeyi kontrolleri başlatır. İstek bütçesi ve bekleme ayarlanabilir.
 Bu takip taraması iç bağlantı hedeflerini yeniden taramaz; ayrı Teknik SEO
@@ -192,7 +197,7 @@ Uygulama içi sonuç bildirimi, son 200 değişim satırı ve geçmiş grafikler
 arka plan servisi veya e-posta gönderimi yoktur.
 
 GSC CSV ve AdSense Merkezi'nde gerçek verileri yükledikten sonra
-**Yüklenen metrik dönemlerini kaydet** ile sayfa tıklamaları ve güvenilir
+**Metrik dönemlerini kaydet** ile sayfa tıklamaları ve güvenilir
 site tahmini gelir toplamlarını kaydedebilirsiniz. CSV'ler için aynı
 filtre düzenine aynı adı verin; filtre eşitliği kullanıcı beyanıdır.
 Tıklamalar tam URL bazındadır; AdSense miktarları ayrı para birimlerindedir.
@@ -288,15 +293,15 @@ Takip'te CSV kaynaklarından ayrı etiketlenir.
 
 Google olmadan **CSV dosyaları** seçeneğini kullanın. İki eşit,
 çakışmayan tarih aralığına ait Search Console sayfa CSV'lerini seçin; ortak
-mülkü yazın ve filtrelerin ortak olduğunu onaylayın. **Tıklamaları karşılaştır**
-en büyük bilinen kaybı üste taşır. Eksik URL'ler sıfır değildir. **En çok
-kayıp yaşayan URL'yi denetle** düğmesi tek URL için HTTP, robots meta,
+mülkü yazın ve filtrelerin ortak olduğunu onaylayın. **Karşılaştır**
+en büyük bilinen kaybı üste taşır. Eksik URL'ler sıfır değildir. **Hızlı URL kontrolü**
+düğmesi seçili URL için HTTP, robots meta,
 X-Robots-Tag ve canonical bilgilerini tarar. Başarılı HTTP gözlemleri yalnızca
 yerel `ciktilar/traffic_pilot.sqlite3` dosyasında tutulur. Gerçek önceki
 kayıt yoksa bu açıkça belirtilir. CSV'nin filtre ve tarih bilgileri
 kullanıcı beyanıdır; bu metadata CSV'den doğrulanmaz.
 
-**Temsili CSV örneğini göster** düğmesi dış ağa bağlanmadan örneği gösterir.
+**Temsili örnek** düğmesi dış ağa bağlanmadan örneği gösterir.
 Komut satırından aynı hesaplama ve temsili teknik yanıt:
 
 ```sh
@@ -323,9 +328,12 @@ python -m unittest test_sitehealth -v
 python -m unittest discover -s tests -v
 ```
 
-**Durum:** Bu ilk birleşim geliştirme adayıdır. Gerçek Windows ekranı,
-Google OAuth/API verisi, Excel ve canlı site kabulü henüz yapılmamıştır.
-Rust sürümleri bu projeye alınmamıştır.
+**Durum:** Gerçek Windows pilotunda (`pilot-onceligi` @ `0caa329`)
+`mckahveci.blogspot.com` için 14–20 Aralık 2026 döneminde GA4 (184 URL),
+GSC (812 URL) ve site düzeyi AdSense raporları çalıştı; `PAGE_URL` sorgusu
+HTTP 400 `INVALID_ARGUMENT` verdi. Resmî Google paneliyle birebir sayısal
+mutabakat, `PAGE_URL` canlı kontrolleri, Excel doğrulaması ve `main`
+birleştirmesi henüz tamamlanmamıştır. Rust sürümleri bu projeye alınmamıştır.
 
 ## English
 

@@ -234,6 +234,7 @@ EN = {
     "Analytics sitesi:": "Analytics property:", "Search Console sitesi:": "Search Console property:",
     "AdSense sitesi:": "AdSense site:", "Tarih:": "Date:", "Trafik:": "Traffic:",
     "Önceki dönemle karşılaştır": "Compare previous period", "Getir": "Load",
+    "Seçiliyi getir": "Load selected",
     "⏳ Çekiliyor...": "⏳ Loading...", "Hepsini tek dosyaya aktar (.md)": "Export all (.md)",
     "Bu tabloyu CSV kaydet": "Export table CSV", "Mesaj": "Message",
     "Bekleme (sn)": "Delay (s)", "Seçili URL'leri denetle": "Inspect selected URLs",

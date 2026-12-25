@@ -5,6 +5,7 @@ from tkinter import ttk
 from .appearance import apply_palette, localize
 from .layout import wrapped_label
 from .query_analysis import NOTICE, values
+from .traffic_loss import GOOGLE_LIMIT
 
 
 def show_queries(app, url, dates, rows, counts, sample=False):
@@ -18,7 +19,9 @@ def show_queries(app, url, dates, rows, counts, sample=False):
     wrapped_label(frame, text=url).pack(fill="x")
     wrapped_label(frame, text=f"{dates[0]} – {dates[1]} / {dates[2]} – {dates[3]}").pack(fill="x")
     prefix = app.tr("TEMSİLİ — CSV'den çıkarılmadı; Google isteği yok.") if sample else app.tr("Search Console · web")
-    wrapped_label(frame, text=f"{prefix} · {counts[0]} / {counts[1]}").pack(fill="x")
+    limit_note = (" · 5.000 satır sınırına ulaşıldı; sonuçlar eksik olabilir"
+                  if not sample and any(c >= GOOGLE_LIMIT for c in counts) else "")
+    wrapped_label(frame, text=f"{prefix} · {counts[0]} / {counts[1]}{limit_note}").pack(fill="x")
     wrapped_label(frame, text=app.tr(NOTICE)).pack(fill="x", pady=4)
     if not rows:
         ttk.Label(frame, text="Sorgu satırı dönmedi; sıfır varsayılmadı.").pack(anchor="w")

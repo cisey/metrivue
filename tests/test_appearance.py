@@ -1,11 +1,14 @@
 import hashlib
+import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
 
 from analytics_tool.appearance import PALETTES, preferences, read_preferences, write_preferences, translate, window_geometry, rounded_rows
-from tools.build_pilot import build
+from tools.build_pilot import MODULES, ROOT, build
 
 
 class AppearanceTests(unittest.TestCase):
@@ -48,6 +51,7 @@ class AppearanceTests(unittest.TestCase):
             self.assertGreaterEqual((b+.05)/(a+.05), 4.5)
 
     def test_package_manifest_and_no_private_files(self):
+        self.assertEqual(set(MODULES), {p.name for p in (ROOT / "analytics_tool").glob("*.py")})
         with tempfile.TemporaryDirectory() as folder:
             first = build(destination=Path(folder)/"a.zip")
             second = build(destination=Path(folder)/"b.zip")
@@ -62,6 +66,17 @@ class AppearanceTests(unittest.TestCase):
                 for line in manifest.splitlines():
                     digest, path = line.split("  ", 1)
                     self.assertEqual(hashlib.sha256(archive.read("Metrivue/" + path)).hexdigest(), digest)
+                extracted = Path(folder) / "extracted"
+                archive.extractall(extracted)
+            pkg = extracted / "Metrivue"
+            env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+            env["PYTHONPATH"] = str(pkg)
+            result = subprocess.run(
+                [sys.executable, "-c",
+                 "import analytics_tool.app; from analytics_tool.page_analysis import demo_output; assert 'TEMSİLİ' in demo_output()"],
+                cwd=pkg, env=env, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
 
 
 if __name__ == "__main__":

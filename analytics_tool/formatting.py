@@ -3,6 +3,7 @@
 
 import datetime as dt
 from decimal import Decimal
+import json
 import math
 import re
 
@@ -152,6 +153,89 @@ def short_err(ex):
     """API/sistem istisnasını tek satır kısa hata metnine indirger."""
     msg = getattr(ex, "reason", None) or str(ex)
     return str(msg).replace("\n", " ")[:400]
+
+
+_API_ERROR_REASONS = {
+    "invalidParameter": "Geçersiz parametre",
+    "required": "Zorunlu parametre eksik",
+    "badRequest": "Geçersiz istek",
+    "INVALID_ARGUMENT": "Geçersiz istek parametresi",
+    "FAILED_PRECONDITION": "İstek ön koşulu sağlanmadı",
+    "PERMISSION_DENIED": "Erişim izni yok",
+    "UNAUTHENTICATED": "Kimlik doğrulanamadı",
+    "RESOURCE_EXHAUSTED": "Kaynak sınırına ulaşıldı",
+    "NOT_FOUND": "Kaynak bulunamadı",
+    "forbidden": "Erişim izni yok",
+    "rateLimitExceeded": "Kaynak sınırına ulaşıldı",
+    "userRateLimitExceeded": "Kaynak sınırına ulaşıldı",
+    "quotaExceeded": "Kaynak sınırına ulaşıldı",
+    "dailyLimitExceeded": "Kaynak sınırına ulaşıldı",
+    "authError": "Kimlik doğrulanamadı",
+    "accessNotConfigured": "Google API projede etkin değil",
+}
+_ALLOWED_ERROR_FIELDS = {
+    "dimensions", "metrics", "filters", "startDate", "endDate", "dateRange",
+    "orderBy", "reportingTimeZone", "limit", "rowLimit", "siteUrl", "property", "account",
+}
+
+
+def google_api_error_reason(exc):
+    """Only render known API codes, fixed patterns, and allowlisted field names."""
+    try:
+        payload = json.loads(getattr(exc, "content", b""))
+    except (TypeError, ValueError, RecursionError):
+        payload = None
+    error = payload.get("error") if isinstance(payload, dict) else None
+    if not isinstance(error, dict):
+        reason = getattr(exc, "reason", None)
+        if isinstance(reason, str):
+            lower = reason.lower()
+            if "combination" in lower and "dimension" in lower:
+                return "Boyut/filtre kombinasyonu uyumsuz"
+        return "Hata nedeni bilinmiyor"
+    codes = []
+    fields = []
+    for key in ("details", "errors"):
+        items = error.get(key)
+        if isinstance(items, list):
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                code = item.get("reason")
+                if isinstance(code, str):
+                    codes.append(code)
+                if key == "details":
+                    violations = item.get("fieldViolations")
+                    if isinstance(violations, list):
+                        for violation in violations:
+                            if isinstance(violation, dict) and isinstance(violation.get("field"), str):
+                                root_field = re.split(r"[\.\[]", violation["field"], maxsplit=1)[0]
+                                if root_field in _ALLOWED_ERROR_FIELDS and root_field not in fields:
+                                    fields.append(root_field)
+    status_code = error.get("status")
+    if isinstance(status_code, str):
+        codes.append(status_code)
+    known_code = next((code for code in codes if code in _API_ERROR_REASONS), None)
+    msg = error.get("message")
+    if isinstance(msg, str) and "combination" in msg.lower() and "dimension" in msg.lower():
+        text = f"Boyut/filtre kombinasyonu uyumsuz ({known_code})" if known_code else "Boyut/filtre kombinasyonu uyumsuz"
+    elif known_code:
+        text = f"{_API_ERROR_REASONS[known_code]} ({known_code})"
+    elif fields:
+        text = "Geçersiz istek parametresi"
+    else:
+        return "Hata nedeni bilinmiyor"
+    if fields:
+        text += f" · alan: {', '.join(fields)}"
+    return text
+
+
+def safe_api_error(exc):
+    """Return bounded HTTP status and safe reason without leaking request URLs or tokens."""
+    status = getattr(getattr(exc, "resp", None), "status", None)
+    if isinstance(status, int) and 100 <= status <= 599:
+        return f"Alınamadı (HTTP {status}) · {google_api_error_reason(exc)}"
+    return f"Alınamadı ({type(exc).__name__})"
 
 
 class ReportRows(dict):

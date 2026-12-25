@@ -1,6 +1,7 @@
 """A focused, Google-independent traffic loss tab."""
 import csv
 import queue
+import sqlite3
 import threading
 from pathlib import Path
 import tkinter as tk
@@ -9,6 +10,7 @@ from tkinter import ttk, filedialog, messagebox
 from .config import OUT
 from .layout import wrapped_label, result_split, set_indeterminate
 from .index_inspection_ui import open_inspection
+from .page_analysis import latest_history
 from .query_analysis import fetch_query_comparison, sample_comparison
 from .query_analysis_ui import show_queries
 from .traffic_loss import (
@@ -23,6 +25,9 @@ class TrafficLossTab(ttk.Frame):
         super().__init__(parent, padding=12)
         self.app = app
         self.scan_records = {}
+        self._history = {}
+        self._sample_scans = {}
+        self._scan_texts = {}
         self.loaded_source = None
         self.loaded_notice = ""
         self.rows = []
@@ -115,7 +120,7 @@ class TrafficLossTab(ttk.Frame):
         ttk.Label(heading, text="Seçili URL — teknik durum ve geçmiş").pack(side="left")
         self.query_button = ttk.Button(heading, text="Arama sorguları", state="disabled", command=self.queries)
         self.query_button.pack(side="right")
-        self.tree.bind("<<TreeviewSelect>>", self.update_query_action)
+        self.tree.bind("<<TreeviewSelect>>", self.on_select)
         self.detail = tk.Text(detail, height=3, wrap="word", state="disabled", font=("Segoe UI", 10))
         scrollbar = ttk.Scrollbar(detail, orient="vertical", command=self.detail.yview)
         self.detail.configure(yscrollcommand=scrollbar.set)
@@ -162,6 +167,8 @@ class TrafficLossTab(ttk.Frame):
         self.loaded_notice = ""
         self.rows = []
         self.sample = False
+        self._history.clear()
+        self._sample_scans.clear()
         self.scan_button.config(state="disabled")
         self.index_button.config(state="disabled")
         self.query_button.config(state="disabled")
@@ -181,6 +188,7 @@ class TrafficLossTab(ttk.Frame):
 
     def set_profile(self, profile):
         self.scan_records.clear()
+        self._scan_texts.clear()
         self.profile_name = profile["name"] if profile else None
         for var in (*self.paths, *self.dates):
             var.set("")
@@ -242,6 +250,15 @@ class TrafficLossTab(ttk.Frame):
     def render_results(self):
         self.form_visible.set(False)
         self.toggle_form()
+        self._history.clear()
+        self._sample_scans.clear()
+        if not self.sample and self.app and self.app.active_profile():
+            try:
+                history = latest_history(Path(OUT) / "traffic_pilot.sqlite3", self.app.active_profile())
+                urls = {r[0] for r in self.rows}
+                self._history = {url: rec for url, rec in history.items() if url in urls}
+            except (OSError, ValueError, sqlite3.Error):
+                self._history = {}
         first_item = None
         for row in self.rows:
             delta = row[3]
@@ -264,9 +281,12 @@ class TrafficLossTab(ttk.Frame):
             self.tree.selection_set(first_item)
             self.tree.see(first_item)
             self.scan_button.config(state="normal")
-            self.set_detail(f"En büyük bilinen kayıp: {self.first[0]} ({self.first[3]} tıklama).")
             if self.sample:
                 self.scan()
+            else:
+                self.show_selected_detail()
+        elif self.rows:
+            self.show_selected_detail()
         else:
             self.set_detail("Karşılaştırılabilir negatif tıklama farkı bulunmadı.")
         self.update_query_action()
@@ -307,6 +327,37 @@ class TrafficLossTab(ttk.Frame):
                     message = f"Google raporu alınamadı (HTTP {code})." if code else "Google raporu alınamadı."
                 self.results.put(("google_error", message))
         threading.Thread(target=worker, daemon=True).start()
+
+    def on_select(self, event=None):
+        self.update_query_action()
+        self.show_selected_detail()
+
+    def show_selected_detail(self):
+        if self.busy:
+            return
+        selection = self.tree.selection()
+        if not selection:
+            return
+        values = self.tree.item(selection[0], "values")
+        if not values:
+            return
+        url = values[0]
+        if self.sample:
+            record = self._sample_scans.get(url)
+            if record:
+                self.set_detail(technical_text(record, record.get("previous"), sample=True))
+                return
+        else:
+            record = self.scan_records.get(url) or self._history.get(url)
+            if record:
+                text = self._scan_texts.get(url) or technical_text(record, record.get("previous"), sample=False)
+                self.set_detail(text)
+                return
+        delta = values[3] if len(values) > 3 else "Bilinmiyor"
+        self.set_detail(
+            f"Seçili URL: {url} (fark: {delta} tıklama)\n"
+            "Bu URL için yerel teknik tarama kaydı yok. Hızlı URL kontrolü ile denetleyebilirsiniz."
+        )
 
     def update_query_action(self, event=None):
         enabled = self.app and self.tree.selection() and self.loaded_scope and not self.busy and (
@@ -354,7 +405,9 @@ class TrafficLossTab(ttk.Frame):
             return
         url = self.tree.item(selection[0], "values")[0]
         if self.sample:
-            self.set_detail(technical_text(sample_scan(url), sample=True))
+            rec = sample_scan(url)
+            self._sample_scans[url] = rec
+            self.set_detail(technical_text(rec, sample=True))
             return
         self.busy = True
         self.update_query_action()
@@ -416,6 +469,7 @@ class TrafficLossTab(ttk.Frame):
                 if self.app:
                     self.app._set_busy(False)
                 self.scan_records[text[2]["url"]] = text[2]
+                self._scan_texts[text[2]["url"]] = text[1]
                 self.set_detail(text[1])
                 for button in (self.compare_button, self.example_button, self.scan_button):
                     button.config(state="normal")

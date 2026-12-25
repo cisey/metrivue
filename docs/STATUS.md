@@ -679,3 +679,52 @@ https://developers.google.com/webmaster-tools/limits
 - 8 hedefli test ve iki çevrimdışı paket (17 + 143) geçti.
 - Takip düzeltmesinde sorgu parametreleri, güvenli hata tanısı ve
   sorgu çakışması tablosu için 4 hedefli test geçti.
+
+## 2026-12-25 — Pilot sonrası bağımsız denetim düzeltmeleri
+
+Dal: `pilot-audit-fixes` (taban: `pilot-onceligi` @ `0caa329`). Ana dal, uzak
+depo ve Windows paketi değiştirilmedi; canlı Google API çağrısı yapılmadı.
+
+- `MV-PK-01`: `tools/build_pilot.py` izin listesine eksik 5 modül eklendi
+  (`cross_signals.py`, `layout.py`, `local_transfer.py`, `query_analysis.py`,
+  `query_analysis_ui.py`). Paket testi manifesti `analytics_tool/*.py` ile
+  birebir karşılaştırıyor ve ZIP'ten yalıtılmış içe aktarma kontrolü yapıyor.
+- `MV-AD-01` / `MV-SEC-01`: `google_api_error_reason` ve `safe_api_error`
+  ortak yardımcıları eklendi; bilinen hata kodları, sabit boyut/filtre
+  kombinasyonu kalıbı ve izinli alan adları dışında ham mesaj/URL/token
+  yazdırılmaz. `page_analysis.py`, `google_api.py` ve `app.py` akışları bu
+  yardımcıyı kullanıyor (`AD_UNIT_NAME` -> `AD_UNIT_ID` geri dönüşü korundu).
+- `MV-DATA-01`: Yerelde atlanan GSC ve AdSense kontrolleri `Sorgulanmadı`
+  olarak ayrıldı. `PAGE_URL` 30 günlük pencere kontrolüne saat dilimi payı
+  (29 gün UTC) eklendi. GSC 5.000 satır sınır uyarısı `page_analysis.py` ve
+  `query_analysis_ui.py` içine eklendi. `export_table_csv` içinde `pos`
+  sütunu en fazla iki ondalık ve Türkçe virgülle biçimlendiriliyor.
+- `MV-UI-01`: Sayfa performansı ayrıntı paneli önceki teknik tarama kaydını
+  (`previous`) iletiyor. Trafik kaybı sekmesi satır seçimine göre yerel
+  SQLite geçmişini/tarama kaydını veya kaydın bulunmadığını gösteriyor.
+- `MV-QT-01`: Genel Bakış sitemap/GSC farkı, `SC · Sayfalar` yoksa aynı
+  profilde yüklü ve geçerli Sayfa performansı GSC satırlarından yararlanıyor.
+  Ayrıntılı raporlara tek rapor için **Seçiliyi getir** eklendi.
+- `MV-DESK-01` / `MV-DOC-01`: Yerel aktarım boş `ciktilar/` alt klasörlerine
+  izin veriyor, dosya/bağlantı/mevcut ayar dosyalarını reddetmeye devam ediyor.
+  `.gitignore` dosyasına `.ayarlar-*` eklendi; `README.md` ve `docs/PILOT.md`
+  güncel arayüz adları ve Dot Windows pilot bulgularıyla güncellendi.
+
+### Doğrulama (çevrimdışı ve Linux Xvfb Tk)
+
+- `python3 -m unittest test_sitehealth -v`: 17/17 OK (0,219 sn).
+- `python3 -m unittest discover -s tests -v`: 155/155 OK (2,461 sn; gerçek Tk
+  açılış testi ve yalıtılmış kaynak ZIP testi dahil). Toplam: 172/172 OK.
+- `check_pilot_layout`: `1334x678` ve `840x650`, açık/koyu tema, Genel Bakış
+  açık/kapalı ve tüm sekmeler OK.
+
+### Hâlâ açık canlı kabul adımları
+
+- Windows'ta `mckahveci.blogspot.com` ile `PAGE_URL` için belgelenen 3 tek
+  değişkenli kontrol (`DOMAIN_CODE==...`, `+ PRODUCT_CODE==AFC`, gelirsiz
+  `IMPRESSIONS` uyumluluk testi).
+- Resmî Google panelleriyle (GA4, GSC, AdSense site toplamı) birebir sayısal
+  mutabakat.
+- Kullanıcı onayından sonra uzak dala aktarım, PR/birleştirme ve istenirse
+  Windows EXE üretimi.
+

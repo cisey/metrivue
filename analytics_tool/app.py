@@ -29,7 +29,7 @@ from .config import (
 )
 from .layout import wrapped_label, notice_button, set_indeterminate, bind_localized_status
 from .exporters import export_markdown_report, export_table_csv
-from .formatting import fmt, match_site_to_prop, prev_range, resolve_range, sc_safe_range, comparison_is_complete, sanitize_filename, short_err, sort_report_rows
+from .formatting import fmt, match_site_to_prop, prev_range, resolve_range, sc_safe_range, comparison_is_complete, sanitize_filename, safe_api_error, short_err, sort_report_rows
 from .google_api import GoogleClient, read_desktop_secret, install_desktop_secret, forget_local_token
 from .diagnostics import event as diagnostic_event, failure as diagnostic_failure
 from SiteHealth import build_gui as build_health_gui
@@ -541,6 +541,10 @@ class App(tk.Tk):
         body.pack(fill="both", expand=True, padx=8, pady=8)
         left = ttk.Frame(body)
         body.add(left, weight=0)
+        self.btn_get_selected = ttk.Button(
+            left, text="Seçiliyi getir", command=lambda: self.on_fetch(selected_only=True), state="disabled"
+        )
+        self.btn_get_selected.pack(side="top", fill="x", pady=(0, 4))
         self.lb = tk.Listbox(left, width=28, exportselection=False, activestyle="none", font=("Segoe UI", 10))
         for n in self.names:
             self.lb.insert("end", n)
@@ -573,6 +577,7 @@ class App(tk.Tk):
         self.btn_connect.config(state=state)
         self.btn_forget.config(state="normal" if not busy and (self.connected or Path(TOKEN).is_file()) else "disabled")
         self.btn_get.config(state="normal" if not busy and self.connected else "disabled")
+        self.btn_get_selected.config(state="normal" if not busy and self.connected else "disabled")
         self.btn_exp_md.config(state=state)
         self.btn_exp_csv.config(state=state)
         self.btn_cancel_fetch.config(state="normal" if busy and self.fetching and not self.fetch_stop.is_set() else "disabled")
@@ -708,9 +713,16 @@ class App(tk.Tk):
         self.render(t)
 
     # ---------------- Getir ----------------
-    def on_fetch(self):
+    def on_fetch(self, selected_only=False):
         if self.busy or not self.connected:
             return
+        only_name = None
+        if selected_only:
+            sel = self.lb.curselection()
+            if not sel:
+                messagebox.showinfo("Rapor seç", "Önce soldaki listeden bir rapor seç.")
+                return
+            only_name = self.names[sel[0]]
         prop = self.props.get(self.cb_prop.get())
         site = self.sites.get(self.cb_site.get())
         acct = self.accts.get(self.cb_ad.get())
@@ -729,9 +741,22 @@ class App(tk.Tk):
                 "En az bir kaynak seçmelisin (Analytics, Search Console veya AdSense).",
             )
             return
+        if only_name is not None:
+            missing = None
+            if only_name.startswith("GA · ") and not prop:
+                missing = "Analytics"
+            elif only_name.startswith("SC · ") and not site:
+                missing = "Search Console"
+            elif only_name.startswith("AD · ") and not acct:
+                missing = "AdSense"
+            elif only_name == COMBO_NAME and not (prop and acct):
+                missing = "Analytics ve AdSense"
+            if missing:
+                messagebox.showinfo("Kaynak seç", f"Bu rapor için {missing} kaynağı seçili olmalı.")
+                return
         try:
             s, e = resolve_range(self.cb_range.get(), self.e_start.get(), self.e_end.get())
-            if site:
+            if site and (not selected_only or only_name.startswith("SC · ")):
                 s, e = sc_safe_range(self.cb_range.get(), s, e)
                 if self.cb_range.get() != "Özel aralık":
                     for entry, value in ((self.e_start, s), (self.e_end, e)):
@@ -751,6 +776,26 @@ class App(tk.Tk):
             + (f"   |   Trafik: {MODES[mode]}" if mode else "")
             + (" | Dönem tamamlanmadı; değişim yüzdesi gösterilmez." if partial_period else "")
         )
+        same_scope = bool(
+            selected_only and self.tables and self.last_info
+            and self.last_info.get("s") == s
+            and self.last_info.get("e") == e
+            and self.last_info.get("compare") == compare
+            and self.last_info.get("prop") == self.cb_prop.get()
+            and self.last_info.get("site") == self.cb_site.get()
+            and self.last_info.get("ad") == self.cb_ad.get()
+            and self.last_info.get("ad_site") == ad_site_label
+            and self.last_info.get("mode") == mode
+        )
+        if not same_scope:
+            self.tables = {}
+            self.show_table(None)
+        expected_total = (
+            (len(GA_REPORTS) if prop else 0)
+            + (len(SC_REPORTS) if site else 0)
+            + (len(AD_REPORTS) if acct else 0)
+            + (1 if prop and acct else 0)
+        )
         self.last_info = {
             "s": s,
             "e": e,
@@ -765,6 +810,8 @@ class App(tk.Tk):
             "ad_site": ad_site_label,
             "mode": mode,
         }
+        if selected_only and len(set(self.tables) | {only_name}) < expected_total:
+            self.last_info["partial_report"] = "Yalnız seçili raporlar çekildi."
         self.var_status.set(info)
         self.cfg.update({
             "prop": self.cb_prop.get(),
@@ -782,15 +829,13 @@ class App(tk.Tk):
             save_config(self.cfg)
         except Exception:
             pass
-        self.tables = {}
-        self.show_table(None)
         self.fetch_stop.clear()
         self.fetching = True
         self._set_busy(True)
         excluded_channels = self.cfg.get("excluded_channels")
         threading.Thread(
             target=self.fetch_worker,
-            args=(prop, site, acct, ad_site, mode, s, e, ps, pe, compare, info, excluded_channels),
+            args=(prop, site, acct, ad_site, mode, s, e, ps, pe, compare, info, excluded_channels, only_name),
             daemon=True,
         ).start()
 
@@ -800,7 +845,7 @@ class App(tk.Tk):
             self.btn_cancel_fetch.configure(state="disabled")
             self.var_status.set("İptal istendi. Devam eden API isteği tamamlanınca duracak.")
 
-    def fetch_worker(self, prop, site, acct, ad_site, mode, s, e, ps, pe, compare, info, excluded_channels):
+    def fetch_worker(self, prop, site, acct, ad_site, mode, s, e, ps, pe, compare, info, excluded_channels, only_name=None):
         todo = []
         if prop:
             todo += [("GA · " + r["name"], "ga", r) for r in GA_REPORTS]
@@ -810,6 +855,8 @@ class App(tk.Tk):
             todo += [("AD · " + r["name"], "ad", r) for r in AD_REPORTS]
         if prop and acct:
             todo.append((COMBO_NAME, "combo", {}))
+        if only_name is not None:
+            todo = [item for item in todo if item[0] == only_name]
         cache = {}
         completed = 0
         unfinished = compare and not comparison_is_complete(e)
@@ -835,7 +882,7 @@ class App(tk.Tk):
                     )
             except Exception as ex:
                 diagnostic_failure("google.report", ex)
-                t = {"cols": [("Hata", "text")], "rows": [[short_err(ex)]], "error": True}
+                t = {"cols": [("Hata", "text")], "rows": [[safe_api_error(ex)]], "error": True}
             if unfinished and not t.get("error"):
                 from .formatting import suppress_partial_deltas
                 suppress_partial_deltas(t)
@@ -863,7 +910,7 @@ class App(tk.Tk):
             self.q.put(("importerr", str(ex), sys.executable))
         except Exception as ex:
             diagnostic_failure("google.connect.failed", ex)
-            self.q.put(("fatal", short_err(ex)))
+            self.q.put(("fatal", str(ex) if isinstance(ex, (TimeoutError, ValueError)) else safe_api_error(ex)))
 
     def install_worker(self):
         exe = sys.executable
@@ -1005,12 +1052,13 @@ class App(tk.Tk):
             cancelled = len(m) > 3 and m[2] < m[3]
             if cancelled:
                 self.last_info["partial_report"] = f"{m[2]}/{m[3]} rapor tamamlandı; kullanıcı iptal etti."
+            partial_note = self.last_info.get("partial_report")
             self._set_busy(False)
             self.btn_get._mv_original_text = "Getir"
             self.btn_get.config(text=self.tr("Getir"))
-            self.var_status.set(m[1] + (" | " + self.last_info["partial_report"] if cancelled else "   |   Bitti ✓"))
+            self.var_status.set(m[1] + (" | " + partial_note if partial_note else "   |   Bitti ✓"))
             self.pbar["value"] = 0
-            self.lbl_status.config(bg=self.palette["bg"], fg=self.palette["warn" if cancelled else "good"])
+            self.lbl_status.config(bg=self.palette["bg"], fg=self.palette["warn" if partial_note else "good"])
             self.title("Metrivue")
             if not self.cur_name or self.cur_name not in self.tables:
                 first = next((n for n in self.names if n in self.tables), None)
