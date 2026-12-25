@@ -2,12 +2,14 @@
 from collections import deque
 from datetime import datetime, timezone
 import gzip
+import hashlib
 import io
+import json
 import re
 import threading
 import urllib.error
 import urllib.request
-from urllib.parse import urlsplit, urljoin, urldefrag
+from urllib.parse import urlsplit, urlunsplit, urljoin, urldefrag
 from urllib.robotparser import RobotFileParser
 import xml.etree.ElementTree as ET
 
@@ -15,6 +17,15 @@ from SiteHealth import Page, indexing_signals, validate_http_url, _header_values
 
 UA = "Metrivue"
 MAX_BYTES = 4 * 1024 * 1024
+MAX_EVIDENCE_LINKS = 2000
+MAX_HTTP_EVIDENCE = 200
+MAX_JSONLD_BLOCKS = 20
+MAX_JSONLD_BYTES = 131072
+MAX_JSONLD_NODES = 2000
+MAX_JSONLD_DEPTH = 8
+MAX_JSONLD_TYPES = 50
+MAX_OG_TAGS = 20
+MAX_META_REFRESH = 5
 REDIRECTS = {301, 302, 303, 307, 308}
 NOTICE = ("Yalnız seçili host; dış bağlantılar ve JavaScript taranmaz. robots.txt tarayıcı kuralları "
           "standart kütüphane ile yaklaşık değerlendirilir; Google indeks kararı değildir. "
@@ -51,6 +62,140 @@ def same_request_url(left, right):
         return False
 
 
+def exact_http_url(url):
+    """Preserve scheme, port, case-sensitive path, and full query (incl. ?m=1)."""
+    if not isinstance(url, str):
+        return None
+    try:
+        cleaned = urldefrag(url.strip())[0]
+        validate_http_url(cleaned)
+        parts = urlsplit(cleaned)
+        host = parts.hostname.lower()
+        if ":" in host:
+            host = f"[{host}]"
+        netloc = f"{host}:{parts.port}" if parts.port is not None else host
+        path = parts.path or "/"
+        return urlunsplit((parts.scheme.lower(), netloc, path, parts.query, ""))
+    except (ValueError, AttributeError, TypeError):
+        return None
+
+
+def safe_base_url(final_url, tags):
+    """Resolve first non-empty <base href> safely; fall back to final_url."""
+    for tag, attrs, _, _ in tags:
+        if tag != "base":
+            continue
+        raw_href = (attrs.get("href") or "").strip()
+        if not raw_href:
+            continue
+        candidate = resolve(final_url, raw_href)
+        try:
+            validate_http_url(candidate)
+            return candidate
+        except (ValueError, TypeError):
+            return final_url
+    return final_url
+
+
+def _srcset_urls(raw):
+    if not isinstance(raw, str) or not raw.strip():
+        return []
+    urls = []
+    for part in re.split(r",\s+|,(?=(?:https?:|//))", raw.strip()):
+        token = part.strip().split(None, 1)
+        if token:
+            urls.append(token[0])
+    return urls
+
+
+def _sanitize_short(text, limit=240):
+    collapsed = re.sub(r"[\r\n\t]+", " ", str(text))
+    cleaned = "".join(ch for ch in collapsed if ch.isprintable()).strip()
+    return cleaned[:limit]
+
+
+def _extract_jsonld(blocks, overflow_count):
+    valid = 0
+    invalid = 0
+    truncated = overflow_count
+    types = set()
+    for text, oversized in blocks:
+        if oversized:
+            truncated += 1
+            continue
+        stripped = text.strip()
+        if not stripped:
+            invalid += 1
+            continue
+        try:
+            parsed = json.loads(stripped)
+        except (ValueError, RecursionError):
+            invalid += 1
+            continue
+        if isinstance(parsed, dict):
+            valid += 1
+        elif isinstance(parsed, list) and any(isinstance(item, dict) for item in parsed):
+            valid += 1
+        else:
+            invalid += 1
+            continue
+        stack = [(parsed, 0)]
+        visited = 0
+        hit_limit = False
+        while stack:
+            node, depth = stack.pop()
+            visited += 1
+            if visited > MAX_JSONLD_NODES or depth > MAX_JSONLD_DEPTH:
+                hit_limit = True
+                break
+            if isinstance(node, dict):
+                raw_type = node.get("@type")
+                if isinstance(raw_type, str):
+                    cleaned = _sanitize_short(raw_type, 80)
+                    if cleaned and len(types) < MAX_JSONLD_TYPES:
+                        types.add(cleaned)
+                elif isinstance(raw_type, list):
+                    for item in raw_type:
+                        if isinstance(item, str):
+                            cleaned = _sanitize_short(item, 80)
+                            if cleaned and len(types) < MAX_JSONLD_TYPES:
+                                types.add(cleaned)
+                for val in node.values():
+                    if isinstance(val, (dict, list)):
+                        stack.append((val, depth + 1))
+            elif isinstance(node, list):
+                for item in node:
+                    if isinstance(item, (dict, list)):
+                        stack.append((item, depth + 1))
+        if hit_limit:
+            truncated += 1
+    return {
+        "valid": valid,
+        "invalid": invalid,
+        "truncated": truncated,
+        "types": sorted(types)[:MAX_JSONLD_TYPES],
+    }
+
+
+def _extract_open_graph(tags):
+    out = {}
+    for tag, attrs, _, _ in tags:
+        if tag != "meta":
+            continue
+        prop = (attrs.get("property") or "").strip().lower()
+        if not prop.startswith("og:") or len(prop) > 64:
+            continue
+        val = _sanitize_short(attrs.get("content", ""), 240)
+        if prop in out:
+            if not out[prop] and val:
+                out[prop] = val
+            continue
+        if len(out) >= MAX_OG_TAGS:
+            continue
+        out[prop] = val
+    return out
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -83,6 +228,14 @@ class TrackingPage(Page):
         self.in_heading = False
         self.complete = False
         self.template_depth = 0
+        self._content_hasher = hashlib.sha256()
+        self._content_tokens = 0
+        self._in_jsonld = False
+        self._jsonld_buf = []
+        self._jsonld_bytes = 0
+        self._jsonld_oversized = False
+        self._jsonld_blocks = []
+        self._jsonld_overflow = 0
 
     def handle_starttag(self, tag, attrs):
         if tag == "template":
@@ -93,19 +246,47 @@ class TrackingPage(Page):
         if tag == "h1" and not self._skip:
             self.headings.append([])
             self.in_heading = True
+        if tag == "script" and not self._in_jsonld:
+            a = {k.lower(): (v or "") for k, v in attrs}
+            if a.get("type", "").split(";", 1)[0].strip().lower() == "application/ld+json":
+                if len(self._jsonld_blocks) >= MAX_JSONLD_BLOCKS:
+                    self._jsonld_overflow += 1
+                else:
+                    self._in_jsonld = True
+                    self._jsonld_buf = []
+                    self._jsonld_bytes = 0
+                    self._jsonld_oversized = False
 
     def handle_data(self, data):
         if self.template_depth:
             return
+        if self._in_jsonld and not self._jsonld_oversized:
+            encoded_len = len(data.encode("utf-8", "replace"))
+            if self._jsonld_bytes + encoded_len > MAX_JSONLD_BYTES:
+                self._jsonld_oversized = True
+                self._jsonld_buf = []
+            else:
+                self._jsonld_buf.append(data)
+                self._jsonld_bytes += encoded_len
         super().handle_data(data)
         if self.in_heading and not self._skip:
             self.headings[-1].append(data)
+        if not self._skip and not self._in_title and not self.in_head:
+            for token in data.casefold().split():
+                if self._content_tokens:
+                    self._content_hasher.update(b" ")
+                self._content_hasher.update(token.encode("utf-8"))
+                self._content_tokens += 1
 
     def handle_endtag(self, tag):
         if self.template_depth:
             if tag == "template":
                 self.template_depth -= 1
             return
+        if tag == "script" and self._in_jsonld:
+            self._jsonld_blocks.append(("".join(self._jsonld_buf), self._jsonld_oversized))
+            self._in_jsonld = False
+            self._jsonld_buf = []
         super().handle_endtag(tag)
         if tag == "h1" and not self._skip:
             self.in_heading = False
@@ -114,8 +295,11 @@ class TrackingPage(Page):
 
     def is_complete(self):
         return bool(self.tags) and self.complete and not (
-            self.in_heading or self._in_title or self.template_depth
+            self.in_heading or self._in_title or self.template_depth or self._in_jsonld
         )
+
+    def content_hash(self):
+        return self._content_hasher.hexdigest() if self._content_tokens > 0 else ""
 
 
 class Crawl:
@@ -293,13 +477,92 @@ class Crawl:
             # Require a document boundary before interpreting absent values as empty.
             evidence["html_complete"] = diff.is_complete()
             signals = indexing_signals(page, headers)
+            final = chain[-1][0]
             if evidence["html_complete"]:
                 diff_signals = indexing_signals(diff, headers)
                 descriptions = [attrs.get("content", "").strip() for tag, attrs, _, _ in diff.tags
                                 if tag == "meta" and attrs.get("name", "").lower() == "description"]
-                evidence.update(robots=diff_signals["robots"], canonical=diff_signals["canonical"],
-                                title=diff.title.strip(), description=descriptions,
-                                h1=["".join(parts).strip() for parts in diff.headings], words=diff.words)
+                link_base = safe_base_url(final, diff.tags)
+                internal_seen = {}
+                internal_truncated = False
+                http_seen = {}
+                http_truncated = False
+                for tag, attrs, _, _ in diff.tags:
+                    if tag != "a":
+                        continue
+                    href = (attrs.get("href") or "").strip()
+                    if not href or href.startswith("#"):
+                        continue
+                    exact = exact_http_url(resolve(link_base, href))
+                    if not exact:
+                        continue
+                    if scoped(self.base, exact):
+                        if exact not in internal_seen:
+                            if len(internal_seen) < MAX_EVIDENCE_LINKS:
+                                internal_seen[exact] = None
+                            else:
+                                internal_truncated = True
+                    if urlsplit(exact).scheme == "http":
+                        if exact not in http_seen:
+                            if len(http_seen) < MAX_HTTP_EVIDENCE:
+                                http_seen[exact] = None
+                            else:
+                                http_truncated = True
+                mixed_seen = {}
+                mixed_truncated = False
+                if urlsplit(final).scheme.lower() == "https":
+                    for tag, attrs, _, _ in diff.tags:
+                        candidates = []
+                        if tag in ("script", "iframe", "embed", "audio"):
+                            candidates = [attrs.get("src", "")]
+                        elif tag == "object":
+                            candidates = [attrs.get("data", "")]
+                        elif tag == "link":
+                            rels = set((attrs.get("rel") or "").lower().split())
+                            if rels & {"stylesheet", "preload", "modulepreload"}:
+                                candidates = [attrs.get("href", "")]
+                        elif tag == "img":
+                            candidates = [attrs.get("src", "")] + _srcset_urls(attrs.get("srcset", ""))
+                        elif tag == "video":
+                            candidates = [attrs.get("src", ""), attrs.get("poster", "")]
+                        elif tag == "source":
+                            candidates = [attrs.get("src", "")] + _srcset_urls(attrs.get("srcset", ""))
+                        for raw_val in candidates:
+                            raw_val = (raw_val or "").strip()
+                            if not raw_val:
+                                continue
+                            exact = exact_http_url(resolve(link_base, raw_val))
+                            if exact and urlsplit(exact).scheme == "http":
+                                pair = (tag, exact)
+                                if pair not in mixed_seen:
+                                    if len(mixed_seen) < MAX_HTTP_EVIDENCE:
+                                        mixed_seen[pair] = None
+                                    else:
+                                        mixed_truncated = True
+                meta_refresh = [
+                    _sanitize_short(attrs.get("content", ""), 240)
+                    for tag, attrs, _, _ in diff.tags
+                    if tag == "meta" and attrs.get("http-equiv", "").strip().lower() == "refresh"
+                ][:MAX_META_REFRESH]
+                evidence.update(
+                    robots=diff_signals["robots"],
+                    canonical=diff_signals["canonical"],
+                    title=diff.title.strip(),
+                    description=descriptions,
+                    h1=["".join(parts).strip() for parts in diff.headings],
+                    words=diff.words,
+                    link_base=link_base,
+                    content_hash=diff.content_hash(),
+                    internal_links=list(internal_seen),
+                    internal_links_truncated=internal_truncated,
+                    http_links=list(http_seen),
+                    http_links_truncated=http_truncated,
+                    mixed_subresources=[[t, u] for t, u in mixed_seen],
+                    mixed_subresources_truncated=mixed_truncated,
+                    meta_refresh=meta_refresh,
+                    jsonld=_extract_jsonld(diff._jsonld_blocks, diff._jsonld_overflow),
+                    open_graph=_extract_open_graph(diff.tags),
+                )
             if any(re.search(r"\b(?:noindex|none)\b", val, re.I) for val in signals["robots"]):
                 add(3, "Meta noindex sinyali")
             if not page.title.strip():
@@ -309,7 +572,6 @@ class Crawl:
                 add(1, "Meta description eksik")
             if page.h1 != 1:
                 add(1, f"H1 sayısı: {page.h1}")
-            final = chain[-1][0]
             canonicals = signals["canonical"]
             if not canonicals or not all(canonicals):
                 add(1, "Canonical eksik")

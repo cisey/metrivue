@@ -1,5 +1,58 @@
 # Durum / Status
 
+## 2026-12-25 — Paket 4: Ücretsiz yerel toplu SEO denetimi
+
+Dal: `paket-4-yerel-seo` (taban: `pilot-onceligi` @ `2422dfe60a5cb214a524ff81ea95f4dd26d4ce40`,
+PR #6 birleştirilmiş durum). Mevcut teknik taramanın **aynı alınmış statik
+HTML'inden** ek ağ isteği, otomatik tekrar tarama, harici şema indirme veya
+ücretli bağımlılık olmadan 5 yerel denetim alanı eklendi:
+
+- `analytics_tool/technical.py` (`TrackingPage` ve `Crawl.audit`): `SiteHealth.Page`
+  ve eski `<template>` davranışı korunarak, yalnız `html_complete == True`
+  olduğunda sınırlandırılmış statik kanıt toplanır (`link_base`, `content_hash`
+  SHA-256 — ham içerik saklanmaz, `internal_links`, `http_links`, yalnız HTTPS
+  sayfalarda gerçek alt kaynaklardan `mixed_subresources`, `meta_refresh`,
+  sınırlandırılmış JSON-LD ve Open Graph). Kapanmamış `<script type="application/ld+json">`
+  bloğu da yarım HTML sayılır; eksik/eski kayıtlarda alanlar **Bilinmiyor** kalır.
+- `analytics_tool/bulk_seo.py`: saf çevrimdışı analiz ve güvenli yerel Markdown
+  dışa aktarımı (4 boşluk girintili kod bloğu, `TEMSILI_` ön eki):
+  1. **Yinelenme adayları:** boş olmayan normalize `Title`, `Meta description`
+     ve tam içerik SHA-256 hash; redirect alias'ları, tek canonical kümesine
+     düşen alias'lar (`?m=1` dahil) ve yarım/başarısız HTML dışlanır.
+  2. **İç bağlantı grafiği:** benzersiz inlink, 0-1 BFS ulaşılabilir derinlik
+     (kök taranmadıysa bilinmiyor) ve **yetim sayfa adayı** (kısmi kapsam
+     uyarısıyla). `?m=1`, `http`/`https`, `/a`/`/a/` ve büyük/küçük harf
+     ayrımı korunur; güvenli `<base href>` çözümü uygulanır.
+  3. **Başlık / Meta / Meta refresh:** karakter sayısı ve danışma amaçlı
+     yaklaşık piksel tahmini (Google sıralama veya kesin kesilme garantisi
+     değildir).
+  4. **HTTP link / Karışık içerik / HTTPS ve canonical zinciri:** `<a href="http://...">`
+     ile gerçek karışık içerik alt kaynakları ayrılır; zincir/hedef taranmadıysa
+     yalnız mevcut gözlemlerden **Bilinmiyor** raporlanır.
+  5. **Sınırlandırılmış JSON-LD ve Open Graph:** `@type` listesi, bozuk/sınır
+     aşımı uyarısı, çekirdek OG kontrolü (`og:title`, `og:description`,
+     `og:image`, `og:url`); harici `@context` indirme veya Google zengin sonuç
+     doğrulaması yapılmaz.
+- `analytics_tool/technical_ui.py` ve `analytics_tool/appearance.py`:
+  **Çoklu URL** sekmesinde **Toplu SEO denetimi** düğmesi ve 4 sekmeli
+  non-modal `BulkSeoWindow` (TR/EN, açık/koyu tema, profil kapsam izolasyonu,
+  `sample=True` modunda `sitemap_evidence` kirletmeden ayrı sentetik veri).
+- `tools/build_pilot.py`: `bulk_seo.py` izin listesine eklendi.
+- Doğrulama (çevrimdışı ve Linux Xvfb Tk):
+  - `tests.test_technical`, `tests.test_technical_diff`, `tests.test_tracking`,
+    `tests.test_alerts`, `tests.test_local_transfer`, `tests.test_appearance`:
+    **48/48 OK** (manifest, SHA256 ve izole ZIP içe aktarma testi dahil;
+    ilk koşuda 2 yeni `test_bulk_seo` test beklentisi düzeltildi).
+  - `tests.test_bulk_seo` (fixture düzeltmesi sonrası): **8/8 OK** (toplam
+    **56/56 OK**; `BulkSeoWindow` `1334x678` ve `840x650`, açık/koyu tema,
+    TR/EN ve `TEMSILI_` dışa aktarım dahil).
+  - `check_pilot_layout`: **LAYOUT_OK** (`1334x678` ve `840x650`, açık/koyu
+    tema, tüm sekmeler).
+- Bilinen sınırlar ve kalan kabul: statik HTML (JS çalıştırılmaz), kısmi tarama
+  kapsamı, danışma amaçlı yaklaşık px, harici şema/zengin sonuç doğrulaması
+  yok; gerçek Windows masaüstü ve canlı site/Google kabulü bu bulut ortamında
+  **yapılmadı**.
+
 ## 2026-12-25 — Paket 3: Haftalık yerel eşik uyarıları ve teknik olay geçmişi
 
 Dal: `paket-3-esik-uyarilari` (taban: `pilot-onceligi` @ `433ce5b`). Haftalık
