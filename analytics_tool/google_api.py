@@ -16,7 +16,7 @@ from .config import (
     SECRET,
     TOKEN,
 )
-from .formatting import compose, delta, fix_dim, fmt, short_err, sc_safe_range, ReportRows, report_notes, restricted_metrics, incomplete_report
+from .formatting import compose, delta, fix_dim, fmt, safe_api_error, sc_safe_range, ReportRows, report_notes, restricted_metrics, incomplete_report
 
 os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
 
@@ -221,7 +221,7 @@ class GoogleClient:
                     break
         except Exception as ex:
             errors += 1
-            notes.append("Analytics listesi alınamadı: " + short_err(ex))
+            notes.append("Analytics listesi alınamadı: " + safe_api_error(ex))
 
         try:
             for s in self.sc.sites().list().execute().get("siteEntry", []):
@@ -229,7 +229,7 @@ class GoogleClient:
                     sites[s["siteUrl"]] = s["siteUrl"]
         except Exception as ex:
             errors += 1
-            notes.append("Search Console listesi alınamadı: " + short_err(ex))
+            notes.append("Search Console listesi alınamadı: " + safe_api_error(ex))
 
         try:
             for a in self.ads.accounts().list().execute().get("accounts", []):
@@ -245,7 +245,7 @@ class GoogleClient:
                                  (f"HTTP {code}" if code else type(exc).__name__) + ").")
         except Exception as ex:
             errors += 1
-            notes.append("AdSense hesabı alınamadı: " + short_err(ex))
+            notes.append("AdSense hesabı alınamadı: " + safe_api_error(ex))
 
         if errors == 3 and not (props or sites or accts):
             raise RuntimeError("Google kaynakları listelenemedi:\n" + "\n".join(notes))
@@ -485,7 +485,7 @@ class GoogleClient:
             try:
                 cur, pv = query(alternate)
             except Exception as second:
-                return {"cols": [("Durum", "text")], "rows": [["Reklam birimi kırılımı seçili kapsamda alınamadı; site filtresi kaldırılmadı. " + short_err(second)]], "error": True}
+                return {"cols": [("Durum", "text")], "rows": [["Reklam birimi kırılımı seçili kapsamda alınamadı; site filtresi kaldırılmadı. " + safe_api_error(second)]], "error": True}
             labels = ["Reklam birimi kimliği"]
             cur.notes += ("Ad birimi adı desteklenmedi; aynı site filtresiyle birim kimliği denendi.",)
         if cache is not None and rep["dims"] == ["DATE"]:

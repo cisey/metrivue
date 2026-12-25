@@ -26,6 +26,8 @@ class PageAnalysisTab(ttk.Frame):
         self.currency = None
         self.loaded_caption = None
         self.loaded_period = None
+        self.loaded_sc_property = None
+        self.loaded_gsc_ok = False
         self.messages = queue.Queue()
         today = date.today()
         self.start = tk.StringVar(value=(today - timedelta(days=10)).isoformat())
@@ -90,6 +92,8 @@ class PageAnalysisTab(ttk.Frame):
         self.currency = None
         self.loaded_caption = None
         self.loaded_period = None
+        self.loaded_sc_property = None
+        self.loaded_gsc_ok = False
         self.tree.delete(*self.tree.get_children())
         self.scan_button.config(state="disabled")
         self.index_button.config(state="disabled")
@@ -142,11 +146,15 @@ class PageAnalysisTab(ttk.Frame):
         self.set_busy(True)
         heading = f"{profile['name']} · {start} – {end} · Tüm GA4 trafiği, GSC web araması."
         self.status.set(heading + " Raporlar alınıyor...")
+        sc_prop = profile["sc"] if access[1] else None
         def worker():
             try:
                 rows, statuses, currency = collect(self.app.client, profile, access, start, end, HISTORY)
+                gsc_status = statuses.get("GSC", "")
+                gsc_ok = bool(sc_prop) and not gsc_status.startswith(
+                    ("Eşlenmedi", "Google kaynağı erişilemiyor", "Alınamadı", "Sorgulanmadı"))
                 message = heading + " | " + " | ".join(f"{k}: {v}" for k, v in statuses.items())
-                self.messages.put(("data", rows, currency, message, (start.isoformat(), end.isoformat())))
+                self.messages.put(("data", rows, currency, message, (start.isoformat(), end.isoformat()), sc_prop, gsc_ok))
             except Exception as exc:
                 self.messages.put(("error", f"Rapor alınamadı ({type(exc).__name__})."))
         threading.Thread(target=worker, daemon=True).start()
@@ -159,7 +167,7 @@ class PageAnalysisTab(ttk.Frame):
         for button in (self.scan_button, self.index_button):
             button.config(state="disabled" if self.sample or self.busy else "normal")
         if row["scan"]:
-            self.detail_text(technical_text(row["scan"], sample=self.sample))
+            self.detail_text(technical_text(row["scan"], row["scan"].get("previous"), sample=self.sample))
         else:
             self.detail_text("Bu URL için teknik tarama kaydı yok. " + ("Temsili veri." if self.sample else "İsterseniz denetleyin."))
 
@@ -195,7 +203,7 @@ class PageAnalysisTab(ttk.Frame):
         else:
             self.set_busy(False)
             if result[0] == "data":
-                _, self.rows, self.currency, status, self.loaded_period = result
+                _, self.rows, self.currency, status, self.loaded_period, self.loaded_sc_property, self.loaded_gsc_ok = result
                 self.loaded_caption = status
                 self.status.set(status)
                 self.render()

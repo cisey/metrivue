@@ -62,8 +62,15 @@ def transfer_local_data(source, target):
             raise ValueError("Yeni klasörde yerel veri var. Üzerine yazılmadı; temiz bir sürüm klasörü kullanın.")
     out = target / "ciktilar"
     kind = _kind(out)
-    if kind is not None and (kind != "dir" or any(out.iterdir())):
-        raise ValueError("Yeni klasörde çıktılar var. Temiz bir sürüm klasörü kullanın.")
+    if kind is not None:
+        if kind != "dir":
+            raise ValueError("Yeni klasörde çıktılar var. Temiz bir sürüm klasörü kullanın.")
+        for folder, dirs, files in os.walk(out, followlinks=False):
+            current = Path(folder)
+            for name in dirs:
+                _kind(current / name)
+            if files:
+                raise ValueError("Yeni klasörde çıktılar var. Temiz bir sürüm klasörü kullanın.")
     files = []
     for name in SETTINGS:
         kind = _kind(source / name)

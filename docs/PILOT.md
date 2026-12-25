@@ -134,7 +134,8 @@ Windows, gerçek Google ve gerçek geçmiş kabulünden önce main'e birleştirm
 - Normal `pilot-onceligi` push'ları Windows EXE üretmez. Windows paketi kullanıcı
   bilgisayara geçtiğinde manuel iş akışı veya açık `[publish-pilot]` isteğiyle hazırlanır.
 - Taşınabilir sürümler kendi klasörlerindeki verileri kullanır. Eski uygulamayı
-  kapatın; yeni sürümü ayrı, temiz bir klasöre çıkarın. Başka ayar kaydetmeden
+  kapatın; yeni sürümü ayrı, temiz bir klasöre çıkarın. Tema veya dil
+  değiştirmeden (`ui_settings.json` oluşmadan) ve başka ayar kaydetmeden
   **Siteleri yönet → Eski sürümden veri al** düğmesiyle eski uygulama klasörünü
   seçin. Onaydan sonra profiller (geçmiş kimlikleriyle), ayarlar, iki SQLite
   geçmiş dosyası ve `ciktilar/` içindeki CSV, Markdown, HTML, TXT raporları
@@ -180,11 +181,33 @@ Windows, gerçek Google ve gerçek geçmiş kabulünden önce main'e birleştirm
   mobil varyant tek başına aday değildir. Bunlar yerel sezgisel eşiklerdir;
   içerik birleştirme kararı değil. Kaynak rapora geri dönülebilir.
 - **Sitemap / GSC farkı:** Site Denetimi → Çoklu URL → URL'leri keşfet ve
-  Trafik → Ayrıntılı raporlar → Getir (SC · Sayfalar) adımlarının ardından
-  Genel Bakış → Sonuçları birleştir. Yalnız XML içindeki gerçek URL
+  Trafik → Ayrıntılı raporlar → Getir (SC · Sayfalar) — veya aynı profilin
+  Trafik → Sayfa performansı ekranından yüklenen GSC verisi — adımlarının
+  ardından Genel Bakış → Sonuçları birleştir. Yalnız XML içindeki gerçek URL
   kayıtları kullanılır; başlangıç URL'si otomatik sitemap üyesi sayılmaz.
   Eksik keşifte negatif bulgu yükseltilmez; dönmeyen Google satırı
   sıfır gösterim değildir. Keşif saati ve GSC dönemi ayrı gösterilir.
 - Bu üç karşılaştırma ek Google/HTTP isteği veya yeni izin gerektirmez.
   Genel Bakış temsili örneği ve birleşik Markdown/HTML raporu üç örneği de
   içerir. Gerçek kullanıcı kabulü henüz yapılmadı.
+
+### Dot gerçek Windows pilot bulguları ve PAGE_URL kontrolleri
+
+- `pilot-onceligi` (`0caa329`) ile Windows üzerinde `mckahveci.blogspot.com`
+  için 14–20 Aralık 2026 döneminde GA4 184 URL, GSC 812 URL döndürdü;
+  site düzeyi AdSense raporları çalıştı. Resmî Google panelleriyle birebir
+  sayısal mutabakat henüz doğrulanmadı.
+- `PAGE_URL` + `ESTIMATED_EARNINGS` + `OWNED_SITE_DOMAIN_NAME` filtresi
+  HTTP 400 `INVALID_ARGUMENT` verdi. Bu dönem son 30 gün içinde olduğundan
+  tarih penceresi veya düşük gösterim (normalde HTTP 200 boş satır döner)
+  tek başına kök neden olarak doğrulanamadı. Site filtresi kaldırılarak tüm
+  hesap geliri tek siteye mal edilmez; gelir uydurulmaz veya sıfır gösterilmez.
+- Canlı hesapla yapılacak güvenli, tek değişkenli en fazla 3 kontrol:
+  1. `OWNED_SITE_DOMAIN_NAME==mckahveci.blogspot.com` yerine
+     `DOMAIN_CODE==mckahveci.blogspot.com` filtresini dene.
+  2. `OWNED_SITE_DOMAIN_NAME==mckahveci.blogspot.com` filtresine ek olarak
+     `PRODUCT_CODE==AFC` filtresini ekle.
+  3. Gelirsiz uyumluluk testi: `OWNED_SITE_DOMAIN_NAME==mckahveci.blogspot.com`
+     filtresiyle `dimensions=["PAGE_URL"]`, `metrics=["IMPRESSIONS"]`,
+     `LAST_7_DAYS` ve `limit=1` çalıştır.
+

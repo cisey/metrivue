@@ -241,6 +241,17 @@ class OverviewTab(ttk.Frame):
                 and info.get("sc_property") == profile["sc"] and profile["sc"] and info.get("s") and info.get("e")):
             sitemap_report = dict(property=profile["sc"], period=(str(info["s"]), str(info["e"])),
                                   table=pages, evidence=tech.sitemap_evidence)
+        elif (not tech.sample and tech.sitemap_evidence and profile["sc"]
+              and not page.sample and page.loaded_period and page.loaded_gsc_ok
+              and page.loaded_sc_property == profile["sc"]):
+            page_table = {
+                "cols": [("Sayfa", "text"), ("Tıklama", "int"), ("Gösterim", "int")],
+                "rows": [(r["url"], r["clicks"], r["impressions"])
+                         for r in page.rows
+                         if r["clicks"] is not None or r["impressions"] is not None],
+            }
+            sitemap_report = dict(property=profile["sc"], period=page.loaded_period,
+                                  table=page_table, evidence=tech.sitemap_evidence)
         return build(profile, tr, pg, publisher.data if not publisher.sample else None,
                      list(tech.results.values()) if not tech.sample else None, self.app.health_snapshot,
                      index_records=self.app.index_records.values(), single_records=records.values(), query_report=query_report, sitemap_report=sitemap_report)
@@ -375,8 +386,16 @@ class OverviewTab(ttk.Frame):
             return
         _, source, url, *_ = self.data["actions"][int(self.tree.selection()[0])]
         if source in ("GSC sorgu çakışması", "Sitemap / GSC"):
-            self.app.open_section(self.app.metrics_tab)
             name = "SC · Sorgu + sayfa" if source == "GSC sorgu çakışması" else "SC · Sayfalar"
+            if source == "Sitemap / GSC" and (name not in self.app.tables or self.app.tables[name].get("error")):
+                self.app.open_section(self.app.page_tab)
+                if getattr(self.app.page_tab, "sample", False):
+                    self.status.set("Kaynakta temsili veri açık; gerçek sonuçları yeniden yükleyin.")
+                    return
+                if not self.select_exact_url(self.app.page_tab.tree, url):
+                    self.status.set("URL güncel kaynak tablosunda yok; kaynak dönemini kontrol edin.")
+                return
+            self.app.open_section(self.app.metrics_tab)
             index = self.app.names.index(name)
             self.app.lb.selection_clear(0, "end")
             self.app.lb.selection_set(index)

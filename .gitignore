@@ -2,6 +2,7 @@
 client_secret.json
 token.json
 ayarlar.json
+.ayarlar-*
 
 # Uretilen rapor ciktilari
 ciktilar/

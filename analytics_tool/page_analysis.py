@@ -8,7 +8,7 @@ import sqlite3
 from urllib.parse import urlsplit
 
 from SiteHealth import validate_http_url
-from .formatting import format_position
+from .formatting import format_position, google_api_error_reason
 from .traffic_loss import property_contains
 
 LIMIT = 5000
@@ -99,34 +99,7 @@ def joined_pages(profile, ga, sc, ads, history):
 
 def adsense_error_reason(exc):
     """Only render known API codes. Free-text messages can contain request data."""
-    reasons = {
-        "invalidParameter": "Geçersiz parametre",
-        "required": "Zorunlu parametre eksik",
-        "badRequest": "Geçersiz istek",
-        "INVALID_ARGUMENT": "Geçersiz istek parametresi",
-        "FAILED_PRECONDITION": "İstek ön koşulu sağlanmadı",
-        "PERMISSION_DENIED": "Erişim izni yok",
-        "UNAUTHENTICATED": "Kimlik doğrulanamadı",
-        "RESOURCE_EXHAUSTED": "Kaynak sınırına ulaşıldı",
-        "NOT_FOUND": "Kaynak bulunamadı",
-    }
-    try:
-        payload = json.loads(getattr(exc, "content", b""))
-    except (TypeError, ValueError, RecursionError):
-        payload = None
-    error = payload.get("error") if isinstance(payload, dict) else None
-    if not isinstance(error, dict):
-        return "Hata nedeni bilinmiyor"
-    codes = []
-    for key in ("details", "errors"):
-        items = error.get(key)
-        if isinstance(items, list):
-            codes.extend(item.get("reason") for item in items if isinstance(item, dict))
-    codes.append(error.get("status"))
-    for code in codes:
-        if isinstance(code, str) and code in reasons:
-            return f"{reasons[code]} ({code})"
-    return "Hata nedeni bilinmiyor"
+    return google_api_error_reason(exc)
 
 
 def collect(client, profile, access, start, end, history_path):
@@ -140,6 +113,10 @@ def collect(client, profile, access, start, end, history_path):
             return
         try:
             raw, note = getter()
+            if raw is None:
+                sources[name] = {}
+                statuses[name] = ("Sorgulanmadı · " + note) if note else "Sorgulanmadı"
+                return
             entries, excluded, duplicate = unique_rows(raw, profile, size)
             sources[name] = entries
             statuses[name] = (f"{len(entries)} URL" if entries else "Satır dönmedi; sıfır varsayılmadı")
@@ -174,23 +151,26 @@ def collect(client, profile, access, start, end, history_path):
         try:
             sc_safe_range("Özel aralık", start, end)
         except ValueError as exc:
-            return [], str(exc)
+            return None, str(exc)
         body = {"startDate": start.isoformat(), "endDate": end.isoformat(), "dimensions": ["page"],
                 "rowLimit": LIMIT, "type": "web", "dataState": "final"}
         r = client.sc.searchanalytics().query(siteUrl=profile["sc"], body=body).execute()
         result = r.get("rows", [])
+        note = "Web araması; üst satırlar, kapsam tam olmayabilir"
+        if len(result) >= LIMIT:
+            note += " · 5.000 satır sınırına ulaşıldı; sonuçlar eksik olabilir"
         return [(row["keys"][0], [row.get(k) for k in ("clicks", "impressions", "ctr", "position")])
-                for row in result], "Web araması; üst satırlar, kapsam tam olmayabilir"
+                for row in result], note
 
     def ads():
         nonlocal currency
         from .publisher import recent_period
         today = datetime.now(timezone.utc).date()
         if recent_period(end, today):
-            return [], "Bilinmiyor: bitiş en az 3 gün önce olmalı (UTC); güncel tahmini gelir önceliklendirilmez."
+            return None, "Bilinmiyor: bitiş en az 3 gün önce olmalı (UTC); güncel tahmini gelir önceliklendirilmez."
         # https://support.google.com/adsense/answer/11988478
-        if start < today - timedelta(days=30):
-            return [], "Sayfa geliri bilinmiyor. PAGE_URL için son 30 gün içinde bir dönem seçin."
+        if start < today - timedelta(days=29):
+            return None, "Sayfa geliri bilinmiyor. PAGE_URL için son 30 gün içinde bir dönem seçin (saat dilimi payı: 29 gün UTC)."
         if not profile["ad_domain"]:
             raise ValueError("Site alan adı gerekli")
         r = client.ads.accounts().reports().generate(

@@ -20,6 +20,8 @@ def export_table_csv(table, path):
             return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")) else value
         if kind == "int":
             return str(int(round(v)))
+        if kind == "pos":
+            return fmt("pos", v)
         if kind == "delta":
             return fmt("delta", v)
         return f"{v:.4f}".replace(".", ",")
