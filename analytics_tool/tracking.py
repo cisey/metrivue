@@ -1,6 +1,6 @@
 """Local scheduling, exact-profile history, and conservative change detection."""
 from contextlib import contextmanager
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 from decimal import Decimal
 import hashlib
 import json
@@ -10,6 +10,8 @@ import sqlite3
 from .technical import Crawl, scoped
 from .traffic_loss import property_contains
 from .site_profiles import legacy_identity
+
+CATEGORIES = ("Reklam", "Tema", "İçerik", "Teknik", "Diğer")
 
 NOTICE = ("Yalnız Metrivue açıkken teknik tarama planı çalışır. Google verileri kullanıcı yüklediğinde kaydedilir. "
           "Taranmayan veya erişilemeyen hedef düzelmiş kabul edilmez. Grafikler ayrı gerçek dönemleri gösterir; "
@@ -69,6 +71,10 @@ class History:
               id INTEGER PRIMARY KEY AUTOINCREMENT, profile TEXT NOT NULL, observed TEXT NOT NULL,
               url TEXT NOT NULL, payload TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS observations_lookup ON observations(profile,url,id);
+            CREATE TABLE IF NOT EXISTS change_log (
+              id INTEGER PRIMARY KEY AUTOINCREMENT, profile TEXT NOT NULL, day TEXT NOT NULL,
+              category TEXT NOT NULL, note TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS change_lookup ON change_log(profile, day, id);
             CREATE TABLE IF NOT EXISTS metrics (
               profile TEXT NOT NULL, source TEXT NOT NULL, url TEXT NOT NULL, start TEXT NOT NULL,
               end TEXT NOT NULL, unit TEXT NOT NULL, value TEXT NOT NULL, imported TEXT NOT NULL,
@@ -83,6 +89,34 @@ class History:
                 yield con
         finally:
             con.close()
+
+    def notes(self, profile):
+        with self.db() as con:
+            return con.execute("SELECT id,day,category,note FROM change_log WHERE profile=? "
+                               "ORDER BY day DESC,id DESC", (identity(profile),)).fetchall()
+
+    def save_note(self, profile, day, category, note, record=None):
+        parsed = date.fromisoformat(day)
+        note = note.strip()
+        if (day != parsed.isoformat() or parsed > date.today() or category not in CATEGORIES
+                or not 1 <= len(note) <= 240 or not note.isprintable()):
+            raise ValueError("Geçersiz günlük kaydı.")
+        fields = (day, category, note, identity(profile))
+        with self.db() as con:
+            if record is None:
+                return con.execute("INSERT INTO change_log(day,category,note,profile) VALUES(?,?,?,?)",
+                                   fields).lastrowid
+            updated = con.execute("UPDATE change_log SET day=?,category=?,note=? WHERE profile=? AND id=?",
+                                  (*fields, record))
+            if not updated.rowcount:
+                raise ValueError("Kayıt bulunamadı.")
+            return record
+
+    def delete_note(self, profile, record):
+        with self.db() as con:
+            deleted = con.execute("DELETE FROM change_log WHERE profile=? AND id=?", (identity(profile), record))
+            if not deleted.rowcount:
+                raise ValueError("Kayıt bulunamadı.")
 
     def plan(self, profile):
         with self.db() as con:

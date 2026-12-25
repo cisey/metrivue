@@ -322,6 +322,20 @@ class GoogleClient:
                 body["orderBys"] = [{"metric": {"metricName": mets[0]}, "desc": True}]
 
         resp = self.data.properties().runReport(property=prop, body=body).execute()
+        if rep.get("strict_totals"):
+            headers = [h["name"] for h in resp.get("metricHeaders", [])]
+            ranges = [row.get("dimensionValues", []) for row in resp.get("rows", [])]
+            dimensions = [h["name"] for h in resp.get("dimensionHeaders", [])]
+            if dimensions != ["dateRange"] or headers != mets or any(len(r) != 1 for r in ranges):
+                raise ValueError("GA4 toplam kapsamı belirsiz.")
+            for row in resp.get("rows", []):
+                values = row.get("metricValues", [])
+                if len(values) != len(headers) or any(isinstance(v.get("value"), bool) for v in values):
+                    raise ValueError("GA4 metrik satırı geçersiz.")
+            labels = [r[0]["value"] for r in ranges]
+            valid = set(labels) <= {"cur", "prev"} or set(labels) <= {"date_range_0", "date_range_1"}
+            if len(labels) != len(set(labels)) or not valid:
+                raise ValueError("GA4 dönemleri belirsiz.")
         parsed = parse_ga_response(resp, dims, dual=dual, metric_names=mets)
         return parsed if dual else (parsed, None)
 

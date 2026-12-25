@@ -51,12 +51,16 @@ def policies(client, profile):
     return rows, status
 
 
-def report(client, profile, start, end, dimension=None):
-    args = dict(account=profile["ad_account"], dateRange="CUSTOM",
+def report_args(profile, start, end, metrics):
+    return dict(account=profile["ad_account"], dateRange="CUSTOM",
                 startDate_year=start.year, startDate_month=start.month, startDate_day=start.day,
                 endDate_year=end.year, endDate_month=end.month, endDate_day=end.day,
-                metrics=["ESTIMATED_EARNINGS"], filters=["OWNED_SITE_DOMAIN_NAME==" + profile["ad_domain"]],
+                metrics=metrics, filters=["OWNED_SITE_DOMAIN_NAME==" + profile["ad_domain"]],
                 reportingTimeZone="ACCOUNT_TIME_ZONE")
+
+
+def report(client, profile, start, end, dimension=None):
+    args = report_args(profile, start, end, ["ESTIMATED_EARNINGS"])
     if dimension:
         args.update(dimensions=[dimension], orderBy=["-ESTIMATED_EARNINGS"], limit=LIMIT)
     response = client.ads.accounts().reports().generate(**args).execute()

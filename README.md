@@ -209,6 +209,20 @@ Aynı başlangıç URL'sindeki profil adını veya Google eşleştirmelerini dü
 [Temsili takip çıktısı](examples/takip_TEMSILI.txt) ve uygulamadaki
 **Temsili örnek** ağ isteği ya da geçmişe veri yazma işlemi yapmaz.
 
+### Haftalık performans ve değişiklik günlüğü
+
+**Genel Bakış → Haftalık performans** penceresinde **Temsili örnek** ağsız çalışır.
+Seçili profilde **Google’dan getir** ile dört gün gecikmeli (UTC) iki tamamlanmış
+7 günü veya girdiğiniz eşit, çakışmayan dönemleri karşılaştırın. GA4 mülkü,
+GSC web/final mülk toplamı ve AdSense site toplamı kendi saat dilimlerinde
+gösterilir. Yıldızlı tutarlar doğrulanmamıştır. Sayfa RPM ve gösterim/sayfa
+yalnız AdSense değerlerinden hesaplanır. Önceki değer sıfırsa yüzde boş kalır.
+
+Google bağlantısı olmadan da tarih, kategori ve kısa notu yazıp **Kaydet** ile
+ekleyebilirsiniz. Düzenlemek için satırı seçip kaydedin, yeni kayıt için **Yeni**,
+onaylı silme için **Sil** kullanın. Dönem etiketi takvim tarihine göre belirlenir.
+Notlar yerel Takip geçmişinde kalır. Tarih çakışması nedensellik kanıtı değildir.
+
 ### Genel Bakış ve rapor kütüphanesi
 
 Önce bir site profili seçin ve istediğiniz kaynak sekmelerinde sonuçları yükleyin.
@@ -357,6 +371,10 @@ No paid service is required by Metrivue.
 
 See [status](docs/STATUS.md) for verified checks and limitations,
 [roadmap](docs/ROADMAP.md) for planned features, and [MIT license](LICENSE).
+
+**Overview → Weekly performance** compares two complete, equal periods for one
+profile on request. Use **Sample data** offline. The local change log supports
+backdated notes. A date match does not imply causation.
 
 ### Source projects
 
