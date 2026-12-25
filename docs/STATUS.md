@@ -1,5 +1,40 @@
 # Durum / Status
 
+## 2026-12-25 — Paket 3: Haftalık yerel eşik uyarıları ve teknik olay geçmişi
+
+Dal: `paket-3-esik-uyarilari` (taban: `pilot-onceligi` @ `433ce5b`). Haftalık
+performans penceresine kullanıcı isteğine bağlı (**varsayılan kapalı**) yerel
+düşüş eşiği kuralları (GA4 Oturum, GSC Tıklama, AdSense Tahmini gelir) ve
+tekrarsız teknik olay geçmişi (`HTTP değişti`, `Yeni bulgu`, `Artık gözlenmedi`)
+eklendi. Yeni ağ/Google API çağrısı, arka plan polling, dış bildirim veya
+ücretli bağımlılık yoktur.
+
+- `analytics_tool/alerts.py`: eşik doğrulama (`0 < % <= 100`, boş = kapalı),
+  yalnız `quality == "Tam"`, eşit/tamamlanmış dönem, `old > 0`, geçerli/eşdeğer
+  para birimi ve profil kapsamı doğrulanmış düşüşler için olay üretimi; kısmi
+  HTML, başarısız tarama, `None`/`bool`, kapsam dışı URL ve saat dilimsiz
+  zaman damgalarından yanlış alarm üretilmez.
+- `analytics_tool/tracking.py`: mevcut tablolara dokunmadan eklemeli
+  `alert_rules` ve `alert_events` (`UNIQUE(profile, dedup_key)`) tabloları;
+  `run_scan` sonunda ve pencere yenilemesinde yerel olay senkronizasyonu.
+  Eski SQLite verileri ve yerel klasör aktarımı korunur.
+- `analytics_tool/weekly_ui.py` ve `analytics_tool/appearance.py`: alt alanda
+  kompakt **Değişiklik günlüğü** / **Uyarılar ve olay geçmişi** sekmeleri;
+  TR/EN etiketler, açık/koyu tema uyumu ve temsili örnekte veritabanına
+  dokunmadan ayrı sentetik olaylar.
+- `tools/build_pilot.py`: `alerts.py` izin listesine eklendi.
+- Doğrulama (çevrimdışı ve Linux Xvfb Tk):
+  - `tests.test_alerts`, `tests.test_weekly`, `tests.test_tracking`,
+    `tests.test_technical_diff`, `tests.test_local_transfer`,
+    `tests.test_appearance`: **49/49 OK** (3,547 sn; manifest, SHA256 ve
+    izole ZIP içe aktarma testi dahil).
+  - `check_pilot_layout`: **LAYOUT_OK** (`1334x678` ve `840x650`, açık/koyu
+    tema, tüm sekmeler).
+  - `WeeklyWindow` Tab 2 (`Uyarılar ve olay geçmişi`): **WEEKLY_ALL_OK**
+    (`1334x678` ve `840x650`, açık/koyu tema).
+- Gerçek Windows masaüstü ve canlı Google OAuth/API kabulü bu bulut ortamında
+  **yapılmadı**.
+
 Takip geçmişinde iki UTC kaydının teknik karşılaştırması ve yerel Markdown
 çıktısı eklendi. Yeni gözlemler mevcut JSON içinde başlıkları, meta verileri,
 canonical, robots ve kelime sayısını saklar. Eski teknik SEO denetimi
