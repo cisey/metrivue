@@ -372,10 +372,11 @@ class TrackingTab(ttk.Frame):
         frame.pack(fill="both", expand=True)
         controls = ttk.Frame(frame)
         controls.pack(fill="x")
+        controls.columnconfigure(1, weight=1)
         before, after = [ttk.Combobox(controls, state="readonly", width=25) for _ in range(2)]
-        for label, combo in (("Önce", before), ("Sonra", after)):
-            ttk.Label(controls, text=label).pack(side="left", padx=4)
-            combo.pack(side="left", fill="x", expand=True)
+        for row, (label, combo) in enumerate((("Önce", before), ("Sonra", after))):
+            ttk.Label(controls, text=label).grid(row=row, column=0, sticky="w", padx=(0, 8), pady=2)
+            combo.grid(row=row, column=1, sticky="ew", pady=2)
         before.configure(values=times[:-1])
         before.current(len(times)-2)
         palette = self.app.palette
