@@ -2,6 +2,7 @@
 from decimal import Decimal
 from pathlib import Path
 import queue
+import sqlite3
 import threading
 import tkinter as tk
 from tkinter import ttk, messagebox
@@ -11,6 +12,10 @@ from .config import OUT
 from .layout import wrapped_label, notice_button, set_indeterminate
 from .tracking import History, settings, run_scan, baseline, comparable_changes, technical_points, demo, NOTICE
 from .technical import scoped
+from .technical_diff import timeline, report, save_report
+from .overview_ui import REPORTS
+
+TECH_PREFIX = "Teknik bulgu sayısı · "
 
 
 class TrackingTab(ttk.Frame):
@@ -68,8 +73,13 @@ class TrackingTab(ttk.Frame):
         graph, log = ttk.Frame(panel), ttk.Frame(panel)
         panel.add(graph, text="Geçmiş grafikleri")
         panel.add(log, text="Son değişimler")
-        self.combo = ttk.Combobox(graph, textvariable=self.series_var, state="readonly")
-        self.combo.pack(fill="x", pady=4)
+        selectors = ttk.Frame(graph)
+        selectors.pack(fill="x", pady=4)
+        self.compare_button = ttk.Button(selectors, text="Teknik karşılaştırma", state="disabled",
+                                         command=self.compare)
+        self.compare_button.pack(side="right", padx=(6, 0))
+        self.combo = ttk.Combobox(selectors, textvariable=self.series_var, state="readonly")
+        self.combo.pack(fill="x", expand=True)
         self.combo.bind("<<ComboboxSelected>>", self.select_series)
         graph_body = ttk.Frame(graph)
         graph_body.pack(fill="both", expand=True)
@@ -124,6 +134,7 @@ class TrackingTab(ttk.Frame):
         self.series = {}
         self.graph_points = []
         self.combo.config(values=[])
+        self.compare_button.configure(state="disabled")
         self.series_var.set("")
         self.change_table.delete(*self.change_table.get_children())
         self.point_table.delete(*self.point_table.get_children())
@@ -286,7 +297,7 @@ class TrackingTab(ttk.Frame):
         self.series = {}
         log = []
         for url, rows in groups.items():
-            self.series["Teknik bulgu sayısı · " + url] = [(time, "", value, time) for time, value in technical_points(rows)]
+            self.series[TECH_PREFIX + url] = [(time, "", value, time) for time, value in technical_points(rows)]
             for i, row in enumerate(rows):
                 for kind, msg in comparable_changes(baseline(rows[:i], row), row):
                     log.append((url, row["scanned"], kind, msg))
@@ -317,11 +328,87 @@ class TrackingTab(ttk.Frame):
         self.status.set("TEMSİLİ · veri kaydedilmedi, ağ isteği yapılmadı.")
 
     def select_series(self, event=None):
+        self.compare_button.configure(state="normal" if self.series_var.get().startswith(TECH_PREFIX) else "disabled")
         self.graph_points = self.series.get(self.series_var.get(), [])
         self.point_table.delete(*self.point_table.get_children())
         for start, end, value, imported in self.graph_points:
             self.point_table.insert("", "end", values=(start, end, "Bilinmiyor" if value is None else value, imported))
         self.draw()
+
+    def compare(self):
+        tr = self.app.tr
+        url = self.series_var.get()[len(TECH_PREFIX):]
+        title = tr("Teknik karşılaştırma")
+        sample = self.sample
+        if sample:
+            rows = demo()
+            rows[0].update(title="", canonical=[], robots=[], h1=["Rehber"])
+            rows[1].update(title="Pilot", canonical=[], robots=["robots: noindex"], h1=["Pilot"])
+        else:
+            profile = self.app.active_profile()
+            if not profile or scoped(profile["url"], url) != url:
+                return
+            try:
+                rows = self.database().observations(profile, url)
+            except (OSError, ValueError, sqlite3.Error):
+                messagebox.showerror(title, tr("Yerel geçmiş açılamadı"), parent=self)
+                return
+        scans = timeline(rows, url)
+        times = list(scans)
+        if len(times) < 2:
+            messagebox.showinfo(title, tr("İki farklı geçerli tarama zamanı gerekli."), parent=self)
+            return
+        window = tk.Toplevel(self)
+        window.title(title)
+        window.transient(self.winfo_toplevel())
+        window.geometry(f"{min(840, self.winfo_screenwidth()-40)}x{min(640, self.winfo_screenheight()-100)}")
+        frame = ttk.Frame(window, padding=10)
+        frame.pack(fill="both", expand=True)
+        controls = ttk.Frame(frame)
+        controls.pack(fill="x")
+        before, after = [ttk.Combobox(controls, state="readonly", width=25) for _ in range(2)]
+        for label, combo in (("Önce", before), ("Sonra", after)):
+            ttk.Label(controls, text=tr(label) + " UTC").pack(side="left", padx=4)
+            combo.pack(side="left", fill="x", expand=True)
+        before.configure(values=times[:-1])
+        before.current(len(times)-2)
+        palette = self.app.palette
+        body = tk.Text(frame, wrap="word", background=palette["surface"], foreground=palette["text"],
+                       selectbackground=palette["selected"], selectforeground=palette["selected_text"],
+                       padx=10, pady=8, relief="flat")
+
+        def render(event=None):
+            later = times[before.current()+1:]
+            after.configure(values=later)
+            if after.get() not in later:
+                after.current(len(later)-1)
+            text = report(scans[before.get()], scans[after.get()], tr, sample)
+            body.configure(state="normal")
+            body.delete("1.0", "end")
+            body.insert("1.0", text)
+            body.configure(state="disabled")
+
+        def save():
+            try:
+                path = save_report(REPORTS, body.get("1.0", "end-1c"), sample)
+            except OSError as exc:
+                messagebox.showerror(tr("Rapor kaydedilemedi"), str(exc), parent=window)
+                return
+            self.app.overview_tab.refresh_library()
+            messagebox.showinfo(title, str(path), parent=window)
+
+        actions = ttk.Frame(frame)
+        actions.pack(side="bottom", fill="x")
+        ttk.Button(actions, text=tr("Kapat"), command=window.destroy).pack(side="right")
+        ttk.Button(actions, text=tr("Yerel Markdown kaydet"), command=save).pack(side="left")
+        scroll = ttk.Scrollbar(frame, command=body.yview)
+        scroll.pack(side="right", fill="y", pady=8)
+        body.configure(yscrollcommand=scroll.set)
+        body.pack(fill="both", expand=True, pady=8)
+        for combo in (before, after):
+            combo.bind("<<ComboboxSelected>>", render)
+        render()
+        window.grab_set()
 
     def draw(self):
         c = self.chart

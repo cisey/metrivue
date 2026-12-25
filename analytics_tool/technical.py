@@ -75,6 +75,33 @@ def request(url):
     return status, headers, raw
 
 
+class TrackingPage(Page):
+    """Collect heading text during the existing parse, including inline elements."""
+    def __init__(self):
+        super().__init__()
+        self.headings = []
+        self.in_heading = False
+        self.complete = False
+
+    def handle_starttag(self, tag, attrs):
+        super().handle_starttag(tag, attrs)
+        if tag == "h1":
+            self.headings.append([])
+            self.in_heading = True
+
+    def handle_data(self, data):
+        super().handle_data(data)
+        if self.in_heading and not self._skip:
+            self.headings[-1].append(data)
+
+    def handle_endtag(self, tag):
+        super().handle_endtag(tag)
+        if tag == "h1":
+            self.in_heading = False
+        if tag == "html":
+            self.complete = True
+
+
 class Crawl:
     def __init__(self, base, budget=100, delay=0.5, stop=None, transport=request, on_request=None):
         validate_http_url(base)
@@ -215,6 +242,7 @@ class Crawl:
         status, headers, body, chain, error = self.follow(url)
         issues, links = [], []
         html_checked = False
+        evidence = {}
         def add(level, message):
             issues.append((level, message))
         if error:
@@ -235,11 +263,17 @@ class Crawl:
                 html = body.decode(charset or "utf-8", "replace")
             except LookupError:
                 html = body.decode("utf-8", "replace")
-            page = Page()
+            page = TrackingPage()
             page.feed(html)
             page.close()
-            html_checked = True
+            # Be conservative about empty or truncated HTML in history.
+            html_checked = page.complete and any(tag == "html" for tag, *_ in page.tags)
             signals = indexing_signals(page, headers)
+            if html_checked:
+                descriptions = [attrs.get("content", "").strip() for tag, attrs, _, _ in page.tags
+                                if tag == "meta" and attrs.get("name", "").lower() == "description"]
+                evidence = dict(signals, title=page.title.strip(), description=descriptions,
+                                h1=["".join(parts).strip() for parts in page.headings], words=page.words)
             if any(re.search(r"\b(?:noindex|none)\b", val, re.I) for val in signals["robots"]):
                 add(3, "Meta noindex sinyali")
             if not page.title.strip():
@@ -272,7 +306,8 @@ class Crawl:
         elif status == 200 and not error:
             add(1, "HTML olmayan veya tipi bilinmeyen yanıt; SEO incelenmedi")
         return dict(url=url, status=status, chain=chain, issues=issues, links=links,
-                    scanned=datetime.now(timezone.utc).isoformat(timespec="seconds"), error=error, html_checked=html_checked)
+                    scanned=datetime.now(timezone.utc).isoformat(timespec="seconds"), error=error,
+                    html_checked=html_checked, **evidence)
 
 
 def priority(row, metrics):
