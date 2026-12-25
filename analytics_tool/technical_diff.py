@@ -22,7 +22,7 @@ def timeline(rows, url):
 
 
 HTML_FIELDS = (("title", "Title"), ("description", "Meta description"), ("h1", "H1"),
-               ("canonical", "Canonical"), ("robots", "Robots meta"), ("x_robots", "X-Robots-Tag"),
+               ("canonical", "Canonical"), ("robots", "Robots meta"),
                ("words", "Kelime sayısı"))
 
 
@@ -41,6 +41,7 @@ def evidence(row):
     checked = verified_html(row)
     for key, label in HTML_FIELDS:
         values[label] = row.get(key) if checked else None
+    values["X-Robots-Tag"] = row.get("x_robots") if status and 200 <= status < 300 and not row.get("error") else None
     return values
 
 

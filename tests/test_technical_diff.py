@@ -72,6 +72,15 @@ class TechnicalDiffTests(unittest.TestCase):
         row = self.audit(b"<!doctype html><title>A</title><body><h1>A</h1></body>")
         self.assertEqual(evidence(row)["Title"], "A")
 
+    def test_non_html_robots_header_is_independent_of_body(self):
+        def scan(headers):
+            return Crawl(self.url, delay=0, transport=lambda url: (404, {}, b"") if url.endswith("/robots.txt")
+                         else (200, {"Content-Type": "application/pdf", **headers}, b"%PDF-1.7")).audit(self.url)
+        old = dict(scan({"X-Robots-Tag": "noindex"}), scanned=self.old["scanned"])
+        new = dict(scan({}), scanned=self.new["scanned"])
+        self.assertIn('X-Robots-Tag · Changed\n"noindex"  →  Empty', report(old, new, english))
+        self.assertIsNone(evidence(new)["Title"])
+
     def test_valid_distinct_instants_only(self):
         invalid = [dict(self.old, scanned=value) for value in (None, "bad", "2025-01-01")]
         same = dict(self.old, scanned="2026-11-08T12:00:00+03:00")

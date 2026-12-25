@@ -254,7 +254,10 @@ class Crawl:
         redirects = sum(code in REDIRECTS for _, code in chain)
         if redirects:
             add(2 if redirects > 1 else 1, f"{redirects} yönlendirme")
-        if any(re.search(r"\b(?:noindex|none)\b", val, re.I) for val in _header_values(headers, "X-Robots-Tag")):
+        x_robots = tuple(_header_values(headers, "X-Robots-Tag"))
+        if status is not None and 200 <= status < 300 and not error:
+            evidence["x_robots"] = x_robots
+        if any(re.search(r"\b(?:noindex|none)\b", val, re.I) for val in x_robots):
             add(2, "X-Robots-Tag noindex sinyali (aracı kapsamı kontrol edilmeli)")
         content_type = headers.get("Content-Type", "").lower()
         if status == 200 and not error and ("html" in content_type or not content_type and b"<html" in body[:1024].lower()):
@@ -274,7 +277,8 @@ class Crawl:
             if evidence["html_complete"]:
                 descriptions = [attrs.get("content", "").strip() for tag, attrs, _, _ in page.tags
                                 if tag == "meta" and attrs.get("name", "").lower() == "description"]
-                evidence.update(signals, title=page.title.strip(), description=descriptions,
+                evidence.update(robots=signals["robots"], canonical=signals["canonical"],
+                                title=page.title.strip(), description=descriptions,
                                 h1=["".join(parts).strip() for parts in page.headings], words=page.words)
             if any(re.search(r"\b(?:noindex|none)\b", val, re.I) for val in signals["robots"]):
                 add(3, "Meta noindex sinyali")
