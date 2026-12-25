@@ -80,11 +80,11 @@ def save_report(folder, text, sample):
     folder.mkdir(parents=True, exist_ok=True)
     prefix = "TEMSILI_" if sample else ""
     path = folder / f"{prefix}metrivue_diff_{uuid4().hex}.md"
-    with path.open("x", encoding="utf-8") as stream:
-        try:
+    stream = path.open("x", encoding="utf-8")
+    try:
+        with stream:
             stream.writelines("    " + line + "\n" for line in text.splitlines())
-        except OSError:
-            stream.close()
-            path.unlink()
-            raise
+    except OSError:
+        path.unlink(missing_ok=True)
+        raise
     return path

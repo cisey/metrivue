@@ -9,6 +9,7 @@ from tkinter import ttk, messagebox
 import math
 
 from .config import OUT
+from .appearance import localize
 from .layout import wrapped_label, notice_button, set_indeterminate
 from .tracking import History, settings, run_scan, baseline, comparable_changes, technical_points, demo, NOTICE
 from .technical import scoped
@@ -23,6 +24,7 @@ class TrackingTab(ttk.Frame):
         super().__init__(parent, padding=10)
         self.app = app
         self.db = None
+        self.comparison = None
         self.stop = threading.Event()
         self.messages = queue.Queue()
         self.running = False
@@ -125,6 +127,8 @@ class TrackingTab(ttk.Frame):
         return not (self.running or self.app.busy or self.app.traffic_tab.busy or self.app.set_health_url.is_busy())
 
     def reset(self, profile=None):
+        if self.comparison and self.comparison.winfo_exists():
+            self.comparison.destroy()
         self.sample = False
         self.urls.delete("1.0", "end")
         self.filter_label.set("")
@@ -358,7 +362,9 @@ class TrackingTab(ttk.Frame):
         if len(times) < 2:
             messagebox.showinfo(title, tr("İki farklı geçerli tarama zamanı gerekli."), parent=self)
             return
-        window = tk.Toplevel(self)
+        if self.comparison and self.comparison.winfo_exists():
+            self.comparison.destroy()
+        self.comparison = window = tk.Toplevel(self)
         window.title(title)
         window.transient(self.winfo_toplevel())
         window.geometry(f"{min(840, self.winfo_screenwidth()-40)}x{min(640, self.winfo_screenheight()-100)}")
@@ -368,7 +374,7 @@ class TrackingTab(ttk.Frame):
         controls.pack(fill="x")
         before, after = [ttk.Combobox(controls, state="readonly", width=25) for _ in range(2)]
         for label, combo in (("Önce", before), ("Sonra", after)):
-            ttk.Label(controls, text=tr(label) + " UTC").pack(side="left", padx=4)
+            ttk.Label(controls, text=label).pack(side="left", padx=4)
             combo.pack(side="left", fill="x", expand=True)
         before.configure(values=times[:-1])
         before.current(len(times)-2)
@@ -399,16 +405,20 @@ class TrackingTab(ttk.Frame):
 
         actions = ttk.Frame(frame)
         actions.pack(side="bottom", fill="x")
-        ttk.Button(actions, text=tr("Kapat"), command=window.destroy).pack(side="right")
-        ttk.Button(actions, text=tr("Yerel Markdown kaydet"), command=save).pack(side="left")
+        ttk.Button(actions, text="Kapat", command=window.destroy).pack(side="right")
+        ttk.Button(actions, text="Yerel Markdown kaydet", command=save).pack(side="left")
         scroll = ttk.Scrollbar(frame, command=body.yview)
         scroll.pack(side="right", fill="y", pady=8)
         body.configure(yscrollcommand=scroll.set)
         body.pack(fill="both", expand=True, pady=8)
         for combo in (before, after):
             combo.bind("<<ComboboxSelected>>", render)
-        render()
-        window.grab_set()
+        def relocalize(language):
+            window.title(tr("Teknik karşılaştırma"))
+            render()
+
+        window._mv_relocalize = relocalize
+        localize(window, self.app.ui_preferences["language"])
 
     def draw(self):
         c = self.chart

@@ -1,0 +1,124 @@
+import json
+from pathlib import Path
+import sqlite3
+import tempfile
+import tkinter as tk
+from tkinter import ttk
+import unittest
+from unittest.mock import patch
+
+from analytics_tool.appearance import PALETTES, localize, translate, walk
+from analytics_tool.technical import Crawl
+from analytics_tool.technical_diff import evidence, report, save_report, timeline
+from analytics_tool.tracking import History, demo
+from analytics_tool.tracking_ui import TrackingTab
+
+
+def english(text):
+    return translate(text, "en")
+
+
+class TechnicalDiffTests(unittest.TestCase):
+    def setUp(self):
+        self.old, self.new, self.failed = demo()
+        self.url = self.old["url"]
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name)
+
+    def audit(self, body):
+        host = "https://pilot.example"
+        data = {host + "/robots.txt": (404, {}, b""),
+                self.url: (301, {"Location": "/new"}, b""),
+                host + "/new": (200, {"Content-Type": "text/html", "X-Robots-Tag": "none"}, body)}
+        crawl = Crawl(host, transport=data.__getitem__, delay=0)
+        result = crawl.audit(self.url, check_links=False)
+        self.assertEqual(crawl.calls, 3)
+        result["scanned"] = self.new["scanned"]
+        return result
+
+    def test_redirect_and_observed_empty(self):
+        row = self.audit(b'<html><title></title><h1>A <em>B</em></h1><meta name="description" content="D">'
+                         b'<meta name="robots" content="noindex"><link rel="canonical" href="/new"></html>')
+        old = dict(self.old, title="Home", chain=[(self.url, 200)])
+        text = report(row, old, english)
+        self.assertIn('Title · Changed\n"Home"  →  Empty', text)
+        self.assertIn('H1 · Unknown\nUnknown  →  "A B"', text)
+        self.assertIn("Final URL · Changed", text)
+        self.assertIn(self.url + " (301)", text)
+        self.assertIn("robots: noindex", text)
+        self.assertEqual(row["x_robots"], ("none",))
+        self.assertEqual(row["description"], ["D"])
+        self.assertEqual(row["canonical"], ("/new",))
+
+    def test_missing_html_error_and_http_only(self):
+        for body in (b"", b"<html><title>partial</title>", b"not html"):
+            self.assertFalse(self.audit(body)["html_checked"])
+        for row in (self.failed, dict(self.new, error="timeout"), dict(self.new, status=404),
+                    dict(self.new, html_checked=False)):
+            text = report(dict(self.old, title="A"), dict(row, title=""), english)
+            self.assertIn('Title · Unknown\n"A"  →  Unknown', text)
+        self.assertIn("HTTP · Changed\n200  →  404", report(self.old, dict(self.new, status=404), english))
+        empty = self.audit(b"<html></html>")
+        self.assertEqual(evidence(empty)["Kelime sayısı"], 0)
+        self.assertEqual(evidence(empty)["H1"], [])
+
+    def test_valid_distinct_instants_only(self):
+        invalid = [dict(self.old, scanned=value) for value in (None, "bad", "2025-01-01")]
+        same = dict(self.old, scanned="2026-11-08T12:00:00+03:00")
+        self.assertEqual(list(timeline(invalid + [self.new, same, self.old], self.url).values()), [self.new])
+        for other in (same, dict(self.new, url=self.url + "/")):
+            with self.assertRaises(ValueError):
+                report(self.old, other, english)
+
+    def test_legacy_sqlite_exact_profile_and_url(self):
+        path = self.folder / "tracking.sqlite3"
+        profile = {"_id": "first", "url": self.url}
+        raw = json.dumps(self.old)
+        with sqlite3.connect(path) as db:
+            db.execute("CREATE TABLE observations(id INTEGER PRIMARY KEY, profile TEXT, observed TEXT, url TEXT, payload TEXT)")
+            db.execute("INSERT INTO observations VALUES(1,?,?,?,?)", ("first", self.old["scanned"], self.url, raw))
+        db.close()
+        history = History(path)
+        history.add(profile, self.audit(b"<html><title>A</title></html>"))
+        history.add(dict(profile, _id="second"), self.failed)
+        history.add(profile, dict(self.failed, url=self.url + "?v=2"))
+        rows = History(path).observations(profile, self.url)
+        self.assertEqual(len(rows), 2)
+        self.assertIn('Title · Unknown\nUnknown  →  "A"', report(*rows, english))
+        with history.db() as db:
+            self.assertEqual(db.execute("SELECT payload FROM observations WHERE id=1").fetchone()[0], raw)
+
+    def test_local_markdown_is_inert_and_unique(self):
+        text = report(self.old, dict(self.new, title="<img src='https://pilot.example'>\n# heading"), english)
+        first = save_report(self.folder, text, False)
+        self.assertNotEqual(first, save_report(self.folder, text, False))
+        self.assertTrue(all(line.startswith("    ") for line in first.read_text(encoding="utf-8").splitlines()))
+
+    def test_sample_dialog_languages_and_profile_reset(self):
+        try:
+            app = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        self.addCleanup(app.destroy)
+        app.ui_preferences = {"language": "tr"}
+        app.tr = lambda text: translate(text, app.ui_preferences["language"])
+        app.palette = PALETTES["dark"]
+        tab = TrackingTab(app, app)
+        with patch.object(tab, "available", return_value=True), patch.object(tab, "database", side_effect=AssertionError):
+            tab.example()
+            tab.compare()
+        window = tab.comparison
+        self.assertIsNone(app.grab_current())
+        body = next(w for w in walk(window) if isinstance(w, tk.Text))
+        self.assertIn("Tarama başarısız", body.get("1.0", "end"))
+        self.assertEqual(body.cget("background"), app.palette["surface"])
+        before, after = [w for w in walk(window) if isinstance(w, ttk.Combobox)]
+        before.current(0)
+        app.ui_preferences["language"] = "en"
+        localize(window, "en")
+        after.current(0)
+        localize(window, "en")
+        self.assertIn("Title · Changed", body.get("1.0", "end"))
+        tab.reset()
+        self.assertFalse(window.winfo_exists())

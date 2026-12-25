@@ -179,6 +179,10 @@ python metrivue.py --adsense-demo
 
 ### Takip ve Geçmiş
 
+**Geçmiş grafikleri** içinde teknik URL serisini seçin. **Teknik karşılaştırma**
+ile aynı profil ve tam URL için iki UTC taramasını karşılaştırıp yerel Markdown
+kaydedebilirsiniz. Eski kayıtta bulunmayan değerler bilinmiyor olarak gösterilir.
+
 Site profili seçip **Takip** sekmesine geçin. Aynı hostta takip
 etmek istediğiniz tam URL'leri yazın veya Site Denetimi → Çoklu URL'deki seçili
 URL'leri **Çoklu URL seçimlerini ekle** ile ekleyin. **Şimdi tara** yerel bir gözlem kaydeder. **Planı etkinleştir**,
@@ -350,6 +354,10 @@ mutabakat, `PAGE_URL` canlı kontrolleri, Excel doğrulaması ve `main`
 birleştirmesi henüz tamamlanmamıştır. Rust sürümleri bu projeye alınmamıştır.
 
 ## English
+
+In History charts, select a technical URL series and choose **Compare scans**.
+Pick two UTC times for the same profile and exact URL. Save the comparison
+locally as Markdown. Missing historical fields stay unknown.
 
 Metrivue is an early desktop integration of the Python main versions of
 SiteHealth and GMetrics Desk.
