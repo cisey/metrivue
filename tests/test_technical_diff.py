@@ -10,7 +10,7 @@ from unittest.mock import patch
 from analytics_tool.appearance import PALETTES, localize, translate, walk
 from analytics_tool.technical import Crawl
 from analytics_tool.technical_diff import evidence, report, save_report, timeline
-from analytics_tool.tracking import History, demo
+from analytics_tool.tracking import History, changes, demo, technical_points
 from analytics_tool.tracking_ui import TrackingTab
 
 
@@ -53,7 +53,9 @@ class TechnicalDiffTests(unittest.TestCase):
 
     def test_missing_html_error_and_http_only(self):
         for body in (b"", b"<html><title>partial</title>", b"not html"):
-            self.assertFalse(self.audit(body)["html_checked"])
+            row = self.audit(body)
+            self.assertFalse(row["html_complete"])
+            self.assertEqual(changes(self.old, row)[0][0], "Bilinmiyor")
         for row in (self.failed, dict(self.new, error="timeout"), dict(self.new, status=404),
                     dict(self.new, html_checked=False)):
             text = report(dict(self.old, title="A"), dict(row, title=""), english)
@@ -62,6 +64,13 @@ class TechnicalDiffTests(unittest.TestCase):
         empty = self.audit(b"<html></html>")
         self.assertEqual(evidence(empty)["Kelime sayısı"], 0)
         self.assertEqual(evidence(empty)["H1"], [])
+
+    def test_optional_html_tags_do_not_hide_existing_findings(self):
+        row = self.audit(b"<!doctype html><title>A</title><h1>A</h1>")
+        self.assertIsNotNone(technical_points([row])[0][1])
+        self.assertIsNone(evidence(row)["Meta description"])
+        row = self.audit(b"<!doctype html><title>A</title><body><h1>A</h1></body>")
+        self.assertEqual(evidence(row)["Title"], "A")
 
     def test_valid_distinct_instants_only(self):
         invalid = [dict(self.old, scanned=value) for value in (None, "bad", "2025-01-01")]

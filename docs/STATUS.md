@@ -2,8 +2,8 @@
 
 Takip geçmişinde iki UTC kaydının teknik karşılaştırması ve yerel Markdown
 çıktısı eklendi. Yeni gözlemler mevcut JSON içinde başlıkları, meta verileri,
-canonical, robots ve kelime sayısını saklar. Açılış ve kapanış HTML etiketleri
-doğrulanamayan yanıtlarda alanlar bilinmiyor kalır. Eski kayıtlar korunur.
+canonical, robots ve kelime sayısını saklar. Karşılaştırma, HTML alanları için
+belge sonu işareti arar. Eski kayıtlar korunur.
 
 Tek koşuda SiteHealth 17/17, uygulama 178/179 geçti (altı yeni test dahil).
 Paket manifesti ve özetler doğrulandı. İzole paket alt süreci geçici Tkinter

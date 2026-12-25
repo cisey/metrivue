@@ -26,6 +26,11 @@ HTML_FIELDS = (("title", "Title"), ("description", "Meta description"), ("h1", "
                ("words", "Kelime sayısı"))
 
 
+def verified_html(row):
+    return (row.get("status") == 200 and not row.get("error")
+            and row.get("html_checked") is True and row.get("html_complete", True))
+
+
 def evidence(row):
     status = row.get("status")
     chain = row.get("chain")
@@ -33,7 +38,7 @@ def evidence(row):
     if chain and status and not row.get("error") and chain[-1][1] == status:
         final = chain[-1][0]
     values = {"HTTP": status, "Son URL": final, "İstek zinciri": chain or None}
-    checked = status == 200 and not row.get("error") and row.get("html_checked") is True
+    checked = verified_html(row)
     for key, label in HTML_FIELDS:
         values[label] = row.get(key) if checked else None
     return values
@@ -48,7 +53,7 @@ def report(before, after, tr, sample=False):
         state = ""
         if row.get("error") or row.get("status") is None:
             state = " · " + tr("Tarama başarısız")
-        elif row["status"] != 200 or row.get("html_checked") is not True:
+        elif not verified_html(row):
             state = " · " + tr("HTML doğrulanamadı")
         lines.append(f"{tr(label)} UTC  {time}{state}")
 

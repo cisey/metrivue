@@ -98,7 +98,7 @@ class TrackingPage(Page):
         super().handle_endtag(tag)
         if tag == "h1":
             self.in_heading = False
-        if tag == "html":
+        if tag in ("body", "html"):
             self.complete = True
 
 
@@ -266,13 +266,15 @@ class Crawl:
             page = TrackingPage()
             page.feed(html)
             page.close()
-            # Be conservative about empty or truncated HTML in history.
-            html_checked = page.complete and any(tag == "html" for tag, *_ in page.tags)
+            # The parser can find issues without a closing document marker.
+            html_checked = bool(page.tags) and not (page.in_heading or page._in_title)
+            # Require a document boundary before interpreting absent values as empty.
+            evidence["html_complete"] = html_checked and page.complete
             signals = indexing_signals(page, headers)
-            if html_checked:
+            if evidence["html_complete"]:
                 descriptions = [attrs.get("content", "").strip() for tag, attrs, _, _ in page.tags
                                 if tag == "meta" and attrs.get("name", "").lower() == "description"]
-                evidence = dict(signals, title=page.title.strip(), description=descriptions,
+                evidence.update(signals, title=page.title.strip(), description=descriptions,
                                 h1=["".join(parts).strip() for parts in page.headings], words=page.words)
             if any(re.search(r"\b(?:noindex|none)\b", val, re.I) for val in signals["robots"]):
                 add(3, "Meta noindex sinyali")
