@@ -148,6 +148,9 @@ def approx_px(text, font_px):
     return round(total * font_px)
 
 
+MAX_CANONICAL_HOPS = 10
+
+
 def _length_note(chars, px, min_chars, max_chars, max_px):
     if chars == 0:
         return "Boş"
@@ -156,6 +159,21 @@ def _length_note(chars, px, min_chars, max_chars, max_px):
     if chars > max_chars or px > max_px:
         return "Uzun (danışma)"
     return "Uygun (danışma)"
+
+
+def _has_verified_links(row):
+    return verified_html(row) and isinstance(row.get("internal_links"), (list, tuple))
+
+
+def _resolve_redirect_target(node, redirect_edges):
+    visited = set()
+    cur = node
+    while cur in redirect_edges:
+        if cur in visited:
+            return None
+        visited.add(cur)
+        cur = redirect_edges[cur]
+    return cur
 
 
 def _canonical_target(row, final_url):
@@ -179,6 +197,8 @@ def _canonical_chain_status(row, final_url, obs_by_url):
         return "Canonical eksik"
     if len(canonicals) > 1:
         return "Birden çok canonical"
+    if not final_url:
+        return "Bilinmiyor"
     raw = canonicals[0]
     if not isinstance(raw, str) or not raw.strip():
         return "Geçersiz canonical URL"
@@ -186,27 +206,40 @@ def _canonical_chain_status(row, final_url, obs_by_url):
     target = exact_http_url(resolve(base, raw.strip()))
     if not target:
         return "Geçersiz canonical URL"
-    if final_url and urlsplit(final_url).scheme == "https" and urlsplit(target).scheme == "http":
+    if urlsplit(final_url).scheme == "https" and urlsplit(target).scheme == "http":
         return "HTTPS sayfada HTTP canonical"
     if target == final_url:
         return "Öz-canonical"
     if target not in obs_by_url:
         return "Farklı canonical (hedef taranmadı / bilinmiyor)"
-    t_row = obs_by_url[target]
-    if t_row.get("error") or t_row.get("status") is None:
-        return "Canonical hedefi erişilemedi (bilinmiyor)"
-    t_final = row_final_url(t_row)
-    if t_final and t_final != target:
-        return "Canonical → yönlendirme (zincir)"
-    if t_row["status"] >= 400:
-        return f"Canonical hedefi HTTP {t_row['status']}"
-    if verified_html(t_row):
-        t2 = _canonical_target(t_row, t_final or target)
-        if t2 and t2 != target:
-            if t2 == final_url:
-                return "Canonical döngüsü"
-            return "Canonical → başka canonical (zincir)"
-    return "Farklı canonical (hedef 200)"
+    visited = {final_url}
+    cur = target
+    hops = 1
+    while True:
+        t_row = obs_by_url[cur]
+        if t_row.get("error") or t_row.get("status") is None:
+            return "Canonical hedefi erişilemedi (bilinmiyor)" if hops == 1 else "Canonical zinciri hedefi erişilemedi (bilinmiyor)"
+        t_final = row_final_url(t_row)
+        if t_final is None:
+            return "Canonical hedefi bilinmiyor"
+        if t_final != cur:
+            return "Canonical → yönlendirme (zincir)"
+        if t_row["status"] != 200:
+            return f"Canonical hedefi HTTP {t_row['status']}"
+        if not verified_html(t_row) or "canonical" not in t_row:
+            return "Farklı canonical (hedef 200, canonical bilinmiyor)" if hops == 1 else "Canonical zinciri (hedef bilinmiyor)"
+        nxt = _canonical_target(t_row, t_final)
+        if nxt is None or nxt == cur:
+            return "Farklı canonical (hedef 200)" if hops == 1 else "Canonical → başka canonical (zincir)"
+        visited.add(cur)
+        if nxt in visited:
+            return "Canonical döngüsü"
+        if hops >= MAX_CANONICAL_HOPS:
+            return "Canonical zincir sınırı aşıldı"
+        if nxt not in obs_by_url:
+            return "Canonical zinciri (hedef taranmadı / bilinmiyor)"
+        cur = nxt
+        hops += 1
 
 
 def _https_chain_status(row):
@@ -240,6 +273,10 @@ def _root_nodes(start_node, redirect_edges):
         roots.add(cur)
         cur = redirect_edges.get(cur)
     return roots
+
+
+def _count_text(items, truncated):
+    return f"{len(items)}+" if truncated else str(len(items))
 
 
 def analyze_observations(base_url, rows, sitemap_evidence=None):
@@ -322,31 +359,36 @@ def analyze_observations(base_url, rows, sitemap_evidence=None):
             duplicates.append({"kind": kind, "count": len(chosen), "value": display_val, "urls": sorted(chosen)})
 
     # (2) Internal link graph, unique inlinks, reachable depth (0-1 BFS), orphan candidates.
+    redirect_edges = {}
+    for url, row in sorted(obs_by_url.items()):
+        final = row_final_url(row)
+        if final and final != url and start_node and scoped(start_node, final):
+            redirect_edges[url] = final
+
     outlinks = {}
     inlink_sources = {}
-    redirect_edges = {}
-    verified_link_count = 0
+    verified_link_sources = set()
     missing_link_evidence = 0
     truncated_links_count = 0
     all_internal_targets = set()
 
     for url, row in sorted(obs_by_url.items()):
+        if not _has_verified_links(row):
+            is_clean_redirect = (
+                not row.get("error")
+                and url in redirect_edges
+                and row.get("status") in REDIRECTS
+            )
+            if not is_clean_redirect:
+                missing_link_evidence += 1
+            continue
         final = row_final_url(row)
-        if final and final != url and start_node and scoped(start_node, final):
-            redirect_edges[url] = final
-        if not verified_html(row):
-            missing_link_evidence += 1
-            continue
-        raw_links = row.get("internal_links")
-        if not isinstance(raw_links, (list, tuple)):
-            missing_link_evidence += 1
-            continue
-        verified_link_count += 1
+        src = final or url
+        verified_link_sources.add(src)
         if row.get("internal_links_truncated"):
             truncated_links_count += 1
-        src = final or url
         dst_set = outlinks.setdefault(src, set())
-        for raw_dst in raw_links:
+        for raw_dst in row["internal_links"]:
             if not isinstance(raw_dst, str) or not start_node or not scoped(start_node, raw_dst):
                 continue
             dst = exact_http_url(raw_dst)
@@ -356,8 +398,23 @@ def analyze_observations(base_url, rows, sitemap_evidence=None):
             all_internal_targets.add(dst)
             if dst != src:
                 inlink_sources.setdefault(dst, set()).add(src)
+            resolved_dst = _resolve_redirect_target(dst, redirect_edges)
+            if resolved_dst and resolved_dst != dst and resolved_dst != src:
+                inlink_sources.setdefault(resolved_dst, set()).add(src)
 
-    depth_known = bool(start_node and start_node in obs_by_url)
+    start_row = obs_by_url.get(start_node) if start_node else None
+    resolved_start = _resolve_redirect_target(start_node, redirect_edges) if start_node else None
+    depth_known = bool(
+        (start_row is not None and _has_verified_links(start_row))
+        or (
+            start_row is not None
+            and not start_row.get("error")
+            and resolved_start
+            and resolved_start != start_node
+            and resolved_start in obs_by_url
+            and _has_verified_links(obs_by_url[resolved_start])
+        )
+    )
     depths = {}
     if depth_known:
         depths[start_node] = 0
@@ -374,6 +431,12 @@ def analyze_observations(base_url, rows, sitemap_evidence=None):
                     depths[nxt] = d + 1
                     queue.append(nxt)
 
+    verified_link_count = len(verified_link_sources)
+    zero_inlinks_reliable = (
+        verified_link_count >= 2
+        and missing_link_evidence == 0
+        and truncated_links_count == 0
+    )
     root_set = _root_nodes(start_node, redirect_edges)
     unscanned_sitemap = [u for u in sitemap_urls if u not in obs_by_url]
     unscanned_targets = sorted(u for u in all_internal_targets if u not in obs_by_url)
@@ -390,32 +453,33 @@ def analyze_observations(base_url, rows, sitemap_evidence=None):
     orphan_candidates = []
     for node in graph_nodes:
         in_sitemap = (node in sitemap_set) if sitemap_valid else None
-        unique_inlinks = len(inlink_sources.get(node, ())) if verified_link_count > 0 else None
+        raw_inlinks = len(inlink_sources.get(node, ()))
+        unique_inlinks = raw_inlinks if (raw_inlinks > 0 or zero_inlinks_reliable) else None
         depth = depths.get(node) if depth_known else None
         is_redirect = node in redirect_edges
         is_root = node in root_set
         scanned = node in obs_by_url
         status = obs_by_url[node].get("status") if scanned else None
         orphan = bool(
-            verified_link_count > 0
+            scanned
+            and status == 200
             and unique_inlinks == 0
             and not is_root
             and not is_redirect
-            and (in_sitemap is True or (scanned and status == 200))
         )
-        if orphan:
+        if not scanned:
+            note = "Taranmadı"
+        elif orphan:
             note = "Yetim adayı (kısmi kapsam)"
             orphan_candidates.append(node)
-        elif not scanned:
-            note = "Taranmadı"
         elif is_root:
             note = "Başlangıç"
         elif is_redirect:
             note = "Yönlendirme"
-        elif verified_link_count == 0:
-            note = "Bilinmiyor"
+        elif unique_inlinks is not None and unique_inlinks > 0:
+            note = "Bağlantılı"
         else:
-            note = "Bağlantılı" if unique_inlinks > 0 else "Bilinmiyor"
+            note = "Bilinmiyor"
         link_graph.append({
             "url": node,
             "inlinks": unique_inlinks,
@@ -453,8 +517,10 @@ def analyze_observations(base_url, rows, sitemap_evidence=None):
 
         if html_ok and isinstance(row.get("meta_refresh"), (list, tuple)):
             meta_refresh = [sanitize_line(item, 240) for item in row["meta_refresh"] if isinstance(item, str)]
+            meta_refresh_truncated = bool(row.get("meta_refresh_truncated"))
         else:
             meta_refresh = None
+            meta_refresh_truncated = False
 
         if html_ok and isinstance(row.get("http_links"), (list, tuple)):
             http_links = [u for u in row["http_links"] if isinstance(u, str)]
@@ -490,9 +556,10 @@ def analyze_observations(base_url, rows, sitemap_evidence=None):
         if (isinstance(raw_jsonld, Mapping)
                 and _is_int(raw_jsonld.get("valid")) and raw_jsonld["valid"] >= 0
                 and _is_int(raw_jsonld.get("invalid")) and raw_jsonld["invalid"] >= 0
-                and _is_int(raw_jsonld.get("truncated")) and raw_jsonld["truncated"] >= 0):
+                and _is_int(raw_jsonld.get("truncated")) and raw_jsonld["truncated"] >= 0
+                and isinstance(raw_jsonld.get("types"), (list, tuple))):
             j_valid, j_invalid, j_trunc = raw_jsonld["valid"], raw_jsonld["invalid"], raw_jsonld["truncated"]
-            j_types = [sanitize_line(t, 80) for t in raw_jsonld.get("types", ()) if isinstance(t, str)]
+            j_types = [sanitize_line(t, 80) for t in raw_jsonld["types"] if isinstance(t, str)]
             if j_invalid > 0 or j_trunc > 0:
                 j_status = "Uyarı (bozuk/sınır aşımı)"
             elif j_valid == 0:
@@ -522,16 +589,27 @@ def analyze_observations(base_url, rows, sitemap_evidence=None):
                 for k, v in raw_og.items()
                 if isinstance(k, str) and isinstance(v, str)
             }
+            og_truncated = bool(row.get("open_graph_truncated"))
+            og_core_checked = bool(row.get("open_graph_core_checked"))
             missing_core = [k for k in CORE_OG_KEYS if not clean_og.get(k, "").strip()]
-            if not clean_og:
+            count_label = f"{len(clean_og)}+" if og_truncated else str(len(clean_og))
+            if og_truncated and not og_core_checked and missing_core:
+                missing_core = None
+                og_status = f"OG sınır aşıldı ({count_label})"
+            elif not clean_og:
                 og_status = "Gözlenmedi (0)"
             elif not missing_core:
-                og_status = f"Temel OG mevcut ({len(clean_og)})"
+                og_status = f"Temel OG mevcut ({count_label})"
             else:
-                og_status = f"Eksik temel OG ({len(clean_og)})"
-            og_info = {"tags": clean_og, "missing_core": missing_core, "status": og_status}
+                og_status = f"Eksik temel OG ({count_label})"
+            og_info = {
+                "tags": clean_og,
+                "missing_core": missing_core,
+                "status": og_status,
+                "truncated": og_truncated,
+            }
         else:
-            og_info = {"tags": None, "missing_core": None, "status": "Bilinmiyor"}
+            og_info = {"tags": None, "missing_core": None, "status": "Bilinmiyor", "truncated": False}
 
         pages.append({
             "url": url,
@@ -545,6 +623,7 @@ def analyze_observations(base_url, rows, sitemap_evidence=None):
             "desc_px": desc_px,
             "desc_note": desc_note,
             "meta_refresh": meta_refresh,
+            "meta_refresh_truncated": meta_refresh_truncated,
             "http_links": http_links,
             "http_links_truncated": http_links_truncated,
             "mixed_subresources": mixed,
@@ -597,6 +676,14 @@ def sample_sitemap_evidence():
 def format_report(analysis, tr, sample=False):
     """Build a sanitized plain-text report suitable for inert Markdown export."""
     sc = analysis["scope"]
+    has_truncation = any(
+        p.get("meta_refresh_truncated")
+        or p.get("http_links_truncated")
+        or p.get("mixed_truncated")
+        or p["open_graph"].get("truncated")
+        or bool(p["jsonld"]["truncated"])
+        for p in analysis["pages"]
+    )
     lines = [
         tr("TEMSİLİ") + " · " + tr("Toplu SEO denetimi") if sample else tr("Toplu SEO denetimi"),
         f"{tr('Kapsam')}: {sanitize_line(analysis['base'], 200)}",
@@ -605,6 +692,8 @@ def format_report(analysis, tr, sample=False):
     ]
     if sc["partial_scope"]:
         lines.append(tr("Kısmi kapsam: bağlantılar, derinlik ve yetim adayları kesin değildir."))
+    if has_truncation:
+        lines.append(tr("Sınır aşıldı; tam sayı bilinmiyor."))
     for adv in analysis["advisories"]:
         lines.append(tr(adv))
 
@@ -636,9 +725,9 @@ def format_report(analysis, tr, sample=False):
     for p in analysis["pages"]:
         t_txt = "—" if p["title_chars"] is None else f"{p['title_chars']}/{p['title_px']}px ({tr(p['title_note'])})"
         d_txt = "—" if p["desc_chars"] is None else f"{p['desc_chars']}/{p['desc_px']}px ({tr(p['desc_note'])})"
-        mr = "—" if p["meta_refresh"] is None else str(len(p["meta_refresh"]))
-        hl = "—" if p["http_links"] is None else str(len(p["http_links"]))
-        mx = tr(p["mixed_note"]) if p["mixed_subresources"] is None else str(len(p["mixed_subresources"]))
+        mr = "—" if p["meta_refresh"] is None else _count_text(p["meta_refresh"], p.get("meta_refresh_truncated"))
+        hl = "—" if p["http_links"] is None else _count_text(p["http_links"], p.get("http_links_truncated"))
+        mx = tr(p["mixed_note"]) if p["mixed_subresources"] is None else _count_text(p["mixed_subresources"], p.get("mixed_truncated"))
         lines.append(
             f"{sanitize_line(p['url'], 200)} | Title={t_txt} | Meta={d_txt} | refresh={mr} | "
             f"HTTP_link={hl} | mixed={mx} | HTTPS={tr(p['https_chain'])} | Canonical={tr(p['canonical_chain'])}"
@@ -653,7 +742,7 @@ def format_report(analysis, tr, sample=False):
         og_miss = "—" if og["missing_core"] is None else (", ".join(og["missing_core"]) or "—")
         lines.append(
             f"{sanitize_line(p['url'], 200)} | JSON-LD={tr(j['status'])} [{j_types}] | "
-            f"OG={tr(og['status'])} [eksik: {og_miss}]"
+            f"OG={tr(og['status'])} [{tr('Eksik OG')}: {og_miss}]"
         )
     return "\n".join(lines)
 

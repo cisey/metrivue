@@ -25,6 +25,7 @@ MAX_JSONLD_NODES = 2000
 MAX_JSONLD_DEPTH = 8
 MAX_JSONLD_TYPES = 50
 MAX_OG_TAGS = 20
+CORE_OG_KEYS = ("og:title", "og:description", "og:image", "og:url")
 MAX_META_REFRESH = 5
 REDIRECTS = {301, 302, 303, 307, 308}
 NOTICE = ("Yalnız seçili host; dış bağlantılar ve JavaScript taranmaz. robots.txt tarayıcı kuralları "
@@ -98,13 +99,37 @@ def safe_base_url(final_url, tags):
 
 
 def _srcset_urls(raw):
+    """Linear WHATWG-style srcset candidate URL parser preserving internal commas."""
     if not isinstance(raw, str) or not raw.strip():
         return []
     urls = []
-    for part in re.split(r",\s+|,(?=(?:https?:|//))", raw.strip()):
-        token = part.strip().split(None, 1)
-        if token:
-            urls.append(token[0])
+    n = len(raw)
+    pos = 0
+    while pos < n:
+        while pos < n and raw[pos] in " \t\n\r\f,":
+            pos += 1
+        if pos >= n:
+            break
+        start = pos
+        while pos < n and raw[pos] not in " \t\n\r\f":
+            pos += 1
+        token = raw[start:pos]
+        if token.endswith(","):
+            candidate = token.rstrip(",")
+            if candidate:
+                urls.append(candidate)
+            continue
+        urls.append(token)
+        paren_depth = 0
+        while pos < n:
+            ch = raw[pos]
+            pos += 1
+            if ch == "(":
+                paren_depth += 1
+            elif ch == ")" and paren_depth:
+                paren_depth -= 1
+            elif ch == "," and paren_depth == 0:
+                break
     return urls
 
 
@@ -132,11 +157,7 @@ def _extract_jsonld(blocks, overflow_count):
         except (ValueError, RecursionError):
             invalid += 1
             continue
-        if isinstance(parsed, dict):
-            valid += 1
-        elif isinstance(parsed, list) and any(isinstance(item, dict) for item in parsed):
-            valid += 1
-        else:
+        if not (isinstance(parsed, dict) or (isinstance(parsed, list) and any(isinstance(item, dict) for item in parsed))):
             invalid += 1
             continue
         stack = [(parsed, 0)]
@@ -152,14 +173,20 @@ def _extract_jsonld(blocks, overflow_count):
                 raw_type = node.get("@type")
                 if isinstance(raw_type, str):
                     cleaned = _sanitize_short(raw_type, 80)
-                    if cleaned and len(types) < MAX_JSONLD_TYPES:
-                        types.add(cleaned)
+                    if cleaned and cleaned not in types:
+                        if len(types) < MAX_JSONLD_TYPES:
+                            types.add(cleaned)
+                        else:
+                            hit_limit = True
                 elif isinstance(raw_type, list):
                     for item in raw_type:
                         if isinstance(item, str):
                             cleaned = _sanitize_short(item, 80)
-                            if cleaned and len(types) < MAX_JSONLD_TYPES:
-                                types.add(cleaned)
+                            if cleaned and cleaned not in types:
+                                if len(types) < MAX_JSONLD_TYPES:
+                                    types.add(cleaned)
+                                else:
+                                    hit_limit = True
                 for val in node.values():
                     if isinstance(val, (dict, list)):
                         stack.append((val, depth + 1))
@@ -169,6 +196,8 @@ def _extract_jsonld(blocks, overflow_count):
                         stack.append((item, depth + 1))
         if hit_limit:
             truncated += 1
+        else:
+            valid += 1
     return {
         "valid": valid,
         "invalid": invalid,
@@ -178,7 +207,9 @@ def _extract_jsonld(blocks, overflow_count):
 
 
 def _extract_open_graph(tags):
-    out = {}
+    core = {}
+    extra = {}
+    truncated = False
     for tag, attrs, _, _ in tags:
         if tag != "meta":
             continue
@@ -186,14 +217,19 @@ def _extract_open_graph(tags):
         if not prop.startswith("og:") or len(prop) > 64:
             continue
         val = _sanitize_short(attrs.get("content", ""), 240)
-        if prop in out:
-            if not out[prop] and val:
-                out[prop] = val
+        if prop in CORE_OG_KEYS:
+            if prop not in core or (not core[prop] and val):
+                core[prop] = val
             continue
-        if len(out) >= MAX_OG_TAGS:
+        if prop in extra:
+            if not extra[prop] and val:
+                extra[prop] = val
             continue
-        out[prop] = val
-    return out
+        if len(extra) >= MAX_OG_TAGS:
+            truncated = True
+            continue
+        extra[prop] = val
+    return {**core, **extra}, truncated
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -234,6 +270,7 @@ class TrackingPage(Page):
         self._jsonld_buf = []
         self._jsonld_bytes = 0
         self._jsonld_oversized = False
+        self._jsonld_discard = False
         self._jsonld_blocks = []
         self._jsonld_overflow = 0
 
@@ -249,13 +286,16 @@ class TrackingPage(Page):
         if tag == "script" and not self._in_jsonld:
             a = {k.lower(): (v or "") for k, v in attrs}
             if a.get("type", "").split(";", 1)[0].strip().lower() == "application/ld+json":
+                self._in_jsonld = True
+                self._jsonld_buf = []
+                self._jsonld_bytes = 0
                 if len(self._jsonld_blocks) >= MAX_JSONLD_BLOCKS:
                     self._jsonld_overflow += 1
+                    self._jsonld_oversized = True
+                    self._jsonld_discard = True
                 else:
-                    self._in_jsonld = True
-                    self._jsonld_buf = []
-                    self._jsonld_bytes = 0
                     self._jsonld_oversized = False
+                    self._jsonld_discard = False
 
     def handle_data(self, data):
         if self.template_depth:
@@ -284,8 +324,10 @@ class TrackingPage(Page):
                 self.template_depth -= 1
             return
         if tag == "script" and self._in_jsonld:
-            self._jsonld_blocks.append(("".join(self._jsonld_buf), self._jsonld_oversized))
+            if not self._jsonld_discard:
+                self._jsonld_blocks.append(("".join(self._jsonld_buf), self._jsonld_oversized))
             self._in_jsonld = False
+            self._jsonld_discard = False
             self._jsonld_buf = []
         super().handle_endtag(tag)
         if tag == "h1" and not self._skip:
@@ -539,11 +581,14 @@ class Crawl:
                                         mixed_seen[pair] = None
                                     else:
                                         mixed_truncated = True
-                meta_refresh = [
+                all_refresh = [
                     _sanitize_short(attrs.get("content", ""), 240)
                     for tag, attrs, _, _ in diff.tags
                     if tag == "meta" and attrs.get("http-equiv", "").strip().lower() == "refresh"
-                ][:MAX_META_REFRESH]
+                ]
+                meta_refresh = all_refresh[:MAX_META_REFRESH]
+                meta_refresh_truncated = len(all_refresh) > MAX_META_REFRESH
+                og_tags, og_truncated = _extract_open_graph(diff.tags)
                 evidence.update(
                     robots=diff_signals["robots"],
                     canonical=diff_signals["canonical"],
@@ -560,8 +605,11 @@ class Crawl:
                     mixed_subresources=[[t, u] for t, u in mixed_seen],
                     mixed_subresources_truncated=mixed_truncated,
                     meta_refresh=meta_refresh,
+                    meta_refresh_truncated=meta_refresh_truncated,
                     jsonld=_extract_jsonld(diff._jsonld_blocks, diff._jsonld_overflow),
-                    open_graph=_extract_open_graph(diff.tags),
+                    open_graph=og_tags,
+                    open_graph_truncated=og_truncated,
+                    open_graph_core_checked=True,
                 )
             if any(re.search(r"\b(?:noindex|none)\b", val, re.I) for val in signals["robots"]):
                 add(3, "Meta noindex sinyali")

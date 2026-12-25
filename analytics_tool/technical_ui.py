@@ -106,12 +106,21 @@ class BulkSeoWindow(tk.Toplevel):
         self.title(title)
 
         sc = self.analysis["scope"]
+        has_truncation = any(
+            p.get("meta_refresh_truncated")
+            or p.get("http_links_truncated")
+            or p.get("mixed_truncated")
+            or p["open_graph"].get("truncated")
+            or bool(p["jsonld"]["truncated"])
+            for p in self.analysis["pages"]
+        )
         summary_lines = [
             (tr("TEMSİLİ") + " · " if self.sample else "")
             + f"{tr('Kapsam')}: {self.analysis['base']} · {tr('Taranan URL')}: {sc['scanned']} · "
             + f"{tr('Doğrulanmış HTML')}: {sc['verified_html']} · {tr('Sitemap')}: {sc['sitemap_count']} "
             + f"({tr('Tam') if sc['sitemap_complete'] else tr('Eksik')})",
             (tr("Kısmi kapsam: bağlantılar, derinlik ve yetim adayları kesin değildir.") + " " if sc["partial_scope"] else "")
+            + (tr("Sınır aşıldı; tam sayı bilinmiyor.") + " " if has_truncation else "")
             + tr(bulk_seo.PX_ADVISORY),
             tr(bulk_seo.STRUCTURED_ADVISORY),
         ]
@@ -152,9 +161,9 @@ class BulkSeoWindow(tk.Toplevel):
         for idx, p in enumerate(self.analysis["pages"]):
             t_col = "—" if p["title_chars"] is None else f"{p['title_chars']} / {p['title_px']}px"
             d_col = "—" if p["desc_chars"] is None else f"{p['desc_chars']} / {p['desc_px']}px"
-            mr_col = "—" if p["meta_refresh"] is None else str(len(p["meta_refresh"]))
-            hl_col = "—" if p["http_links"] is None else str(len(p["http_links"]))
-            mx_col = tr(p["mixed_note"]) if p["mixed_subresources"] is None else str(len(p["mixed_subresources"]))
+            mr_col = "—" if p["meta_refresh"] is None else (f"{len(p['meta_refresh'])}+" if p.get("meta_refresh_truncated") else str(len(p["meta_refresh"])))
+            hl_col = "—" if p["http_links"] is None else (f"{len(p['http_links'])}+" if p.get("http_links_truncated") else str(len(p["http_links"])))
+            mx_col = tr(p["mixed_note"]) if p["mixed_subresources"] is None else (f"{len(p['mixed_subresources'])}+" if p.get("mixed_truncated") else str(len(p["mixed_subresources"])))
             hc_col = f"{tr(p['https_chain'])} · {tr(p['canonical_chain'])}"
             iid = meta_tree.insert(
                 "", "end", iid=f"meta_{idx}",
@@ -165,6 +174,8 @@ class BulkSeoWindow(tk.Toplevel):
                 f"Title: {t_col} ({tr(p['title_note'])}) | Meta: {d_col} ({tr(p['desc_note'])})",
                 f"HTTPS: {tr(p['https_chain'])} | Canonical: {tr(p['canonical_chain'])}",
             ]
+            if p.get("meta_refresh_truncated") or p.get("http_links_truncated") or p.get("mixed_truncated"):
+                lines.append(tr("Sınır aşıldı; tam sayı bilinmiyor."))
             if p["meta_refresh"]:
                 lines.append("Meta refresh: " + " | ".join(p["meta_refresh"]))
             if p["http_links"]:

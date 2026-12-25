@@ -193,7 +193,8 @@ class BulkSeoTests(unittest.TestCase):
         self.assertIsNone(by_url[HOST + "/orphan"]["depth"])
         self.assertTrue(by_url[HOST + "/orphan"]["orphan_candidate"])
         self.assertEqual(by_url[HOST + "/orphan"]["status_note"], "Yetim adayı (kısmi kapsam)")
-        self.assertTrue(by_url[HOST + "/unscanned"]["orphan_candidate"])
+        self.assertFalse(by_url[HOST + "/unscanned"]["orphan_candidate"])
+        self.assertEqual(by_url[HOST + "/unscanned"]["status_note"], "Taranmadı")
         self.assertTrue(by_url[HOST + "/unscanned"]["in_sitemap"])
 
         # Without start node scanned, depth is unknown (None), never 0.
@@ -493,6 +494,255 @@ class BulkSeoTests(unittest.TestCase):
 
         tab.reset()
         self.assertFalse(window.winfo_exists())
+
+    def test_p1_redirect_inlinks_root_depth_and_incomplete_link_evidence(self):
+        # / -> /post -> 301 /post/ 200 (with self-link /post/ -> /post and collision / -> /post/)
+        # plus second verified source /other 200 and a synthetic redirect loop /r1 -> /r2 -> /r1.
+        pages = {
+            HOST + "/": _html_resp(
+                '<html><title>Home</title><body>'
+                f'<a href="{HOST}/post">P1</a>'
+                f'<a href="{HOST}/post/">P2</a>'
+                f'<a href="{HOST}/other">O</a>'
+                '</body></html>'
+            ),
+            HOST + "/post": (301, {"Location": "/post/"}, b""),
+            HOST + "/post/": _html_resp(f'<html><title>Post</title><body><a href="{HOST}/post">Self</a></body></html>'),
+            HOST + "/other": _html_resp('<html><title>Other</title><body><p>Leaf</p></body></html>'),
+            HOST + "/orphan": _html_resp('<html><title>Orphan</title><body><p>Alone</p></body></html>'),
+        }
+        rows_map, _ = _audit_map(pages)
+        rows = list(rows_map.values()) + [
+            {"url": HOST + "/r1", "status": 301, "chain": [(HOST + "/r1", 301), (HOST + "/r2", 200)],
+             "error": "", "html_checked": False, "html_complete": False, "issues": [], "links": []},
+            {"url": HOST + "/r2", "status": 301, "chain": [(HOST + "/r2", 301), (HOST + "/r1", 200)],
+             "error": "", "html_checked": False, "html_complete": False, "issues": [], "links": []},
+        ]
+        sitemap = {"base": HOST + "/", "urls": (HOST + "/post/", HOST + "/unscanned"), "complete": True}
+        analysis = bulk_seo.analyze_observations(HOST + "/", rows, sitemap_evidence=sitemap)
+        by_url = {n["url"]: n for n in analysis["link_graph"]}
+        self.assertEqual(by_url[HOST + "/post/"]["depth"], 1)
+        self.assertEqual(by_url[HOST + "/post/"]["inlinks"], 1)
+        self.assertFalse(by_url[HOST + "/post/"]["orphan_candidate"])
+        self.assertEqual(by_url[HOST + "/post/"]["status_note"], "Bağlantılı")
+        self.assertFalse(by_url[HOST + "/unscanned"]["orphan_candidate"])
+        self.assertEqual(by_url[HOST + "/unscanned"]["status_note"], "Taranmadı")
+
+        # Invalid/incomplete/legacy root -> depth_known=False and all depths None.
+        bad_roots = [
+            {"url": HOST + "/", "status": 500, "chain": [(HOST + "/", 500)], "error": "", "html_checked": False, "html_complete": False, "issues": [], "links": []},
+            {"url": HOST + "/", "status": 200, "chain": [(HOST + "/", 200)], "error": "timeout", "html_checked": False, "html_complete": False, "issues": [], "links": []},
+            {"url": HOST + "/", "status": 200, "chain": [(HOST + "/", 200)], "error": "", "html_checked": True, "html_complete": False, "issues": [], "links": []},
+            {"url": HOST + "/", "status": 200, "chain": [(HOST + "/", 200)], "error": "", "html_checked": True, "html_complete": True, "issues": [], "links": []},
+        ]
+        for bad_root in bad_roots:
+            with self.subTest(bad_root=bad_root):
+                res = bulk_seo.analyze_observations(HOST + "/", [bad_root, rows_map[HOST + "/post/"]])
+                self.assertFalse(res["scope"]["depth_known"])
+                self.assertTrue(all(n["depth"] is None for n in res["link_graph"]))
+
+        # Valid redirect root exception: / -> 301 -> /tr/ (200 verified HTML + internal_links -> /a).
+        redir_root_data = {
+            HOST + "/robots.txt": (404, {}, b""),
+            HOST + "/": (301, {"Location": "/tr/"}, b""),
+            HOST + "/tr/": _html_resp(f'<html><title>TR</title><body><a href="{HOST}/a">A</a></body></html>'),
+            HOST + "/a": _html_resp('<html><title>A</title><body><p>Page</p></body></html>'),
+        }
+        rr_crawl = Crawl(HOST + "/", delay=0, transport=redir_root_data.__getitem__)
+        rr_rows = [rr_crawl.audit(HOST + "/", check_links=False), rr_crawl.audit(HOST + "/a", check_links=False)]
+        rr_analysis = bulk_seo.analyze_observations(HOST + "/", rr_rows)
+        self.assertTrue(rr_analysis["scope"]["depth_known"])
+        rr_map = {n["url"]: n for n in rr_analysis["link_graph"]}
+        self.assertEqual(rr_map[HOST + "/"]["depth"], 0)
+        self.assertEqual(rr_map[HOST + "/a"]["depth"], 1)
+
+        # Single verified source: 0 inlink becomes None (unknown), never orphan.
+        single = bulk_seo.analyze_observations(HOST + "/", [rows_map[HOST + "/"]])
+        self.assertIsNone(single["link_graph"][0]["inlinks"])
+        self.assertFalse(single["link_graph"][0]["orphan_candidate"])
+
+        # Missing or truncated link evidence: keep positive inlinks, make 0 unknown (None), never orphan.
+        incomplete_rows = [
+            rows_map[HOST + "/"],
+            rows_map[HOST + "/post"],
+            rows_map[HOST + "/post/"],
+            rows_map[HOST + "/orphan"],
+            {"url": HOST + "/err", "status": 500, "chain": [(HOST + "/err", 500)], "error": "", "html_checked": False, "html_complete": False, "issues": [], "links": []},
+        ]
+        inc = bulk_seo.analyze_observations(HOST + "/", incomplete_rows)
+        inc_map = {n["url"]: n for n in inc["link_graph"]}
+        self.assertEqual(inc_map[HOST + "/post/"]["inlinks"], 1)
+        self.assertIsNone(inc_map[HOST + "/orphan"]["inlinks"])
+        self.assertFalse(inc_map[HOST + "/orphan"]["orphan_candidate"])
+
+        truncated_home = dict(rows_map[HOST + "/"], internal_links_truncated=True)
+        trunc = bulk_seo.analyze_observations(HOST + "/", [truncated_home, rows_map[HOST + "/post"], rows_map[HOST + "/post/"], rows_map[HOST + "/orphan"]])
+        trunc_map = {n["url"]: n for n in trunc["link_graph"]}
+        self.assertEqual(trunc_map[HOST + "/post/"]["inlinks"], 1)
+        self.assertIsNone(trunc_map[HOST + "/orphan"]["inlinks"])
+        self.assertFalse(trunc_map[HOST + "/orphan"]["orphan_candidate"])
+
+    def test_p2_og_core_priority_truncation_flags_and_jsonld_limits(self):
+        extra_og = "".join(f'<meta property="og:extra{i}" content="v{i}">' for i in range(21))
+        core_og = (
+            '<meta property="og:title" content="T">'
+            '<meta property="og:description" content="D">'
+            '<meta property="og:image" content="https://pilot.example/i.png">'
+            '<meta property="og:url" content="https://pilot.example/og">'
+        )
+        http_anchors = "".join(f'<a href="http://ext.example/l{i}">L{i}</a>' for i in range(205))
+        mixed_imgs = "".join(f'<img src="http://cdn.example/m{i}.png">' for i in range(205))
+        refreshes = "".join(f'<meta http-equiv="refresh" content="{i};url=/r{i}">' for i in range(7))
+        types_55 = ",".join(f'{{"@type":"Type{i}"}}' for i in range(55))
+        nested = '{"@type":"Thing"' + ',"child":{"@type":"Item"' * 10 + '}' * 10 + '}'
+
+        pages = {
+            HOST + "/og": _html_resp(f'<html><head>{extra_og}{core_og}</head><body></body></html>'),
+            HOST + "/limits": _html_resp(f'<html><head>{refreshes}</head><body>{http_anchors}{mixed_imgs}</body></html>'),
+            HOST + "/types55": _html_resp(f'<html><head><script type="application/ld+json">{{"@graph":[{types_55}]}}</script></head><body></body></html>'),
+            HOST + "/deep": _html_resp(f'<html><head><script type="application/ld+json">{nested}</script></head><body></body></html>'),
+        }
+        rows_map, _ = _audit_map(pages)
+        rows = list(rows_map.values()) + [
+            {
+                "url": HOST + "/legacy-og-trunc", "status": 200, "chain": [(HOST + "/legacy-og-trunc", 200)],
+                "error": "", "html_checked": True, "html_complete": True, "issues": [], "links": [],
+                "open_graph": {f"og:extra{i}": f"v{i}" for i in range(20)},
+                "open_graph_truncated": True,
+            },
+            {
+                "url": HOST + "/legacy-jsonld", "status": 200, "chain": [(HOST + "/legacy-jsonld", 200)],
+                "error": "", "html_checked": True, "html_complete": True, "issues": [], "links": [],
+            },
+        ]
+        analysis = bulk_seo.analyze_observations(HOST + "/", rows)
+        by_url = {p["url"]: p for p in analysis["pages"]}
+
+        og = by_url[HOST + "/og"]["open_graph"]
+        self.assertEqual(og["missing_core"], [])
+        self.assertTrue(og["truncated"])
+        self.assertEqual(og["status"], "Temel OG mevcut (24+)")
+
+        leg_og = by_url[HOST + "/legacy-og-trunc"]["open_graph"]
+        self.assertIsNone(leg_og["missing_core"])
+        self.assertEqual(leg_og["status"], "OG sınır aşıldı (20+)")
+
+        lim = by_url[HOST + "/limits"]
+        self.assertTrue(lim["http_links_truncated"])
+        self.assertTrue(lim["mixed_truncated"])
+        self.assertTrue(lim["meta_refresh_truncated"])
+
+        md = bulk_seo.format_report(analysis, lambda t: t)
+        self.assertIn("HTTP_link=200+", md)
+        self.assertIn("mixed=200+", md)
+        self.assertIn("refresh=5+", md)
+        self.assertIn("Sınır aşıldı; tam sayı bilinmiyor.", md)
+
+        t55 = by_url[HOST + "/types55"]["jsonld"]
+        self.assertEqual(len(t55["types"]), 50)
+        self.assertEqual(t55["truncated"], 1)
+        self.assertEqual(t55["valid"], 0)
+        self.assertEqual(t55["status"], "Uyarı (bozuk/sınır aşımı)")
+
+        deep = by_url[HOST + "/deep"]["jsonld"]
+        self.assertEqual(deep["valid"], 0)
+        self.assertGreaterEqual(deep["truncated"], 1)
+
+        leg_j = by_url[HOST + "/legacy-jsonld"]["jsonld"]
+        self.assertEqual(leg_j["status"], "Bilinmiyor")
+        self.assertIsNone(leg_j["types"])
+
+        try:
+            app = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        self.addCleanup(app.destroy)
+        app.ui_preferences = {"theme": "light", "language": "tr"}
+        app.palette = PALETTES["light"]
+        app.tr = lambda text: translate(text, "tr")
+        win = BulkSeoWindow(app, analysis)
+        win.update_idletasks()
+        limits_iid = next(i for i in win.trees["meta"].get_children() if win.trees["meta"].item(i, "values")[0] == HOST + "/limits")
+        vals = win.trees["meta"].item(limits_iid, "values")
+        self.assertEqual(vals[3], "5+")
+        self.assertEqual(vals[4], "200+")
+        self.assertEqual(vals[5], "200+")
+        self.assertIn("Sınır aşıldı; tam sayı bilinmiyor.", win.row_details[("meta", limits_iid)])
+        win.destroy()
+
+    def test_p3_canonical_http204_missing_final_and_bounded_cycles(self):
+        pages = {
+            HOST + "/to-204": _html_resp(f'<html><head><link rel="canonical" href="{HOST}/empty-204"></head><body></body></html>'),
+            HOST + "/empty-204": (204, {}, b""),
+            HOST + "/c1": _html_resp(f'<html><head><link rel="canonical" href="{HOST}/c2"></head><body></body></html>'),
+            HOST + "/c2": _html_resp(f'<html><head><link rel="canonical" href="{HOST}/c3"></head><body></body></html>'),
+            HOST + "/c3": _html_resp(f'<html><head><link rel="canonical" href="{HOST}/c1"></head><body></body></html>'),
+            HOST + "/lasso": _html_resp(f'<html><head><link rel="canonical" href="{HOST}/c2"></head><body></body></html>'),
+            HOST + "/lin1": _html_resp(f'<html><head><link rel="canonical" href="{HOST}/lin2"></head><body></body></html>'),
+            HOST + "/lin2": _html_resp(f'<html><head><link rel="canonical" href="{HOST}/dest"></head><body></body></html>'),
+            HOST + "/dest": _html_resp('<html><head></head><body>Dest</body></html>'),
+            HOST + "/tail1": _html_resp(f'<html><head><link rel="canonical" href="{HOST}/tail2"></head><body></body></html>'),
+            HOST + "/tail2": _html_resp(f'<html><head><link rel="canonical" href="{HOST}/unscanned"></head><body></body></html>'),
+        }
+        for idx in range(13):
+            nxt = HOST + f"/h{idx + 1}" if idx < 12 else HOST + "/dest"
+            pages[HOST + f"/h{idx}"] = _html_resp(f'<html><head><link rel="canonical" href="{nxt}"></head><body></body></html>')
+        rows_map, _ = _audit_map(pages)
+        rows = list(rows_map.values()) + [
+            {"url": HOST + "/no-final-rel", "status": 200, "chain": [], "error": "",
+             "html_checked": True, "html_complete": True, "canonical": ["/target"], "issues": [], "links": []},
+            {"url": HOST + "/no-final-abs", "status": 200, "chain": [], "error": "",
+             "html_checked": True, "html_complete": True, "canonical": [HOST + "/target"], "issues": [], "links": []},
+        ]
+        analysis = bulk_seo.analyze_observations(HOST + "/", rows)
+        by_url = {p["url"]: p for p in analysis["pages"]}
+
+        self.assertEqual(by_url[HOST + "/to-204"]["canonical_chain"], "Canonical hedefi HTTP 204")
+        self.assertEqual(by_url[HOST + "/no-final-rel"]["canonical_chain"], "Bilinmiyor")
+        self.assertEqual(by_url[HOST + "/no-final-abs"]["canonical_chain"], "Bilinmiyor")
+        self.assertEqual(by_url[HOST + "/c1"]["canonical_chain"], "Canonical döngüsü")
+        self.assertEqual(by_url[HOST + "/lasso"]["canonical_chain"], "Canonical döngüsü")
+        self.assertEqual(by_url[HOST + "/lin1"]["canonical_chain"], "Canonical → başka canonical (zincir)")
+        self.assertEqual(by_url[HOST + "/tail1"]["canonical_chain"], "Canonical zinciri (hedef taranmadı / bilinmiyor)")
+        self.assertEqual(by_url[HOST + "/h0"]["canonical_chain"], "Canonical zincir sınırı aşıldı")
+
+    def test_p4_srcset_parsing_unclosed_21st_jsonld_and_en_markdown(self):
+        blocks_20 = "".join('<script type="application/ld+json">{"@type":"WebPage"}</script>' for _ in range(20))
+        pages = {
+            HOST + "/s": _html_resp(
+                '<html><head><base href="http://cdn.example/"><title>Srcset</title></head>'
+                '<body>'
+                '<img srcset="/a.png 1x,/b.png 2x">'
+                '<img srcset="data:image/png;base64,iVBORw0KGgo=,abc 1x, https://cdn.example/w_100,h_100/x.jpg 2x, http://cdn.example/ok.png 3x">'
+                '</body></html>'
+            ),
+            HOST + "/unclosed21": _html_resp(
+                f'<html><head>{blocks_20}</head><body><p>Ok</p></body>'
+                '<script type="application/ld+json">{"@type":"Late"'
+            ),
+            HOST + "/og-en": _html_resp('<html><head><meta property="og:title" content="Title Only"></head><body></body></html>'),
+        }
+        rows_map, _ = _audit_map(pages)
+        mixed_set = {tuple(x) for x in rows_map[HOST + "/s"]["mixed_subresources"]}
+        self.assertEqual(
+            mixed_set,
+            {
+                ("img", "http://cdn.example/a.png"),
+                ("img", "http://cdn.example/b.png"),
+                ("img", "http://cdn.example/ok.png"),
+            },
+        )
+        self.assertFalse(rows_map[HOST + "/unclosed21"]["html_complete"])
+        self.assertNotIn("jsonld", rows_map[HOST + "/unclosed21"])
+
+        analysis = bulk_seo.analyze_observations(HOST + "/", rows_map.values())
+        by_url = {p["url"]: p for p in analysis["pages"]}
+        self.assertEqual(by_url[HOST + "/unclosed21"]["jsonld"]["status"], "Bilinmiyor")
+
+        en_md = bulk_seo.format_report(analysis, lambda t: translate(t, "en"))
+        self.assertNotIn("[eksik:", en_md)
+        self.assertIn("[Missing OG:", en_md)
+
 
 
 if __name__ == "__main__":

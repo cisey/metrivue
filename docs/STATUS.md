@@ -2,6 +2,13 @@
 
 ## 2026-12-25 — Paket 4: Ücretsiz yerel toplu SEO denetimi
 
+### PR #7 bağımsız denetim düzeltmeleri (P1–P4)
+- P1: yönlendirme son hedefi iç bağlantı kaynağı sayılır; kök hatalı/kısmi/eski kayıtta derinlik bilinmiyor; tek doğrulanmış kaynak veya eksik/kırpılmış kanıtta inlink bilinmiyor; taranmamış sitemap düğümü yetim değil ("Taranmadı").
+- P2: OG çekirdek etiketleri limitten bağımsız toplanır; HTTP bağlantı/karışık/refresh sınırında `200+`/`5+` ve belirsizlik notu; JSON-LD 50 tür sınırı, sınır aşan blok geçerli sayılmaz.
+- P3: canonical zinciri gerçek HTTP durumu, eksik son URL bilinmiyor, sınırlı (10) döngü tespiti.
+- P4: WHATWG srcset ayrıştırma; kapanmamış 21. JSON-LD bloğu html_complete=False; EN Markdown `Missing OG`.
+- Kanıt: düzeltme öncesi 5 test başarısız (8be6375); sonrası test_bulk_seo 12/12, birleşik 42/42 OK, Tk yerleşim LAYOUT_OK.
+
 Dal: `paket-4-yerel-seo` (taban: `pilot-onceligi` @ `2422dfe60a5cb214a524ff81ea95f4dd26d4ce40`,
 PR #6 birleştirilmiş durum). Mevcut teknik taramanın **aynı alınmış statik
 HTML'inden** ek ağ isteği, otomatik tekrar tarama, harici şema indirme veya
