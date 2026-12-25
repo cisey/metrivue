@@ -69,12 +69,14 @@ taraf proje kodu bu ilk sürüme eklenmemiştir.
   iki UTC teknik taramasını karşılaştırma, yerel güvenli Markdown çıktısı,
   `<template>` içi eski SEO denetiminin korunması ve eşdeğer boş değer
   normalizasyonu.
-- **Paket 3 — `paket-3-esik-uyarilari` (PR incelemesinde):** Mevcut haftalık
+- **Paket 3 — PR #6 (birleştirildi, `2422dfe`):** Mevcut haftalık
   raporlarda isteğe bağlı yerel düşüş eşik uyarıları ve tekrarsız teknik olay
-  geçmişi (`alert_rules`, `alert_events`); yeni ağ/API çağrısı ve arka plan
-  yoklaması yok.
-- **Rakip araştırması önerileri (kapsam onayı bekliyor):** Ahrefs, Screaming
-  Frog, Sitechecker ve Databox karşılaştırmasından çıkarılan eksik özellikler
-  onay verilmeden kodlanmayacaktır. Gerçek Windows ve canlı Google paneli
-  kabulü henüz tamamlanmadı.
+  geçmişi (`alert_rules`, `alert_events`); B1–B5 denetim düzeltmeleri dahil.
+- **Paket 4 — `paket-4-yerel-seo` (PR incelemesinde):** Ücretsiz yerel toplu
+  SEO denetimi (yinelenme adayları, iç bağlantı grafiği/derinlik/yetim adayı,
+  danışma amaçlı title/meta px ve meta refresh, HTTP link/karışık alt kaynak
+  ve HTTPS/canonical zinciri, sınırlandırılmış JSON-LD/OG kanıtı); ek ağ/API
+  çağrısı, tekrar tarama ve ücretli bağımlılık yok.
+- **Sonraki adım:** Paket 4 bağımsız denetimi ve gerçek Windows masaüstü /
+  canlı Google kabulü; diğer rakip araştırması önerileri ayrı onay bekliyor.
 
