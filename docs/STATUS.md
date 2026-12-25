@@ -46,6 +46,18 @@ bağımlılık, ücretli servis, Rust veya teknik tarama değişikliği yoktur.
   bağlantısı yüzünden Windows geçici klasör silme `WinError 32`, biri mevcut Tk
   `winfo_ismapped` ekran testi, biri dokunulmayan teknik HTML karşılaştırma
   testi (`test_technical_diff`, `html_complete` beklentisi) bu ortamda başarısız.
+- Bağımsız veri doğruluğu düzeltmesi: `format_target` artık `_fmt` kullanmıyor;
+  kabul edilen hedefler sabit ondalıkla (bilimsel gösterim yok) kayıpsız
+  serileştiriliyor. Sınırlar: en fazla 18 üs, 12 ondalık basamak ve 32 karakter;
+  aşırı küçük/uzun veya bağlam yuvarlamasına yol açacak değerler açıkça
+  reddediliyor. Sayım hedeflerinde küsurat reddedilir (`5.0` tam sayı kabul).
+  0.000000000001 ve 123456789012345678.123456789012 dahil SQLite round-trip
+  testleri eklendi. Haftalık pencere bizzat 840x650 TR/EN ve açık/koyu temada
+  örnek + gerçek yüklü dönemle yerleşim kontrolünden geçti (taşma yok); bu
+  sırada EN "1 notes" çoğulu ve yükleme sonrası hedef durum satırının eski
+  kalması dar biçimde düzeltildi. `tests/test_goals_markers.py` 13/13 OK.
+- Önceki 2 hata + 3 hatanın tabanda da olduğu doğrulandı: `git archive 3b9b2ae`
+  ile geçici kopyada aynı 5 test çalıştırıldı, aynı sonuç (2 FAIL, 3 ERROR).
 - Riskler/sınırlar: KPI değerlendirmesi Google'ın kendi hedef özelliği değildir;
   para birimi dönüşümü yapılmaz, hedef yalnız kaydedilen/yüklenen yerel birimle
   karşılaştırılır. Haftalık pencerede ayrı bir çizgi grafik olmadığından tarih

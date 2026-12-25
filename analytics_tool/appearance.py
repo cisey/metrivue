@@ -327,6 +327,9 @@ EN = {
         "Targets are local to this profile; no extra network requests.",
     "Hedef sıfır veya pozitif, sonlu bir sayı olmalı.":
         "Target must be a finite non-negative number.",
+    "Hedef çok büyük, çok küçük veya çok uzun.":
+        "Target is too large, too small, or too long.",
+    "Sayım hedefi tam sayı olmalı.": "Count target must be a whole number.",
     "Ortalama sıra hedefi en az 1 olmalı.": "Average position target must be at least 1.",
     "CTR hedefi %0 ile %100 arasında olmalı.": "CTR target must be between 0% and 100%.",
     "AdSense hedefi için güncel sonuçta bilinen para birimi gerekli.":
@@ -464,6 +467,13 @@ def translate(text, language):
     if saved_alerts:
         count = saved_alerts.group(1)
         return f"{count} new local alert recorded." if count == "1" else f"{count} new local alerts recorded."
+    counts = re.fullmatch(r"(\d+) (not|teknik olay)", text)
+    if counts:
+        number, word = counts.groups()
+        singular = number == "1"
+        if word == "not":
+            return f"{number} note" if singular else f"{number} notes"
+        return f"{number} technical event" if singular else f"{number} technical events"
     for pattern, template in (
         (r"Gözlendi \((\d+)\)", "Observed ({0})"),
         (r"Temel OG mevcut \((\d+\+?)\)", "Core OG present ({0})"),
@@ -472,8 +482,6 @@ def translate(text, language):
         (r"Doğrudan HTTPS \(([^)]+)\)", "Direct HTTPS ({0})"),
         (r"Yönlendirme zinciri \((\d+)\)", "Redirect chain ({0})"),
         (r"Canonical hedefi HTTP (\d+)", "Canonical target HTTP {0}"),
-        (r"(\d+) not\b", "{0} notes"),
-        (r"(\d+) teknik olay", "{0} technical events"),
         (r"Hata: (.+)", "Error: {0}"),
     ):
         match = re.fullmatch(pattern, text)

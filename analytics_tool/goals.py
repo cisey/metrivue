@@ -19,9 +19,15 @@ SYMBOLS = {"at_least": "≥", "at_most": "≤"}
 TARGET_ERROR = "Hedef sıfır veya pozitif, sonlu bir sayı olmalı."
 POSITION_ERROR = "Ortalama sıra hedefi en az 1 olmalı."
 CTR_ERROR = "CTR hedefi %0 ile %100 arasında olmalı."
+COUNT_ERROR = "Sayım hedefi tam sayı olmalı."
+LIMIT_ERROR = "Hedef çok büyük, çok küçük veya çok uzun."
 CURRENCY_ERROR = "AdSense hedefi için güncel sonuçta bilinen para birimi gerekli."
 CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 TEXT_RE = re.compile(r"^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)$")
+MAX_INTEGER_EXPONENT = 18
+MIN_DECIMAL_EXPONENT = -12
+MAX_FRACTION_DIGITS = 12
+MAX_TARGET_LENGTH = 32
 
 
 def _fmt(value):
@@ -39,10 +45,35 @@ def _fmt(value):
     return text or "0"
 
 
+def _canonical_fixed(value):
+    """Serialize an accepted target losslessly as a bounded fixed decimal string."""
+    if not value.is_finite() or value < 0:
+        raise ValueError(TARGET_ERROR)
+    if value.is_zero():
+        return "0"
+    if not (MIN_DECIMAL_EXPONENT <= value.adjusted() <= MAX_INTEGER_EXPONENT):
+        raise ValueError(LIMIT_ERROR)
+    text = format(value, "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    if not text or text == "-0":
+        text = "0"
+    fraction = text.partition(".")[2]
+    if len(text) > MAX_TARGET_LENGTH or len(fraction) > MAX_FRACTION_DIGITS:
+        raise ValueError(LIMIT_ERROR)
+    return text
+
+
 def format_target(value):
     if value is None:
         return ""
-    return _fmt(value)
+    if isinstance(value, bool):
+        raise ValueError(TARGET_ERROR)
+    try:
+        decimal = value if isinstance(value, Decimal) else Decimal(str(value))
+    except InvalidOperation as exc:
+        raise ValueError(TARGET_ERROR) from exc
+    return _canonical_fixed(decimal)
 
 
 def parse_target(raw):
@@ -55,6 +86,8 @@ def parse_target(raw):
         text = raw.strip()
         if not text:
             return None
+        if len(text) > MAX_TARGET_LENGTH:
+            raise ValueError(LIMIT_ERROR)
         if not TEXT_RE.fullmatch(text):
             raise ValueError(TARGET_ERROR)
         try:
@@ -68,9 +101,7 @@ def parse_target(raw):
             raise ValueError(TARGET_ERROR) from exc
     else:
         raise ValueError(TARGET_ERROR)
-    if not value.is_finite() or value < 0 or value.adjusted() > 18:
-        raise ValueError(TARGET_ERROR)
-    return value.normalize() if value != value.to_integral_value() else value.to_integral_value()
+    return Decimal(_canonical_fixed(value))
 
 
 def parse_goal(metric, raw_target, direction=None, currency=""):
@@ -85,6 +116,8 @@ def parse_goal(metric, raw_target, direction=None, currency=""):
         raise ValueError(TARGET_ERROR)
     if target is None:
         return None
+    if kind == "count" and "." in format_target(target):
+        raise ValueError(COUNT_ERROR)
     if kind == "position" and target < 1:
         raise ValueError(POSITION_ERROR)
     if kind == "percent" and target > 100:
@@ -117,6 +150,8 @@ def load_goals(rows):
             continue
         if direction not in DIRECTIONS:
             direction = spec[5]
+        if spec[4] == "count" and "." in format_target(target):
+            continue
         if spec[4] == "position" and target < 1:
             continue
         if spec[4] == "percent" and target > 100:
@@ -138,6 +173,17 @@ def _value_text(value, kind, currency=""):
     if kind == "currency":
         return _fmt(value) + (" " + currency if currency else " ?")
     return _fmt(value)
+
+
+def _target_text(value, kind, currency=""):
+    if value is None:
+        return "—"
+    text = format_target(value)
+    if kind == "percent":
+        return text + "%"
+    if kind == "currency":
+        return text + (" " + currency if currency else " ?")
+    return text
 
 
 def evaluate(profile, dates, results, saved, today=None):
@@ -190,7 +236,7 @@ def evaluate(profile, dates, results, saved, today=None):
                 target = None
             if target is not None:
                 row["target"] = target
-                row["target_text"] = _fmt(target) + " ?"
+                row["target_text"] = format_target(target) + " ?"
             row["status"] = "Para birimi bilinmiyor"
             continue
         try:
@@ -203,7 +249,7 @@ def evaluate(profile, dates, results, saved, today=None):
             continue
         target = parsed_goal["target"]
         row["target"] = target
-        row["target_text"] = _value_text(target, kind, parsed_goal["currency"])
+        row["target_text"] = _target_text(target, kind, parsed_goal["currency"])
         if not valid_dates:
             row["status"] = "Dönem tamamlanmadı veya geçersiz"
             continue
@@ -258,7 +304,7 @@ def evaluate(profile, dates, results, saved, today=None):
             continue
         row["current"] = new
         row["value_text"] = _value_text(new, kind, row["currency"])
-        row["target_text"] = _value_text(target, kind, row["currency"])
+        row["target_text"] = _target_text(target, kind, row["currency"])
         reached = new >= target if direction == "at_least" else new <= target
         row["reached"] = reached
         row["status"] = "Hedefe ulaşıldı" if reached else "Hedefe ulaşılmadı"

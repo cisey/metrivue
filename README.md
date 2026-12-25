@@ -230,7 +230,9 @@ Notlar yerel Takip geçmişinde kalır. Tarih çakışması nedensellik kanıtı
 **KPI hedefleri** sekmesinde profil bazlı, isteğe bağlı hedefler tanımlayın:
 GA4 oturum, GSC tıklama/gösterim/CTR/ortalama sıra ve AdSense tahmini gelir
 (yerel para birimiyle). Hedef yönü (≥ / ≤) ve dönem açıkça gösterilir; boş hedef
-kapalıdır, `0` gerçek sıfır hedefidir. Hedefe ulaşıldı yalnız eşit/tamamlanmış
+kapalıdır, `0` gerçek sıfır hedefidir. Sayım hedefleri tam sayıdır; kabul edilen
+hedefler sabit ondalıkla kayıpsız saklanır (en fazla 18 üs, 12 ondalık basamak
+ve 32 karakter; aşırı küçük/uzun girişler reddedilir). Hedefe ulaşıldı yalnız eşit/tamamlanmış
 dönemde, eşleşen kapsamda ve eksiksiz ölçümde raporlanır. Eksik değer, sıfır,
 kapsam dışı ve para birimi uyuşmazlığı ayrı durumlardır. Hedefler yalnız yerel
 SQLite geçmişinde tutulur; yeni ağ isteği yapılmaz. Temsili örnek hedefleri

@@ -12,7 +12,7 @@ from analytics_tool.appearance import translate
 from analytics_tool.local_transfer import transfer_local_data
 from analytics_tool.overview_ui import OverviewTab
 from analytics_tool.site_profiles import make_profile, persisted_profile
-from analytics_tool.tracking import History
+from analytics_tool.tracking import History, identity
 from analytics_tool.weekly_ui import WeeklyWindow
 
 
@@ -76,6 +76,66 @@ class GoalCoreTests(unittest.TestCase):
         goal = goals.parse_goal("adsense_earnings", "20", "at_most", "TRY")
         self.assertEqual(goal, {"target": Decimal("20"), "direction": "at_most", "currency": "TRY"})
         self.assertEqual(goals.parse_goal("gsc_position", "8")["direction"], "at_most")
+        for bad in ("1.5", "0.0001"):
+            with self.subTest(count_target=bad):
+                with self.assertRaises(ValueError) as error:
+                    goals.parse_goal("gsc_clicks", bad, "at_least", "")
+                self.assertEqual(str(error.exception), goals.COUNT_ERROR)
+        self.assertEqual(goals.parse_goal("gsc_clicks", "5.0", "at_least", "")["target"], Decimal("5"))
+        self.assertEqual(goals.parse_goal("gsc_ctr", "0,000001", "at_least", "")["target"],
+                         Decimal("0.000001"))
+
+    def test_target_lossless_fixed_serialization_bounds_and_roundtrip(self):
+        self.assertEqual(goals.format_target(None), "")
+        self.assertEqual(goals.format_target(Decimal("1E-7")), "0.0000001")
+        self.assertEqual(goals.format_target(Decimal("1E-12")), "0.000000000001")
+        self.assertEqual(goals.format_target(Decimal("200.50")), "200.5")
+        self.assertEqual(goals.parse_target("+5"), Decimal("5"))
+        self.assertEqual(goals.parse_target(",5"), Decimal("0.5"))
+        self.assertEqual(goals.parse_target("-0"), Decimal("0"))
+        accepted = (
+            "0",
+            "0.000000000001",
+            "0.0000001",
+            "1.25",
+            "200",
+            "9999999999999999999",
+            "123456789012345678.123456789012",
+        )
+        for raw in accepted:
+            with self.subTest(raw=raw):
+                parsed = goals.parse_target(raw)
+                text = goals.format_target(parsed)
+                self.assertNotIn("e", text.lower())
+                self.assertEqual(goals.parse_target(text), parsed)
+                self.assertLessEqual(len(text), goals.MAX_TARGET_LENGTH)
+        long_exact = Decimal("123456789012345678.123456789012")
+        self.assertEqual(goals.format_target(long_exact), "123456789012345678.123456789012")
+        self.assertEqual(goals.parse_target(goals.format_target(long_exact)), long_exact)
+
+        rejected = (
+            "0.0000000000001",        # too small exponent (< -12)
+            "1.0000000000001",        # > 12 fractional digits
+            "10000000000000000000",   # adjusted exponent 19
+            "0" * 33 + "1",           # too long raw input
+            "123456789012345678901234567890.12",
+        )
+        for raw in rejected:
+            with self.subTest(raw=raw):
+                with self.assertRaises(ValueError) as error:
+                    goals.parse_target(raw)
+                self.assertEqual(str(error.exception), goals.LIMIT_ERROR)
+        for raw in (Decimal("1E-13"), Decimal("1E+19"), float("1e-13"), 1e19):
+            with self.subTest(numeric=raw):
+                with self.assertRaises(ValueError) as error:
+                    goals.parse_target(raw)
+                self.assertEqual(str(error.exception), goals.LIMIT_ERROR)
+        with self.assertRaises(ValueError) as error:
+            goals.format_target(Decimal("1E-13"))
+        self.assertEqual(str(error.exception), goals.LIMIT_ERROR)
+        with self.assertRaises(ValueError):
+            goals.format_target(Decimal("1.0000000000001"))
+        self.assertEqual(goals.load_goals([("gsc_clicks", "1.5", "at_least", "")]), {})
 
     def test_profile_storage_opt_in_zero_and_removal(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -101,6 +161,42 @@ class GoalCoreTests(unittest.TestCase):
                                                ("gsc_clicks", "bad", "at_least", ""),
                                                ("gsc_clicks", "10", "bad", "")])["gsc_clicks"]["direction"],
                              "at_least")
+
+    def test_tiny_fixed_targets_survive_database_roundtrip(self):
+        accepted = (
+            ("gsc_ctr", "0.000000000001", "at_least", ""),
+            ("adsense_earnings", "0.0000001", "at_least", "TRY"),
+            ("adsense_earnings", "0.000000000001", "at_least", "TRY"),
+            ("gsc_position", "123456789012345678.123456789012", "at_most", ""),
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "tracking.sqlite3"
+            db = History(path)
+            for metric, raw, direction, currency in accepted:
+                with self.subTest(metric=metric, raw=raw):
+                    saved = db.save_kpi_goal(self.a, metric, raw, direction, currency)
+                    expected = goals.parse_target(raw)
+                    self.assertEqual(saved["target"], expected)
+                    reopened = History(path).kpi_goals(self.a)[metric]
+                    self.assertEqual(reopened["target"], expected)
+                    self.assertEqual(goals.format_target(reopened["target"]),
+                                     goals.format_target(expected))
+                    with db.db() as con:
+                        stored = con.execute(
+                            "SELECT target FROM kpi_goals WHERE profile=? AND metric=?",
+                            (identity(self.a), metric),
+                        ).fetchone()[0]
+                    self.assertNotIn("e", stored.lower())
+                    self.assertEqual(goals.parse_target(stored), expected)
+            with self.assertRaises(ValueError) as error:
+                db.save_kpi_goal(self.a, "gsc_ctr", "0.0000000000001", "at_least")
+            self.assertEqual(str(error.exception), goals.LIMIT_ERROR)
+            with self.assertRaises(ValueError) as error:
+                db.save_kpi_goal(self.a, "gsc_clicks", "1.5", "at_least")
+            self.assertEqual(str(error.exception), goals.COUNT_ERROR)
+            # Existing stored tiny values remain intact after rejected saves.
+            self.assertEqual(History(path).kpi_goals(self.a)["gsc_ctr"]["target"],
+                             Decimal("0.000000000001"))
 
     def test_goals_survive_local_transfer_without_cross_profile_leak(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -293,6 +389,13 @@ class MarkerTests(unittest.TestCase):
         self.assertIn("User date", en_user)
         self.assertIn("2 notes", en_user)
         self.assertIn("1 technical event", en_utc)
+        self.assertNotIn("events", en_utc)
+        single_note = markers.format_marker(
+            markers.build_markers(dates, {"1": ("2026-12-14", "Tema", "A")}, [])[0],
+            lambda text: translate(text, "en"),
+        )
+        self.assertIn("1 note", single_note)
+        self.assertNotIn("notes", single_note)
 
 
 class GoalMarkerUiTests(unittest.TestCase):
@@ -405,6 +508,24 @@ class GoalMarkerUiTests(unittest.TestCase):
             beta.update_idletasks()
             self.assertTrue(beta.goal_table.winfo_exists())
             beta.destroy()
+
+    def test_real_window_goal_status_refreshes_after_load(self):
+        with tempfile.TemporaryDirectory() as folder:
+            db = History(Path(folder) / "tracking.sqlite3")
+            db.save_kpi_goal(self.a, "gsc_clicks", "200", "at_least")
+            app, active = self.make_app(db)
+            app.tr = lambda text: translate(text, "tr")
+            app.overview_tab.show_weekly()
+            window = app.overview_tab.weekly
+            self.assertEqual(window.goal_status.get(), "Dönem yüklenince hedef değerlendirilir.")
+            with patch("analytics_tool.weekly.utc_day", return_value=_today()):
+                for var, val in zip(window.dates, _dates()):
+                    var.set(val)
+                window.render(_results(), dates=_dates())
+            self.assertEqual(window.goal_status.get(),
+                             "Hedefler yerel olarak değerlendirildi; yeni ağ isteği yok.")
+            window.dates[0].set("2026-12-06")
+            self.assertEqual(window.goal_status.get(), "Dönem yüklenince hedef değerlendirilir.")
 
     def test_goal_validation_errors_and_disabled_without_profile(self):
         with tempfile.TemporaryDirectory() as folder:

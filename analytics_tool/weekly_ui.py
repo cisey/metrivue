@@ -733,17 +733,27 @@ class WeeklyWindow(tk.Toplevel):
                             ((" " + saved["currency"]) if spec[4] == "currency" and saved["currency"] else ""),
                             "—", "—", self.tr("Dönem yüklenince hedef değerlendirilir.")),
                 )
-        if getattr(self, "goal_status", None) and not self.goal_status.get():
+        auto_keys = (
+            "Temsili hedef örneği; kaydedilmez.",
+            "Profil seçin.",
+            "Hedefler bu profilde kapalı. Hedef değeri girip kaydedin.",
+            "Dönem yüklenince hedef değerlendirilir.",
+            "Hedefler yerel olarak değerlendirildi; yeni ağ isteği yok.",
+        )
+        auto_texts = {self.tr(key) for key in auto_keys}
+        current = self.goal_status.get() if getattr(self, "goal_status", None) else ""
+        if getattr(self, "goal_status", None) and (not current or current in auto_texts):
             if self.sample:
-                self.goal_status.set(self.tr("Temsili hedef örneği; kaydedilmez."))
+                desired = "Temsili hedef örneği; kaydedilmez."
             elif not self.profile:
-                self.goal_status.set(self.tr("Profil seçin."))
+                desired = "Profil seçin."
             elif not self.goal_records:
-                self.goal_status.set(self.tr("Hedefler bu profilde kapalı. Hedef değeri girip kaydedin."))
-            elif self.last_results is None:
-                self.goal_status.set(self.tr("Dönem yüklenince hedef değerlendirilir."))
+                desired = "Hedefler bu profilde kapalı. Hedef değeri girip kaydedin."
+            elif self.last_results is None and not self.goal_results:
+                desired = "Dönem yüklenince hedef değerlendirilir."
             else:
-                self.goal_status.set(self.tr("Hedefler yerel olarak değerlendirildi; yeni ağ isteği yok."))
+                desired = "Hedefler yerel olarak değerlendirildi; yeni ağ isteği yok."
+            self.goal_status.set(self.tr(desired))
 
     def show_markers(self):
         if self.sample:
