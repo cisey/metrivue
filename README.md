@@ -227,6 +227,20 @@ ekleyebilirsiniz. Düzenlemek için satırı seçip kaydedin, yeni kayıt için 
 onaylı silme için **Sil** kullanın. Dönem etiketi takvim tarihine göre belirlenir.
 Notlar yerel Takip geçmişinde kalır. Tarih çakışması nedensellik kanıtı değildir.
 
+**KPI hedefleri** sekmesinde profil bazlı, isteğe bağlı hedefler tanımlayın:
+GA4 oturum, GSC tıklama/gösterim/CTR/ortalama sıra ve AdSense tahmini gelir
+(yerel para birimiyle). Hedef yönü (≥ / ≤) ve dönem açıkça gösterilir; boş hedef
+kapalıdır, `0` gerçek sıfır hedefidir. Hedefe ulaşıldı yalnız eşit/tamamlanmış
+dönemde, eşleşen kapsamda ve eksiksiz ölçümde raporlanır. Eksik değer, sıfır,
+kapsam dışı ve para birimi uyuşmazlığı ayrı durumlardır. Hedefler yalnız yerel
+SQLite geçmişinde tutulur; yeni ağ isteği yapılmaz. Temsili örnek hedefleri
+kaydedilmez.
+
+Haftalık pencerede ince **Tarih işaretleri** satırı, seçili dönemlere düşen yerel
+değişiklik notlarını (kullanıcı tarihi) ve teknik olay tarihlerini (UTC) ayrı
+işaretler; aynı gündeki birden çok kayıt sayı olarak korunur, tarihi bilinmeyen
+kayıtlar ayrı gösterilir. Gerçek profil verisi ile temsili örnek karıştırılmaz.
+
 ### Genel Bakış ve rapor kütüphanesi
 
 Önce bir site profili seçin ve istediğiniz kaynak sekmelerinde sonuçları yükleyin.
@@ -382,7 +396,14 @@ See [status](docs/STATUS.md) for verified checks and limitations,
 
 **Overview → Weekly performance** compares two complete, equal periods for one
 profile on request. Use **Sample data** offline. The local change log supports
-backdated notes. A date match does not imply causation.
+backdated notes. A date match does not imply causation. Opt-in profile **KPI
+targets** (GA4 sessions, GSC clicks/impressions/CTR/position, AdSense earnings in
+the observed local currency) evaluate only completed, equal-scope measurements;
+blank is off while zero is explicit, and missing/incomplete/currency-mismatch
+states stay distinct. A compact **Date markers** line shows selected-period local
+notes (user dates) and technical events (UTC), preserving multiple and unknown
+dates. Both features are local-only, write no samples, and require no new API or
+network calls.
 
 ### Source projects
 

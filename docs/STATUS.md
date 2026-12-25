@@ -1,5 +1,58 @@
 # Durum / Status
 
+## 2026-12-26 — Paket 6: Profil bazlı KPI hedefleri ve tarih işaretleri
+
+Dal: `opencode-night-kpi` (taban: `3b9b2ae`). Yeni Google/ağ çağrısı, yeni
+bağımlılık, ücretli servis, Rust veya teknik tarama değişikliği yoktur.
+
+- `analytics_tool/goals.py` ve `analytics_tool/tracking.py`: yalnız kullanıcı
+  kaydettiğinde etkinleşen, profil kimliğine bağlı `kpi_goals` SQLite tablosu
+  (eklemeli; eski veriler ve yerel klasör aktarımı korunur). Kullanılabilir
+  gerçek haftalık metriklerle sınırlı hedefler: GA4 oturum; GSC tıklama,
+  gösterim, CTR ve ortalama sıra; AdSense tahmini gelir (güncel sonuçtan alınan
+  yerel para birimi). Yön (≥ / ≤) ve dönem açık; boş hedef kapalı, `0` açık sıfır
+  hedefidir. Değerlendirme yalnız eşit/çakışmasız ve tamamlanmış dönemde, profil
+  kapsamı eşleşiyorsa ve önceki/güncel `Tam` kalitedeyse yapılır. Eksik değer,
+  gerçek sıfır, kapsam dışı, bilinmeyen/uyuşmayan para birimi, uyarılı veya
+  belirsiz kapsam ayrı durumlardır; hedefe ulaşıldı yalnız yukarıdaki koşullar
+  sağlanınca raporlanır.
+- `analytics_tool/markers.py`: yerel değişiklik notları (kullanıcı tarihi) ve
+  teknik olaylar (UTC) için kompakt tarih işaretleri. Aynı takvim günündeki
+  kullanıcı notu ve UTC olayı ayrı gruplarda kalır; aynı gündeki çoklu kayıt
+  sayı ve ayrıntı olarak korunur; geçersiz/saat dilimsiz tarihler "Tarihi
+  bilinmeyen" grubunda raporlanır; seçili dönem dışı kayıtlar varsayılan
+  gösterilmez. Eşik uyarıları teknik olay sayılmaz.
+- `analytics_tool/weekly_ui.py`: **KPI hedefleri** alt sekmesi (metrik, yön,
+  hedef, para birimi, kaydet/kaldır, profil/örnek ayrımı, TR/EN, tema) ve
+  haftalık pencerede ince **Tarih işaretleri** satırı. Temsili örnek hedefleri
+  ve işaretleri ayrı etiketlidir, veritabanına yazılmaz. Yeni ağ isteği yoktur.
+  `analytics_tool/appearance.py` TR/EN etiketleri ve çoğul sayaç çevirileri
+  eklendi; `tools/build_pilot.py` izin listesine iki modül eklendi.
+- `tests/test_goals_markers.py`: 10/10 OK (hedef doğrulama, opt-in/sıfır/kaldırma,
+  profil izolasyonu, yerel aktarım, eksik/uyarılı/kapsam/para birimi/dönem
+  durumları, yön ve örnek sentetik hedefler, kullanıcı/UTC çoklu/bilinmeyen
+  işaretler, TR/EN etiketler, Tk hedef akışı ve örnek izolasyonu).
+- Regresyon: `tests.test_weekly`, `tests.test_alerts`, `tests.test_appearance`,
+  `tests.test_local_transfer` birlikte 33 başarılı, 1 atlandı; 3 hata ve 1
+  başarısızlık bu Windows ortamında değişiklik öncesi tabanla aynıdır (eski
+  testlerde kapatılmamış SQLite bağlantısı nedeniyle geçici klasör silme
+  `WinError 32`; ekran eşlemesi isteyen mevcut Tk testi bu ortamda
+  `winfo_ismapped` 0). Yeni testlerde bu hatalar yoktur.
+- `tests.test_overview`, `tests.test_overview_comparisons`,
+  `tests.test_pilot_completion`: 21/21 OK.
+- Tam çevrimdışı turlar: SiteHealth 17/17 OK; `unittest discover -s tests`
+  218 testte 212 OK, 2 başarısız, 3 hata, 1 atlandı. Hatalar/başarısızlıklar
+  yeni KPI/işaret testlerinde değildir: üçü eski testlerde kapatılmayan SQLite
+  bağlantısı yüzünden Windows geçici klasör silme `WinError 32`, biri mevcut Tk
+  `winfo_ismapped` ekran testi, biri dokunulmayan teknik HTML karşılaştırma
+  testi (`test_technical_diff`, `html_complete` beklentisi) bu ortamda başarısız.
+- Riskler/sınırlar: KPI değerlendirmesi Google'ın kendi hedef özelliği değildir;
+  para birimi dönüşümü yapılmaz, hedef yalnız kaydedilen/yüklenen yerel birimle
+  karşılaştırılır. Haftalık pencerede ayrı bir çizgi grafik olmadığından tarih
+  işaretleri mevcut haftalık karşılaştırma tabanına eşlik eden kompakt satır
+  olarak sunuldu; ayrıntılar mevcut not/olay sekmelerindedir. Gerçek Windows
+  etkileşimli görsel kabul ve canlı Google hesabı bu ortamda yapılmadı.
+
 ## 2026-12-25 — Paket 4: Ücretsiz yerel toplu SEO denetimi
 
 ### PR #7 bağımsız denetim düzeltmeleri (P1–P4)

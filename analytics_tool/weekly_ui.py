@@ -8,7 +8,8 @@ from types import MappingProxyType
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from . import alerts, weekly
+from . import alerts, goals, weekly
+from .markers import build_markers, format_marker
 from .site_profiles import FIELDS
 from .tracking import CATEGORIES, identity
 
@@ -68,6 +69,8 @@ class WeeklyWindow(tk.Toplevel):
         self.last_dates = None
         self.event_records = []
         self.rules = dict(alerts.DEFAULT_RULES)
+        self.goal_records = {}
+        self.goal_results = []
         self.db = None
         self.transient(parent or app)
         self.title(self.tr("Haftalık performans") + " · " +
@@ -97,7 +100,16 @@ class WeeklyWindow(tk.Toplevel):
         self.status = tk.StringVar(self)
         status = ttk.Label(body, textvariable=self.status, wraplength=width - 50)
         status.pack(fill="x", pady=4)
-        body.bind("<Configure>", lambda e: status.configure(wraplength=max(300, e.width - 30)))
+        self.marker_text = tk.StringVar(self)
+        self.marker_label = ttk.Label(body, textvariable=self.marker_text, style="Muted.TLabel",
+                                      wraplength=width - 50)
+        self.marker_label.pack(fill="x", pady=(0, 2))
+
+        def resize(event):
+            status.configure(wraplength=max(300, event.width - 30))
+            self.marker_label.configure(wraplength=max(300, event.width - 30))
+
+        body.bind("<Configure>", resize)
         ttk.Label(body, text=self.tr("— bilinmiyor · CTR farkı yüzde puan · kalite önceki / güncel"),
                   style="Muted.TLabel").pack(anchor="w")
         tables = ttk.Frame(body)
@@ -110,8 +122,10 @@ class WeeklyWindow(tk.Toplevel):
         self.bottom_tabs.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
         notes_tab = ttk.Frame(self.bottom_tabs, padding=(4, 4))
         alerts_tab = ttk.Frame(self.bottom_tabs, padding=(4, 4))
+        goals_tab = ttk.Frame(self.bottom_tabs, padding=(4, 4))
         self.bottom_tabs.add(notes_tab, text=self.tr("Değişiklik günlüğü"))
         self.bottom_tabs.add(alerts_tab, text=self.tr("Uyarılar ve olay geçmişi"))
+        self.bottom_tabs.add(goals_tab, text=self.tr("KPI hedefleri"))
 
         caption = self.tr("Notlar gözlemdir, neden kanıtı değildir.")
         ttk.Label(notes_tab, text=caption, style="Muted.TLabel").pack(anchor="w", pady=(0, 3))
@@ -164,19 +178,77 @@ class WeeklyWindow(tk.Toplevel):
         for col in event_cols:
             self.events.heading(col, text=self.tr(col))
 
+        ttk.Label(
+            goals_tab,
+            text=self.tr("Hedefler yalnız bu profilde tutulur; yeni ağ isteği yapılmaz."),
+            style="Muted.TLabel",
+        ).pack(anchor="w")
+        goal_bar = ttk.Frame(goals_tab)
+        goal_bar.pack(fill="x", pady=(2, 2))
+        self.goal_labels = [spec[3] for spec in goals.SPECS]
+        self.goal_metric = tk.StringVar(self, value=self.tr(self.goal_labels[0]))
+        self.goal_direction = tk.StringVar(self, value=goals.SYMBOLS[goals.SPECS[0][5]])
+        self.goal_target = tk.StringVar(self)
+        self.goal_currency = tk.StringVar(self)
+        goal_disabled = sample or not self.profile
+        ledger_state = "disabled" if goal_disabled else "readonly"
+        ttk.Label(goal_bar, text=self.tr("Metrik")).pack(side="left")
+        self.goal_metric_box = ttk.Combobox(
+            goal_bar, textvariable=self.goal_metric, state=ledger_state,
+            values=[self.tr(label) for label in self.goal_labels], width=18,
+        )
+        self.goal_metric_box.pack(side="left", padx=(3, 6))
+        self.goal_direction_box = ttk.Combobox(
+            goal_bar, textvariable=self.goal_direction, state=ledger_state,
+            values=("≥", "≤"), width=3,
+        )
+        self.goal_direction_box.pack(side="left", padx=(0, 6))
+        self.goal_target_entry = ttk.Entry(
+            goal_bar, textvariable=self.goal_target, width=9,
+            state="disabled" if goal_disabled else "normal",
+        )
+        self.goal_target_entry.pack(side="left", padx=(0, 4))
+        self.goal_currency_label = ttk.Label(goal_bar, textvariable=self.goal_currency)
+        self.goal_currency_label.pack(side="left", padx=(0, 6))
+        self.goal_buttons = []
+        if not goal_disabled:
+            save_btn = ttk.Button(goal_bar, text=self.tr("Hedefi kaydet"), command=self.save_goal)
+            save_btn.pack(side="right", padx=(2, 0))
+            remove_btn = ttk.Button(goal_bar, text=self.tr("Hedefi kaldır"), command=self.remove_goal)
+            remove_btn.pack(side="right", padx=(2, 0))
+            self.goal_buttons = [save_btn, remove_btn]
+        self.goal_status = tk.StringVar(self)
+        ttk.Label(goals_tab, textvariable=self.goal_status, style="Muted.TLabel").pack(anchor="w", pady=(0, 2))
+        goal_frame = ttk.Frame(goals_tab)
+        goal_frame.pack(fill="both", expand=True)
+        goal_cols = ("Metrik", "Yön", "Hedef", "Güncel", "Dönem", "Durum")
+        self.goal_table = self.app.overview_tab.table(
+            goal_frame, goal_cols, (170, 45, 110, 110, 160, 190),
+        )
+        self.goal_table.configure(height=4)
+        for col in goal_cols:
+            self.goal_table.heading(col, text=self.tr(col))
+        if not goal_disabled:
+            self.goal_metric_box.bind("<<ComboboxSelected>>", lambda _: self.load_goal_editor())
+            self.goal_table.bind("<<TreeviewSelect>>", self.select_goal_row)
+        self.goal_metric_box.current(0)
+
         if sample:
             self.records = {1: (self.dates[2].get(), "Tema", "Demo · A → B")}
             self.event_records = alerts.demo_events(self.dates_text())
-            self.render(weekly.demo())
+            self.render(weekly.demo(), dates=self.dates_text())
         elif self.profile:
             self.status.set(self.tr(PERIOD_ERROR if app.connected else "Profil seçip Google’a bağlanın."))
             self.notes.bind("<<TreeviewSelect>>", self.select)
             self.reload_notes()
             self.reload_events()
+            self.reload_goals()
         else:
             self.status.set(self.tr("Profil seçin."))
         self.show_notes()
         self.show_events()
+        self.show_goals()
+        self.show_markers()
 
     def table(self, body, row, headings, widths, height):
         frame = ttk.Frame(body)
@@ -209,6 +281,7 @@ class WeeklyWindow(tk.Toplevel):
         self.profile = dict(active)
         if scope_changed:
             self.reload_events(sync_rules=False)
+            self.reload_goals()
         if scope_changed or not self.app.connected:
             self.changed()
         self.title(self.tr("Haftalık performans") + " · " + active.get("name", "—"))
@@ -221,11 +294,14 @@ class WeeklyWindow(tk.Toplevel):
         self.revision += 1
         self.last_results = None
         self.last_dates = None
+        self.goal_results = []
         self.metrics.delete(*self.metrics.get_children())
         self.status.set(self.tr(PERIOD_ERROR))
         self.alert_status.set("")
         self.show_notes()
         self.show_events()
+        self.show_goals()
+        self.show_markers()
 
     def load(self):
         if self.app.busy or not self.sync_profile():
@@ -298,10 +374,24 @@ class WeeklyWindow(tk.Toplevel):
                 cells = metric_row(source, label, i, before, after)
                 self.metrics.insert("", "end", values=(source + " · " + self.tr(label), *cells))
         self.status.set("\n".join(lines))
-        if not self.sample and dates is not None:
+        if self.sample:
+            sample_dates = dates or self.dates_text()
+            self.goal_results = goals.evaluate(
+                goals.sample_profile(), sample_dates, results, goals.sample_goals(),
+                today=weekly.utc_day(),
+            )
+        elif dates is not None:
             self.last_results = results
             self.last_dates = dates
             self.evaluate_loaded_alerts()
+            self.goal_results = goals.evaluate(
+                self.profile, self.last_dates, self.last_results, self.goal_records,
+                today=weekly.utc_day(),
+            )
+        else:
+            self.goal_results = []
+        self.show_goals()
+        self.show_markers()
 
     def reload_events(self, sync_rules=True):
         if self.sample or not self.db or not self.profile:
@@ -348,6 +438,7 @@ class WeeklyWindow(tk.Toplevel):
                 "", "end", iid=f"ev_{idx}",
                 values=(period, event["event_time"], self.tr(event["kind"]), source_col, event["summary"]),
             )
+        self.show_markers()
 
     def evaluate_loaded_alerts(self, keep_status=False):
         if (self.sample or not self.db or self.last_results is None or self.last_dates is None
@@ -435,6 +526,7 @@ class WeeklyWindow(tk.Toplevel):
                 self.notes.item(str(key), values=values)
             else:
                 self.notes.insert("", "end", iid=str(key), values=values)
+        self.show_markers()
 
     def selected(self):
         selection = self.notes.selection()
@@ -504,3 +596,171 @@ class WeeklyWindow(tk.Toplevel):
         self.notes.delete(*self.notes.get_children())
         self.reload_notes()
         self.show_notes()
+        self.show_markers()
+
+    def reload_goals(self):
+        if self.sample or not self.db or not self.profile:
+            self.goal_records = {}
+            return False
+        try:
+            self.goal_records = self.db.kpi_goals(self.profile)
+        except (OSError, sqlite3.Error):
+            self.goal_records = {}
+            self.goal_status.set(self.tr("Yerel geçmiş açılamadı."))
+            return False
+        return True
+
+    def selected_goal_metric(self):
+        values = [self.tr(label) for label in self.goal_labels]
+        current = self.goal_metric.get()
+        return goals.SPECS[values.index(current)][0] if current in values else goals.SPECS[0][0]
+
+    def current_adsense_currency(self):
+        pair = (self.last_results or {}).get("AdSense")
+        if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+            return ""
+        before, after = pair
+        if not all(isinstance(total, weekly.Total) for total in (before, after)):
+            return ""
+        if before.currency != after.currency:
+            return ""
+        if not isinstance(after.currency, str) or not goals.CURRENCY_RE.fullmatch(after.currency):
+            return ""
+        return after.currency
+
+    def load_goal_editor(self):
+        metric = self.selected_goal_metric()
+        spec = goals.BY_KEY[metric]
+        saved = self.goal_records.get(metric)
+        if saved:
+            self.goal_direction.set(goals.SYMBOLS[saved["direction"]])
+            self.goal_target.set(goals.format_target(saved["target"]))
+            self.goal_currency.set(saved.get("currency", "") if spec[4] == "currency" else "")
+        else:
+            self.goal_direction.set(goals.SYMBOLS[spec[5]])
+            self.goal_target.set("")
+            self.goal_currency.set("")
+        if spec[4] == "currency":
+            loaded = self.current_adsense_currency()
+            self.goal_currency.set(loaded or self.goal_currency.get() or "?")
+
+    def select_goal_row(self, _=None):
+        selection = self.goal_table.selection()
+        if not selection:
+            return
+        metric = selection[0]
+        if metric not in goals.BY_KEY:
+            return
+        label = self.tr(goals.BY_KEY[metric][3])
+        self.goal_metric.set(label)
+        self.load_goal_editor()
+
+    def save_goal(self):
+        if self.sample or not self.sync_profile() or not self.db:
+            return
+        metric = self.selected_goal_metric()
+        spec = goals.BY_KEY[metric]
+        direction = "at_least" if self.goal_direction.get() == "≥" else "at_most"
+        currency = ""
+        if spec[4] == "currency":
+            currency = (self.current_adsense_currency()
+                        or self.goal_records.get(metric, {}).get("currency", ""))
+        try:
+            saved = self.db.save_kpi_goal(
+                self.profile, metric, self.goal_target.get(), direction, currency,
+            )
+        except ValueError as exc:
+            messagebox.showerror(self.title(), self.tr(str(exc)), parent=self)
+            return
+        except (OSError, sqlite3.Error):
+            messagebox.showerror(self.title(), self.tr("Yerel geçmiş açılamadı."), parent=self)
+            return
+        self.reload_goals()
+        self.goal_status.set(self.tr("KPI hedefi kaldırıldı." if saved is None else "KPI hedefi kaydedildi."))
+        if saved is not None:
+            self.goal_direction.set(goals.SYMBOLS[saved["direction"]])
+            self.goal_target.set(goals.format_target(saved["target"]))
+            self.goal_currency.set(saved.get("currency", "") if spec[4] == "currency" else "")
+        if self.last_results is not None and self.last_dates is not None:
+            self.goal_results = goals.evaluate(
+                self.profile, self.last_dates, self.last_results, self.goal_records,
+                today=weekly.utc_day(),
+            )
+        self.show_goals()
+
+    def remove_goal(self):
+        if self.sample or not self.sync_profile() or not self.db:
+            return
+        metric = self.selected_goal_metric()
+        try:
+            self.db.save_kpi_goal(self.profile, metric, "", None, "")
+        except (ValueError, OSError, sqlite3.Error):
+            messagebox.showerror(self.title(), self.tr("Yerel geçmiş açılamadı."), parent=self)
+            return
+        self.reload_goals()
+        self.goal_target.set("")
+        self.goal_status.set(self.tr("KPI hedefi kaldırıldı."))
+        if self.last_results is not None and self.last_dates is not None:
+            self.goal_results = goals.evaluate(
+                self.profile, self.last_dates, self.last_results, self.goal_records,
+                today=weekly.utc_day(),
+            )
+        self.show_goals()
+
+    def show_goals(self):
+        self.goal_table.delete(*self.goal_table.get_children())
+        rows = self.goal_results
+        if rows:
+            for row in rows:
+                label = self.tr(row["label"])
+                status = self.tr(row["status"])
+                if self.sample:
+                    label = self.tr("TEMSİLİ") + " · " + label
+                    status = self.tr("TEMSİLİ") + " · " + status
+                tag = "up" if row["reached"] is True else "down" if row["reached"] is False else "unknown"
+                self.goal_table.insert(
+                    "", "end", iid=row["metric"], tags=(tag,),
+                    values=(label, goals.SYMBOLS[row["direction"]], row["target_text"],
+                            row["value_text"], row["period"], status),
+                )
+        elif not self.sample:
+            for key, saved in self.goal_records.items():
+                spec = goals.BY_KEY[key]
+                self.goal_table.insert(
+                    "", "end", iid=key,
+                    values=(self.tr(spec[3]), goals.SYMBOLS[saved["direction"]],
+                            goals.format_target(saved["target"]) +
+                            ((" " + saved["currency"]) if spec[4] == "currency" and saved["currency"] else ""),
+                            "—", "—", self.tr("Dönem yüklenince hedef değerlendirilir.")),
+                )
+        if getattr(self, "goal_status", None) and not self.goal_status.get():
+            if self.sample:
+                self.goal_status.set(self.tr("Temsili hedef örneği; kaydedilmez."))
+            elif not self.profile:
+                self.goal_status.set(self.tr("Profil seçin."))
+            elif not self.goal_records:
+                self.goal_status.set(self.tr("Hedefler bu profilde kapalı. Hedef değeri girip kaydedin."))
+            elif self.last_results is None:
+                self.goal_status.set(self.tr("Dönem yüklenince hedef değerlendirilir."))
+            else:
+                self.goal_status.set(self.tr("Hedefler yerel olarak değerlendirildi; yeni ağ isteği yok."))
+
+    def show_markers(self):
+        if self.sample:
+            records, events = self.records, self.event_records
+        elif self.profile:
+            records = self.records
+            events = [event for event in self.event_records
+                      if alerts.event_matches_profile(self.profile, event)]
+        else:
+            records, events = {}, []
+        marker_rows = build_markers(self.dates_text(), records, events)
+        if not marker_rows:
+            text = self.tr("Bu dönemde tarih işareti yok.")
+        else:
+            text = self.tr("Tarih işaretleri") + ": " + " · ".join(
+                format_marker(marker, self.tr) for marker in marker_rows
+            )
+        if self.sample:
+            text = self.tr("TEMSİLİ") + " · " + text
+        self.marker_text.set(text)
