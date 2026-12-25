@@ -2,15 +2,148 @@
 import queue
 import threading
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
-from . import bulk_seo
+from . import bulk_seo, url_list
 from .appearance import apply_palette, localize
 from .layout import wrapped_label, notice_button, result_split
 from .overview_ui import REPORTS
 from .technical import Crawl, NOTICE, demo, detail, priority, scoped
 from .page_analysis import show_number
 from SiteHealth import validate_http_url
+
+SKIP_REASONS = {
+    "empty": "Boş URL",
+    "whitespace": "Boşluk veya kontrol karakteri içeriyor",
+    "scheme": "Yalnızca http/https desteklenir",
+    "credentials": "Kimlik bilgisi içeren URL kabul edilmez",
+    "invalid": "Geçersiz URL",
+    "scope": "Profil kapsamı dışında (farklı host veya port)",
+    "duplicate": "Tekrar eden URL",
+    "limit": "Liste sınırı aşıldı (en fazla 500 URL)",
+}
+
+
+def _display_raw(raw, limit=160):
+    text = "".join(ch for ch in str(raw).replace("\ufeff", "") if ch.isprintable())
+    return text[:limit] + ("…" if len(text) > limit else "")
+
+
+class UrlListWindow(tk.Toplevel):
+    def __init__(self, app, tab, analysis, base, parent=None):
+        super().__init__(parent or app)
+        self.app = app
+        self.tab = tab
+        self.analysis = analysis
+        self.base = base
+        self.transient(parent or app)
+        width = min(900, self.winfo_screenwidth() - 40)
+        height = min(600, self.winfo_screenheight() - 100)
+        self.geometry(f"{width}x{height}")
+        self.minsize(700, 430)
+        body = ttk.Frame(self, padding=10)
+        body.pack(fill="both", expand=True)
+        self.summary_var = tk.StringVar(self)
+        wrapped_label(body, textvariable=self.summary_var, style="Muted.TLabel").pack(fill="x", pady=(0, 4))
+
+        tree_frame = ttk.Frame(body)
+        tree_frame.pack(fill="both", expand=True)
+        columns = ("Satır", "URL")
+        self.tree = ttk.Treeview(tree_frame, columns=columns, show="headings", selectmode="extended", height=10)
+        for name, width in zip(columns, (70, 760)):
+            self.tree.heading(name, text=name, anchor="w")
+            self.tree.column(name, width=width, minwidth=50, stretch=True, anchor="w")
+        vs = ttk.Scrollbar(tree_frame, orient="vertical", command=self.tree.yview)
+        hs = ttk.Scrollbar(tree_frame, orient="horizontal", command=self.tree.xview)
+        self.tree.configure(yscrollcommand=vs.set, xscrollcommand=hs.set)
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        vs.grid(row=0, column=1, sticky="ns")
+        hs.grid(row=1, column=0, sticky="ew")
+        tree_frame.rowconfigure(0, weight=1)
+        tree_frame.columnconfigure(0, weight=1)
+        items = []
+        for index, entry in enumerate(self.analysis["valid"]):
+            items.append(self.tree.insert("", "end", iid=f"u{index}", values=(entry["line"], entry["url"])))
+        if items:
+            self.tree.selection_set(items)
+
+        self.skipped_var = tk.StringVar(self)
+        wrapped_label(body, textvariable=self.skipped_var, style="Muted.TLabel").pack(fill="x", pady=(6, 2))
+        skipped_frame = ttk.Frame(body)
+        skipped_frame.pack(fill="x")
+        self.skipped_text = tk.Text(skipped_frame, height=5, wrap="word", state="disabled")
+        skipped_scroll = ttk.Scrollbar(skipped_frame, orient="vertical", command=self.skipped_text.yview)
+        self.skipped_text.configure(yscrollcommand=skipped_scroll.set)
+        skipped_scroll.pack(side="right", fill="y")
+        self.skipped_text.pack(side="left", fill="both", expand=True)
+
+        actions = ttk.Frame(body)
+        actions.pack(fill="x", pady=(8, 0))
+        self.select_all_button = ttk.Button(actions, text="Tümünü seç", command=self.select_all)
+        self.select_all_button.pack(side="left")
+        self.clear_button = ttk.Button(actions, text="Seçimi temizle", command=self.clear_selection)
+        self.clear_button.pack(side="left", padx=(5, 0))
+        self.cancel_button = ttk.Button(actions, text="Kapat", command=self.close)
+        self.cancel_button.pack(side="right")
+        self.import_button = ttk.Button(actions, text="Seçilenleri içe aktar", style="Primary.TButton",
+                                        command=self.import_selected)
+        self.import_button.pack(side="right", padx=(0, 5))
+
+        prefs = getattr(app, "ui_preferences", {"theme": "light", "language": "tr"})
+        self._mv_relocalize = lambda _lang: self.refresh_text()
+        apply_palette(self, prefs.get("theme", "light"))
+        self.refresh_text()
+        localize(self, prefs.get("language", "tr"))
+        self.protocol("WM_DELETE_WINDOW", self.close)
+
+    def refresh_text(self):
+        tr = self.app.tr
+        self.title(tr("URL listesi içe aktar"))
+        valid_count = len(self.analysis["valid"])
+        skipped = self.analysis["skipped"]
+        summary = (f"{tr('Kapsam')}: {self.analysis.get('scope') or self.base} · "
+                   f"{tr('Geçerli URL')}: {valid_count} · {tr('Atlanan satırlar')}: {len(skipped)}")
+        if self.analysis.get("row_limit"):
+            summary += " · " + tr("Satır sınırı aşıldı; liste kısmi.")
+        self.summary_var.set(summary)
+        self.skipped_var.set(tr("Atlanan satırlar"))
+        if not skipped:
+            text = tr("Geçersiz veya kapsam dışı satır yok.")
+        else:
+            lines = []
+            for item in skipped[:300]:
+                reason = tr(SKIP_REASONS.get(item["reason"], item["reason"]))
+                line = f"{tr('Satır')} {item['line']}: {_display_raw(item['raw'])!r} — {reason}"
+                if item.get("first_line"):
+                    line += " " + tr("(ilk satır: {0})").format(item["first_line"])
+                lines.append(line)
+            if len(skipped) > 300:
+                lines.append(tr("İlk 300 atlanan satır gösteriliyor."))
+            text = "\n".join(lines)
+        self.skipped_text.configure(state="normal")
+        self.skipped_text.delete("1.0", "end")
+        self.skipped_text.insert("1.0", text)
+        self.skipped_text.configure(state="disabled")
+
+    def select_all(self):
+        self.tree.selection_set(self.tree.get_children())
+
+    def clear_selection(self):
+        self.tree.selection_remove(self.tree.selection())
+
+    def close(self):
+        if self.tab.import_window is self:
+            self.tab.import_window = None
+        self.destroy()
+
+    def import_selected(self):
+        selected = [self.analysis["valid"][int(iid[1:])]["url"] for iid in self.tree.selection()]
+        if not selected:
+            messagebox.showinfo(self.title(), self.app.tr("En az bir URL seçin."), parent=self)
+            return
+        result = self.tab.commit_import(self.base, selected)
+        if result is not None:
+            self.close()
 
 
 class BulkSeoWindow(tk.Toplevel):
@@ -225,11 +358,15 @@ class TechnicalTab(ttk.Frame):
         self.status = tk.StringVar(value="Site URL'sini girin ve sitemap'i keşfedin.")
         self.messages = queue.Queue()
         self.stop = threading.Event()
+        self.pause = threading.Event()
         self.base = None
         self.sample = False
         self.results = {}
         self.sitemap_evidence = None
         self.bulk_window = None
+        self.import_window = None
+        self._job_label = ""
+        self._worker = None
         self.metrics = {}
         self.currency = None
         self.metric_caption = ""
@@ -257,8 +394,14 @@ class TechnicalTab(ttk.Frame):
         self.all_button.pack(side="left")
         self.scan_button = ttk.Button(actions, text="Seçili URL'leri denetle", command=self.scan)
         self.scan_button.pack(side="left", padx=5)
+        self.pause_text = tk.StringVar(self, value="Duraklat")
+        self.pause_button = ttk.Button(actions, textvariable=self.pause_text, command=self.toggle_pause, state="disabled")
+        self.pause_button._mv_relocalize = lambda _lang: self._refresh_pause_text()
+        self.pause_button.pack(side="left")
         self.cancel_button = ttk.Button(actions, text="İptal", command=self.stop_job, state="disabled")
-        self.cancel_button.pack(side="left")
+        self.cancel_button.pack(side="left", padx=(5, 0))
+        self.import_button = ttk.Button(actions, text="Liste içe aktar", command=self.open_import)
+        self.import_button.pack(side="left", padx=(5, 0))
         self.bulk_button = ttk.Button(actions, text="Toplu SEO denetimi", command=self.open_bulk_audit)
         self.bulk_button.pack(side="left", padx=(5, 0))
         notice_button(actions, NOTICE).pack(side="right")
@@ -287,10 +430,18 @@ class TechnicalTab(ttk.Frame):
         self.detail.pack(fill="both", expand=True)
         self.after(100, self.poll)
 
-    def reset(self, profile=None):
+    def reset(self, profile=None, keep_dialog=False):
         if self.bulk_window and self.bulk_window.winfo_exists():
             self.bulk_window.destroy()
         self.bulk_window = None
+        if not keep_dialog and self.import_window and self.import_window.winfo_exists():
+            self.import_window.destroy()
+        if not keep_dialog:
+            self.import_window = None
+        self.stop.set()
+        self.pause.clear()
+        self._job_label = ""
+        self._refresh_pause_text()
         self.base = None
         self.sample = False
         self.results = {}
@@ -304,6 +455,85 @@ class TechnicalTab(ttk.Frame):
         self.url.set(profile["url"] if profile else "")
         self.status.set("URL'leri keşfedin veya temsili örneği açın.")
         self.write_detail("")
+
+    def _refresh_pause_text(self):
+        tr = getattr(self.app, "tr", lambda text: text)
+        self.pause_text.set(tr("Devam et" if self.pause.is_set() else "Duraklat"))
+
+    def open_import(self):
+        if self.app.busy:
+            return
+        try:
+            base = validate_http_url(self.url.get().strip())
+            profile = self.app.active_profile()
+            if profile and not scoped(profile["url"], base):
+                raise ValueError("URL seçili profilin hostunda olmalı.")
+        except (ValueError, TypeError) as exc:
+            self.status.set(str(exc))
+            return
+        path = filedialog.askopenfilename(
+            parent=self.winfo_toplevel(),
+            title=self.app.tr("URL listesi seç"),
+            filetypes=[(self.app.tr("URL listeleri"), "*.txt *.csv"),
+                       ("TXT", "*.txt"), ("CSV", "*.csv"),
+                       (self.app.tr("Tüm dosyalar"), "*.*")],
+        )
+        if not path:
+            return
+        scope_base = profile["url"] if profile else base
+        try:
+            analysis = url_list.read_list_file(path, scope_base)
+        except url_list.ListReadError as exc:
+            messages = {
+                "size": "Dosya boyutu sınırı aşıldı (en fazla 1 MiB).",
+                "encoding": "Dosya UTF-8 olarak okunamadı.",
+                "read": "Dosya okunamadı.",
+            }
+            message = self.app.tr(messages.get(exc.code, "URL listesi okunamadı."))
+            self.status.set(message)
+            messagebox.showerror(self.app.tr("URL listesi içe aktarılamadı"), message, parent=self.winfo_toplevel())
+            return
+        if self.import_window and self.import_window.winfo_exists():
+            self.import_window.destroy()
+        self.import_window = UrlListWindow(self.app, self, analysis, base, parent=self.winfo_toplevel())
+
+    def commit_import(self, base, urls):
+        if self.app.busy:
+            self.status.set("Devam eden işlemin bitmesini bekleyin.")
+            return None
+        try:
+            validate_http_url(base)
+        except (ValueError, TypeError) as exc:
+            self.status.set(str(exc))
+            return None
+        profile = self.app.active_profile()
+        if profile and not scoped(profile["url"], base):
+            self.status.set("URL seçili profilin hostunda olmalı.")
+            return None
+        if self.sample or self.base != base:
+            self.reset(profile, keep_dialog=True)
+            self.url.set(base)
+            self.base = base
+            self.metric_snapshot()
+        existing = {self.tree.item(item, "values")[0] for item in self.tree.get_children()}
+        added_iids = []
+        already = 0
+        for url in urls:
+            if not isinstance(url, str) or not scoped(base, url):
+                continue
+            if url in existing:
+                already += 1
+                continue
+            iid = self.insert(url)
+            if iid:
+                existing.add(url)
+                added_iids.append(iid)
+        if added_iids:
+            self.tree.selection_set(added_iids)
+            self.tree.focus(added_iids[0])
+        added = len(added_iids)
+        self.status.set(f"{added} URL içe aktarıldı · {already} URL listede zaten vardı.")
+        return added, already
 
     def open_bulk_audit(self):
         tr = self.app.tr
@@ -364,16 +594,41 @@ class TechnicalTab(ttk.Frame):
     def busy(self, busy):
         self.app._set_busy(busy)
         for control in (self.entry, self.budget_entry, self.delay_entry, self.discover_button,
-                        self.example_button, self.scan_button, self.all_button, self.bulk_button):
+                        self.example_button, self.scan_button, self.all_button, self.import_button,
+                        self.bulk_button):
             control.config(state="disabled" if busy else "normal")
         self.cancel_button.config(state="normal" if busy else "disabled")
+        self.pause_button.config(state="normal" if busy else "disabled")
+        if not busy:
+            self.pause.clear()
+            self._refresh_pause_text()
 
     def stop_job(self):
         self.stop.set()
+        self.pause.clear()
+        self._refresh_pause_text()
         self.status.set("İptal isteniyor; devam eden HTTP isteğinin bitmesi bekleniyor.")
+
+    def toggle_pause(self):
+        if not self.app.busy:
+            return
+        if self.pause.is_set():
+            if self._worker is not None and not self._worker.is_alive():
+                self.pause.clear()
+                self._refresh_pause_text()
+                self.status.set("Duraklatılan işlem sona erdi; yeniden başlatmanız gerekiyor.")
+                return
+            self.pause.clear()
+            self._refresh_pause_text()
+            self.status.set(self._job_label or "Devam ediyor…")
+        else:
+            self.pause.set()
+            self._refresh_pause_text()
+            self.status.set("Duraklatıldı; aktif istek bittiğinde yeni istek başlatılmayacak.")
 
     def run(self, job, total=None):
         self.stop = threading.Event()
+        self.pause = threading.Event()
         self.progress.stop()
         # Discovery has no known total, and a single URL can require many HTTP requests.
         if total is None or total == 1:
@@ -382,12 +637,14 @@ class TechnicalTab(ttk.Frame):
         else:
             self.progress.configure(mode="determinate", maximum=total, value=0)
         self.busy(True)
+        self._refresh_pause_text()
         def worker():
             try:
                 self.messages.put(job())
             except Exception as exc:
                 self.messages.put(("error", f"İşlem tamamlanamadı ({type(exc).__name__})."))
-        threading.Thread(target=worker, daemon=True).start()
+        self._worker = threading.Thread(target=worker, daemon=True)
+        self._worker.start()
 
     def metric_snapshot(self):
         self.metrics, self.currency, self.metric_caption = {}, None, " | Metrik kaynağı: yok."
@@ -402,7 +659,7 @@ class TechnicalTab(ttk.Frame):
         labels = {3: "Yüksek", 2: "Orta", 1: "İncele", 0: "Bulgu yok", None: "Bekliyor"}
         hits = self.metrics.get(url, {})
         revenue = hits.get("earnings")
-        self.tree.insert("", "end", values=(url, row["status"] if row and row["status"] is not None else "—",
+        return self.tree.insert("", "end", values=(url, row["status"] if row and row["status"] is not None else "—",
                          labels[level], len(row["issues"]) if row else "—",
                          sum(code in (404, 410) for _, code, _ in row["links"]) if row else "—",
                          show_number(hits.get("clicks")), show_number(revenue) + (" " + self.currency if revenue is not None and self.currency else ""),
@@ -424,10 +681,12 @@ class TechnicalTab(ttk.Frame):
         self.url.set(base)
         self.base = base
         self.metric_snapshot()
-        self.status.set("Sitemap keşfi sürüyor...")
+        self._job_label = "Sitemap keşfi sürüyor..."
+        self.status.set(self._job_label)
         def job():
             crawl = Crawl(base, budget, delay, self.stop,
-                          on_request=lambda calls: self.messages.put(("progress", None, None, calls, budget)))
+                          on_request=lambda calls: self.messages.put(("progress", None, None, calls, budget)),
+                          pause=self.pause)
             urls, notes = crawl.discover()
             return "urls", urls, notes, crawl.calls, crawl.sitemap_evidence
         self.run(job)
@@ -457,19 +716,23 @@ class TechnicalTab(ttk.Frame):
             revenue = hits.get("earnings")
             self.tree.set(item, "GSC tıklama", show_number(hits.get("clicks")))
             self.tree.set(item, "AdSense geliri", show_number(revenue) + (" " + self.currency if revenue is not None and self.currency else ""))
-        self.status.set("Teknik tarama sürüyor..." + self.metric_caption)
+        self._job_label = "Teknik tarama sürüyor..." + self.metric_caption
+        self.status.set(self._job_label)
         def job():
             rows = []
             total = len(selected)
             crawl = Crawl(self.base, budget, delay, self.stop,
-                          on_request=lambda calls: self.messages.put(("progress", len(rows), total, calls, budget)))
+                          on_request=lambda calls: self.messages.put(("progress", len(rows), total, calls, budget)),
+                          pause=self.pause)
             for url in selected:
                 if self.stop.is_set() or crawl.calls >= crawl.budget:
                     break
                 self.messages.put(("progress", len(rows), total, crawl.calls, budget))
                 rows.append(crawl.audit(url))
                 self.messages.put(("progress", len(rows), total, crawl.calls, budget))
-            return "rows", rows, total, crawl.calls
+            cancelled = self.stop.is_set()
+            outcome = "cancelled" if cancelled else ("complete" if len(rows) == total else "partial")
+            return "rows", rows, total, crawl.calls, outcome
         self.run(job, total=len(selected))
 
     def example(self):
@@ -485,6 +748,9 @@ class TechnicalTab(ttk.Frame):
 
     def show_progress(self, done, total, calls, budget):
         if self.stop.is_set():
+            return
+        if getattr(self, "pause", None) is not None and self.pause.is_set():
+            self.status.set("Duraklatıldı; aktif istek bittiğinde yeni istek başlatılmayacak.")
             return
         if total is None:
             self.status.set(f"Sitemap keşfi sürüyor… {calls}/{budget} istek (bütçe).")
@@ -513,7 +779,9 @@ class TechnicalTab(ttk.Frame):
                     self.insert(url)
                 self.status.set(f"{len(urls)} URL · {calls} istek. " + " | ".join(notes) + self.metric_caption)
             elif result[0] == "rows":
-                _, rows, total, calls = result
+                _, rows, total, calls = result[:4]
+                outcome = result[4] if len(result) > 4 else (
+                    "cancelled" if self.stop.is_set() else ("complete" if len(rows) == total else "partial"))
                 urls = [self.tree.item(i, "values")[0] for i in self.tree.get_children()]
                 self.results.update((row["url"], row) for row in rows)
                 self.tree.delete(*self.tree.get_children())
@@ -524,8 +792,9 @@ class TechnicalTab(ttk.Frame):
                         self.insert(url)
                 self.progress.configure(mode="determinate", maximum=max(1, total),
                                         value=len(rows))
-                suffix = ("İptal edildi; sonuçlar kısmi." if self.stop.is_set() else
-                          "Taranmayanlar bekliyor." if len(rows) < total else "İşlem tamamlandı.")
+                suffix = ("İptal edildi; sonuçlar kısmi." if outcome == "cancelled" else
+                          "Kısmi tarama; taranmayanlar bekliyor." if outcome == "partial" else
+                          "Tamamlandı.")
                 self.status.set(f"{len(rows)}/{total} URL işlendi · {calls} istek. " + suffix + self.metric_caption)
             else:
                 self.progress.configure(mode="determinate", maximum=1, value=0)

@@ -72,11 +72,15 @@ taraf proje kodu bu ilk sürüme eklenmemiştir.
 - **Paket 3 — PR #6 (birleştirildi, `2422dfe`):** Mevcut haftalık
   raporlarda isteğe bağlı yerel düşüş eşik uyarıları ve tekrarsız teknik olay
   geçmişi (`alert_rules`, `alert_events`); B1–B5 denetim düzeltmeleri dahil.
-- **Paket 4 — `paket-4-yerel-seo` (PR incelemesinde):** Ücretsiz yerel toplu
-  SEO denetimi (yinelenme adayları, iç bağlantı grafiği/derinlik/yetim adayı,
+- **Paket 4 — PR #7 (birleştirildi, `3b9b2ae`):** Ücretsiz yerel toplu SEO
+  denetimi (yinelenme adayları, iç bağlantı grafiği/derinlik/yetim adayı,
   danışma amaçlı title/meta px ve meta refresh, HTTP link/karışık alt kaynak
   ve HTTPS/canonical zinciri, sınırlandırılmış JSON-LD/OG kanıtı); ek ağ/API
   çağrısı, tekrar tarama ve ücretli bağımlılık yok.
-- **Sonraki adım:** Paket 4 bağımsız denetimi ve gerçek Windows masaüstü /
+- **Paket 5 — `opencode-night-url-list` (taslak PR):** Yerel TXT/CSV URL
+  listesi içe aktarma (seçimli önizleme, kapsam/tekrar/geçersiz satır
+  raporu, 1 MiB / 2.000 satır / 500 URL sınırı) ve çoklu URL teknik
+  taramasında duraklat/devam ettir; tam/eksik/iptal ayrımı, TR/EN ve tema.
+- **Sonraki adım:** Paket 5 bağımsız denetimi ve gerçek Windows masaüstü /
   canlı Google kabulü; diğer rakip araştırması önerileri ayrı onay bekliyor.
 
