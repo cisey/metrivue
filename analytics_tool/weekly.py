@@ -1,6 +1,7 @@
 """Two independent property/site totals per provider, in chronological order."""
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import re
 
 from .formatting import sc_safe_range
 from .page_analysis import number
@@ -63,13 +64,33 @@ def difference(before, after, index):
     return change, change * 100 / old if old > 0 else None
 
 
+def metric(value):
+    if isinstance(value, str) and not re.fullmatch(r"[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)(?:[eE][+-]?[0-9]+)?", value):
+        return None
+    parsed = number(value)
+    # Reject extreme exponents before calculating ratios or formatting fixed-point values.
+    if parsed is None or not -324 <= parsed.adjusted() <= 308:
+        return None
+    return parsed
+
+
+def count(value):
+    parsed = metric(value)
+    if parsed is None or parsed < 0 or parsed != parsed.to_integral_value():
+        return None
+    return parsed
+
+
 def ga_pair(client, profile, ranges):
     previous, current = ranges
     rows = client.ga_rows(profile["ga"], dict(dims=[], mets=GA, strict_totals=True), current, previous)
     result = []
     for report in reversed(rows):
         metrics = report.get((), [])
-        values = [number(metrics[i]) if i < len(metrics) else None for i in range(len(GA))]
+        if len(metrics) != len(GA) or len(report) != 1:
+            result.append(Total(quality="Eksik"))
+            continue
+        values = [count(value) for value in metrics]
         result.append(total(values, bool(report.notes) or report.incomplete))
     return tuple(result)
 
@@ -81,11 +102,14 @@ def search(client, profile, start, end):
     rows = response.get("rows", [])
     if not rows:
         return Total(quality="Eksik")
-    if len(rows) != 1 or rows[0].get("keys") or response.get("responseAggregationType", "byProperty") != "byProperty":
+    if (not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict)
+            or rows[0].get("keys", []) != [] or response.get("responseAggregationType", "byProperty") != "byProperty"):
         return Total(quality="Kapsam belirsiz")
-    values = [number(rows[0].get(key)) for key in SC]
-    if values[2] is not None:
-        values[2] *= 100
+    clicks, impressions, ctr, position = (rows[0].get(key) for key in SC)
+    ctr, position = metric(ctr), metric(position)
+    values = (count(clicks), count(impressions),
+              ctr * 100 if ctr is not None and 0 <= ctr <= 1 else None,
+              position if position is not None and position >= 1 else None)
     return total(values, response.get("warnings") or response.get("metadata"))
 
 
@@ -95,19 +119,28 @@ def adsense(client, profile, start, end):
     headers = response.get("headers", [])
     names = [h["name"] for h in headers]
     rows = response.get("rows", [])
-    if sorted(names) != sorted(ADS) or len(rows) > 1:
+    if sorted(names) != sorted(ADS) or not isinstance(rows, list) or len(rows) > 1:
         return Total(quality="Kapsam belirsiz")
-    if "totalMatchedRows" in response and int(response["totalMatchedRows"]) == 0:
+    matched = count(response.get("totalMatchedRows", len(rows)))
+    if matched is None or ("totalMatchedRows" in response and matched == 0):
         return Total(quality="Eksik")
     cells = response.get("totals", {}).get("cells", [])
-    if not cells and rows:
-        cells = rows[0].get("cells", [])
+    if rows:
+        row_cells = rows[0].get("cells", [])
+        if not isinstance(row_cells, list) or len(row_cells) != len(names):
+            return Total(quality="Eksik")
+        if not cells:
+            cells = row_cells
     if len(cells) != len(names):
         return Total(quality="Eksik")
-    data = {name: number(cell.get("value")) for name, cell in zip(names, cells)}
-    currency = headers[names.index(ADS[0])].get("currencyCode") or ""
+    # Earnings can include negative adjustments. Only event counts must be nonnegative.
+    data = {name: metric(cell.get("value")) if name == "ESTIMATED_EARNINGS" else count(cell.get("value"))
+            for name, cell in zip(names, cells)}
+    currency = headers[names.index(ADS[0])].get("currencyCode")
+    if not isinstance(currency, str) or not re.fullmatch("[A-Z]{3}", currency):
+        currency = ""
     warning = (response.get("warnings") or not currency
-               or int(response.get("totalMatchedRows", len(rows))) > len(rows)
+               or matched > len(rows)
                or any(key in response and date_text(response[key]) != day.isoformat()
                       for key, day in (("startDate", start), ("endDate", end))))
     values = [data.get(key) for key in ADS]

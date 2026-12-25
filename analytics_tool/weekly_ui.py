@@ -1,13 +1,16 @@
 """On-demand comparison and local profile annotations."""
 from datetime import date
+from decimal import Decimal
 import queue
 import sqlite3
 import threading
+from types import MappingProxyType
 import tkinter as tk
 from tkinter import messagebox, ttk
 
 from . import weekly
-from .tracking import CATEGORIES
+from .site_profiles import FIELDS
+from .tracking import CATEGORIES, identity
 
 PERIOD_ERROR = "Dönemler eşit ve çakışmasız olmalı. Son tarih en geç UTC bugün − 4 gün."
 
@@ -15,6 +18,13 @@ PERIOD_ERROR = "Dönemler eşit ve çakışmasız olmalı. Son tarih en geç UTC
 def display(value, suffix="", signed=False):
     if value is None:
         return "—"
+    value = Decimal(str(value))
+    if not value.is_finite():
+        return "—"
+    if value.is_zero():
+        return "0" + suffix
+    if value.copy_abs() < Decimal("0.01"):
+        return format(value.normalize(), "+.3g" if signed else ".3g") + suffix
     text = format(value, "+.2f" if signed else ".2f").rstrip("0").rstrip(".")
     return text + suffix
 
@@ -36,11 +46,23 @@ def metric_row(source, label, index, before, after):
             display(delta, " " + after.currency if money else "", True), display(percent, "%", True))
 
 
+def scope(profile):
+    return tuple(profile.get(field) for field in ("url", "ga", "sc", "ad_account", "ad_domain"))
+
+
+def snapshot_resources(app):
+    sites = {account: tuple(domains) for account, domains in app.ad_sites.items()}
+    return tuple(MappingProxyType(dict(mapping)) for mapping in (app.props, app.sites, app.accts, sites))
+
+
 class WeeklyWindow(tk.Toplevel):
     def __init__(self, app, sample=False, parent=None):
         super().__init__(parent or app)
         self.app, self.sample, self.tr = app, sample, app.tr
         self.profile = dict(app.active_profile() or {}) if not sample else {}
+        self.profile_id = identity(self.profile) if self.profile else None
+        self.revision = 0
+        self.editing = None
         self.records = {}
         self.transient(parent or app)
         self.title(self.tr("Haftalık performans") + " · " +
@@ -116,16 +138,27 @@ class WeeklyWindow(tk.Toplevel):
                 return
         WeeklyWindow(self.app, sample=True, parent=self)
 
+    def sync_profile(self):
+        active = self.app.active_profile() or {}
+        if self.profile_id != (identity(active) if active else None):
+            return False
+        if scope(self.profile) != scope(active) or not self.app.connected:
+            self.changed()
+        self.profile = dict(active)
+        self.title(self.tr("Haftalık performans") + " · " + active.get("name", "—"))
+        return True
+
     def dates_text(self):
         return tuple(v.get() for v in self.dates)
 
     def changed(self, *_):
+        self.revision += 1
         self.metrics.delete(*self.metrics.get_children())
         self.status.set(self.tr(PERIOD_ERROR))
         self.show_notes()
 
     def load(self):
-        if self.app.busy:
+        if self.app.busy or not self.sync_profile():
             return
         if not self.profile or not self.app.connected:
             self.status.set(self.tr("Profil seçip Google’a bağlanın."))
@@ -143,11 +176,13 @@ class WeeklyWindow(tk.Toplevel):
             widget.configure(state="disabled")
         results = queue.Queue()
         client = self.app.client
-        resources = self.app.props, self.app.sites, self.app.accts, self.app.ad_sites
+        revision = self.revision
+        profile = MappingProxyType({key: self.profile.get(key) for key in (*FIELDS, "_id")})
+        resources = snapshot_resources(self.app)
 
         def worker():
             try:
-                results.put(weekly.collect(client, self.profile, resources, dates))
+                results.put(weekly.collect(client, profile, resources, dates))
             except Exception:
                 results.put(None)
 
@@ -158,10 +193,15 @@ class WeeklyWindow(tk.Toplevel):
                 self.app.after(100, poll)
                 return
             self.app._set_busy(False)
-            if not self.winfo_exists() or self.profile != self.app.active_profile():
+            if not self.winfo_exists():
                 return
             for widget in self.entries + [self.fetch]:
                 widget.configure(state="normal")
+            if not self.sync_profile() or revision != self.revision:
+                return
+            if client is not self.app.client or resources != snapshot_resources(self.app):
+                self.changed()
+                return
             if result is None:
                 self.status.set(self.tr("Sorgu hatası"))
             else:
@@ -229,8 +269,33 @@ class WeeklyWindow(tk.Toplevel):
         selection = self.notes.selection()
         return int(selection[0]) if selection else None
 
+    def draft(self):
+        if not self.profile_id:
+            return None
+        fields = (self.day.get(), CATEGORIES[self.category.current()], self.note.get())
+        key = self.selected()
+        if key is None and not fields[2]:
+            return None
+        if key is not None and fields == tuple(self.records[key]):
+            return None
+        return key, fields
+
+    def restore_draft(self, draft):
+        key, (day, category, note) = draft
+        if key in self.records:
+            # The queued selection event must not replace the draft with the saved text.
+            self.editing = key
+            self.notes.selection_set(str(key))
+            self.notes.see(str(key))
+        self.day.set(day)
+        self.category.current(CATEGORIES.index(category))
+        self.note.set(note)
+
     def select(self, _):
         key = self.selected()
+        if key == self.editing:
+            return
+        self.editing = key
         if key is not None:
             day, category, note = self.records[key]
             self.day.set(day)
@@ -238,6 +303,7 @@ class WeeklyWindow(tk.Toplevel):
             self.note.set(note)
 
     def clear(self):
+        self.editing = None
         self.notes.selection_remove(*self.notes.selection())
         self.day.set(date.today().isoformat())
         self.category.current(0)
@@ -248,7 +314,7 @@ class WeeklyWindow(tk.Toplevel):
             self.save(delete=True)
 
     def save(self, delete=False):
-        if self.profile != self.app.active_profile() or not self.db:
+        if not self.sync_profile() or not self.db:
             return
         try:
             if delete:

@@ -3,6 +3,7 @@ import tempfile
 import tkinter as tk
 import unittest
 from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -115,6 +116,64 @@ class WeeklyTests(unittest.TestCase):
         self.ads_result["totalMatchedRows"] = "0"
         self.assertIsNone(self.collect()["AdSense"][0].value(0))
 
+    def test_subcent_amounts_and_signed_changes(self):
+        def row(old, new):
+            pair = [weekly.total((Decimal(v),), currency="TRY") for v in (old, new)]
+            return metric_row("AdSense", "Tahmini gelir", 0, *pair)
+
+        self.assertEqual(row("0.001", "0.002"), ("0.001 TRY", "0.002 TRY", "+0.001 TRY", "+100%"))
+        self.assertEqual(row("0.002", "0.001")[2], "-0.001 TRY")
+        self.assertEqual(row("0", "0.00001"), ("0 TRY", "0.00001 TRY", "+0.00001 TRY", "—"))
+
+    def assert_unreliable(self, source):
+        pair = self.collect()[source]
+        self.assertNotEqual(pair[1].quality, "Tam")
+        self.assertEqual(weekly.difference(*pair, 0), (None, None))
+
+    def test_ga_header_width_and_counts(self):
+        row = self.ga_result["rows"][0]
+        values = row["metricValues"]
+        for invalid in (values[:-1], values + [dict(value="4")], None, [None] * 3):
+            with patch.dict(row, metricValues=invalid):
+                self.assert_unreliable("GA4")
+        for invalid in ("NaN", "inf", "-1", "0.5", True):
+            with patch.dict(values[0], value=invalid):
+                self.assert_unreliable("GA4")
+        self.ga_result["metricHeaders"].reverse()
+        self.assert_unreliable("GA4")
+
+    def test_gsc_bounds_and_malformed_rows(self):
+        response = self.sc.return_value.execute.return_value
+        row = response["rows"][0]
+        for name, invalid in (("clicks", -1), ("impressions", -2), ("ctr", -0.001), ("ctr", 1.001),
+                              ("position", 0.9), ("position", "NaN"), ("position", "Inf")):
+            with self.subTest(name=name, value=invalid), patch.dict(row, {name: invalid}):
+                self.assert_unreliable("GSC")
+        for ctr in (0, 1):
+            with patch.dict(row, ctr=ctr, clicks=0, position=1):
+                self.assertEqual(self.collect()["GSC"][0].quality, "Tam")
+        for rows in ([None], [{"keys": ["url"]}], [row, row]):
+            with patch.dict(response, rows=rows):
+                self.assert_unreliable("GSC")
+
+    def test_adsense_counts_currency_and_negative_adjustments(self):
+        cells = self.ads_result["totals"]["cells"]
+        for cell in cells[1:]:
+            with patch.dict(cell, value="-1"):
+                self.assert_unreliable("AdSense")
+        for code in ("", "   ", "tl", "US1", "usd", "TRY ", 123):
+            with patch.dict(self.ads_result["headers"][0], currencyCode=code):
+                self.assert_unreliable("AdSense")
+        for invalid in ("NaN", "-Infinity", "bad", "1e999999"):
+            with patch.dict(cells[0], value=invalid):
+                self.assert_unreliable("AdSense")
+        with patch.dict(cells[0], value="-0.001"):
+            report = self.collect()["AdSense"][0]
+            self.assertEqual(report.quality, "Tam")
+            self.assertEqual(report.value(0), Decimal("-0.001"))
+            self.assertEqual(report.value(4), Decimal("-0.01"))
+            self.assertEqual(report.value(3), 0)
+
     def test_warnings_and_deltas(self):
         self.ga_result["metadata"] = dict(subjectToThresholding=True)
         self.ads_result["warnings"] = ["partial"]
@@ -167,7 +226,7 @@ class NotesTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 db.save_note(self.a, day, "Tema", note)
 
-    def test_profile_reset_and_offline_sample(self):
+    def make_app(self):
         try:
             app = tk.Tk()
         except tk.TclError as exc:
@@ -179,6 +238,59 @@ class NotesTests(unittest.TestCase):
         app.tracking_tab = MagicMock()
         app.tracking_tab.database.return_value = self.history
         app.overview_tab = tab = OverviewTab(app, app, lambda: None)
+        return app
+
+    def test_rename_remap_and_late_response(self):
+        app = self.make_app()
+        app.connected = True
+        app.busy = False
+        app.client = MagicMock()
+        app._set_busy = MagicMock()
+        account = self.a["ad_account"]
+        app.props, app.sites, app.accts = {"id": self.a["ga"]}, {}, {}
+        app.ad_sites = {account: ["site.example"]}
+        tab = app.overview_tab
+        tab.show_weekly()
+        window = tab.weekly
+        window.note.set("Draft A")
+        window.render(weekly.demo())
+        self.a["name"] = "Renamed"
+        tab.reset()
+        self.assertIn("Renamed", window.title())
+        self.assertEqual(window.note.get(), "Draft A")
+        self.assertEqual(len(window.metrics.get_children()), 13)
+        self.a["ga"] = "properties/34"
+        tab.reset()
+        self.assertFalse(window.metrics.get_children())
+        with patch("analytics_tool.weekly.collect", return_value=weekly.demo()) as collect, \
+                patch("analytics_tool.weekly_ui.threading.Thread") as thread, patch.object(app, "after") as after:
+            window.load()
+            self.a["ga"] = "properties/56"
+            app.props.clear()
+            app.ad_sites[account].clear()
+            tab.reset()
+            thread.call_args.kwargs["target"]()
+            _, snapshot, resources, _ = collect.call_args.args
+            self.assertEqual(snapshot["ga"], "properties/34")
+            self.assertEqual(resources[0]["id"], "properties/12")
+            self.assertEqual(resources[3][account], ("site.example",))
+            with self.assertRaises(TypeError):
+                snapshot["ga"] = "changed"
+            # Restore the original scope before polling. The old response stays invalid.
+            self.a["ga"] = "properties/34"
+            app.props["id"] = "properties/12"
+            app.ad_sites[account].append("site.example")
+            tab.reset()
+            after.call_args.args[1]()
+        self.assertFalse(window.metrics.get_children())
+        self.assertEqual(window.note.get(), "Draft A")
+        self.assertFalse(window.fetch.instate(["disabled"]))
+        window.save()
+        self.assertEqual(self.history.notes(self.a)[0][-1], "Draft A")
+
+    def test_profile_reset_and_offline_sample(self):
+        app = self.make_app()
+        tab = app.overview_tab
         sample = WeeklyWindow(app, sample=True)
         self.assertIsNone(app.grab_current())
         self.assertEqual(len(sample.metrics.get_children()), 13)
@@ -230,3 +342,19 @@ class NotesTests(unittest.TestCase):
         tab.show_weekly()
         self.assertFalse(tab.weekly.metrics.get_children())
         self.assertFalse(tab.weekly.notes.get_children())
+        self.assertEqual(tab.weekly.note.get(), "")
+        tab.weekly.note.set("Draft B")
+        app.active_profile = lambda: self.a
+        tab.reset()
+        tab.show_weekly()
+        tab.weekly.select(None)
+        self.assertEqual(tab.weekly.note.get(), "Unsaved draft")
+        self.assertEqual(tab.weekly.selected(), int(key))
+        tab.weekly.save()
+        self.assertEqual(len(self.history.notes(self.a)), 1)
+        self.assertEqual(self.history.notes(self.a)[0][-1], "Unsaved draft")
+        self.assertFalse(self.history.notes(self.b))
+        app.active_profile = lambda: self.b
+        tab.reset()
+        tab.show_weekly()
+        self.assertEqual(tab.weekly.note.get(), "Draft B")

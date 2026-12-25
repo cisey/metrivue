@@ -48,6 +48,7 @@ class OverviewTab(ttk.Frame):
         summary_bar = ttk.Frame(self)
         summary_bar.pack(fill="x")
         self.weekly = None
+        self.weekly_drafts = {}
         ttk.Button(summary_bar, text="Haftalık performans", command=self.show_weekly).pack(side="right")
         self.chart_visible = tk.BooleanVar(value=True)
         self.chart_toggle = ttk.Checkbutton(summary_bar, text="Dönem grafikleri",
@@ -141,6 +142,9 @@ class OverviewTab(ttk.Frame):
             self.weekly.lift()
             return
         self.weekly = WeeklyWindow(self.app)
+        draft = self.weekly_drafts.pop(self.weekly.profile_id, None)
+        if draft:
+            self.weekly.restore_draft(draft)
 
     def resize_overview(self, event):
         if event.widget is not self:
@@ -204,11 +208,12 @@ class OverviewTab(ttk.Frame):
 
     def reset(self):
         if self.weekly and self.weekly.winfo_exists():
-            if self.weekly.profile != (self.app.active_profile() or {}):
+            if not self.weekly.sync_profile():
+                draft = self.weekly.draft()
+                if draft:
+                    self.weekly_drafts[self.weekly.profile_id] = draft
                 self.weekly.destroy()
                 self.weekly = None
-            elif not self.app.connected:
-                self.weekly.changed()
         self.clear_overview()
 
     def clear_overview(self):

@@ -328,6 +328,10 @@ class GoogleClient:
             dimensions = [h["name"] for h in resp.get("dimensionHeaders", [])]
             if dimensions != ["dateRange"] or headers != mets or any(len(r) != 1 for r in ranges):
                 raise ValueError("GA4 toplam kapsamı belirsiz.")
+            for row in resp.get("rows", []):
+                values = row.get("metricValues", [])
+                if len(values) != len(headers) or any(isinstance(v.get("value"), bool) for v in values):
+                    raise ValueError("GA4 metrik satırı geçersiz.")
             labels = [r[0]["value"] for r in ranges]
             valid = set(labels) <= {"cur", "prev"} or set(labels) <= {"date_range_0", "date_range_1"}
             if len(labels) != len(set(labels)) or not valid:
