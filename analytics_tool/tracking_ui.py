@@ -220,7 +220,9 @@ class TrackingTab(ttk.Frame):
 
     def tick(self):
         try:
-            if self.available() and self.app.grab_current() is None and self.app.profile_store and self.app.profile_store.profiles:
+            # A ttk dropdown's grab can belong to a Tcl-only window.
+            if (self.available() and not self.tk.call("grab", "current", self._w)
+                    and self.app.profile_store and self.app.profile_store.profiles):
                 claimed = self.database().claim(list(self.app.profile_store.profiles.values()))
                 if claimed:
                     self.start(*claimed)
