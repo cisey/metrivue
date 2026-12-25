@@ -67,9 +67,61 @@ class PageAnalysisTests(unittest.TestCase):
         self.assertEqual(currency, "TRY")
         self.assertIn("Alınamadı", statuses["GSC"])
         self.assertEqual(run.call_args.kwargs["body"]["dimensions"], [{"name": "pageLocation"}])
-        self.assertEqual(ads.call_args.kwargs["filters"], ["OWNED_SITE_DOMAIN_NAME==pilot.example"])
+        self.assertEqual(ads.call_args.kwargs["filters"], ["DOMAIN_CODE==pilot.example"])
+        self.assertEqual(statuses["AdSense"], "1 URL")
         self.assertEqual(ads.call_args.kwargs["dimensions"], ["PAGE_URL"])
         self.assertEqual(ads.call_args.kwargs["metrics"], ["ESTIMATED_EARNINGS"])
+
+    def collect_ads(self, response, expected_calls=1):
+        today = datetime.now(timezone.utc).date()
+        client = Mock()
+        generate = client.ads.accounts.return_value.reports.return_value.generate
+        generate.return_value.execute.return_value = response
+        with tempfile.TemporaryDirectory() as directory:
+            rows, statuses, _ = collect(
+                client, self.profile, (None, None, "a", "pilot.example"),
+                today - timedelta(days=10), today - timedelta(days=5), Path(directory) / "absent.sqlite")
+        self.assertEqual(generate.call_count, expected_calls)
+        return rows, statuses["AdSense"]
+
+    def test_ads_empty_with_and_without_warning(self):
+        for warnings in ([], ["mock-warning"]):
+            with self.subTest(warnings=warnings):
+                rows, status = self.collect_ads({"totalMatchedRows": "0", "warnings": warnings})
+                self.assertIsNone(rows[0]["earnings"])
+                self.assertIn("Satır dönmedi", status)
+                self.assertIn("düşük trafik", status)
+                self.assertEqual("uyarı" in status, bool(warnings))
+                self.assertNotIn("mock-warning", status)
+
+    def test_ads_partial_keeps_only_exact_host(self):
+        urls = [self.profile["url"], "https://other.pilot.example/a", "https://foreign.example/",
+                "/relative", "https://user@pilot.example/a"]
+        rows, status = self.collect_ads({
+            "rows": [{"cells": [{"value": url}, {"value": "2.50"}]} for url in urls],
+            "totalMatchedRows": "6", "warnings": ["mock-warning"],
+        })
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["earnings"], Decimal("2.50"))
+        self.assertIn("4 kapsam/biçim dışı", status)
+        self.assertIn("Kısmi sonuç", status)
+        self.assertIn("Kesilmiş sonuç", status)
+        self.assertNotIn("mock-warning", status)
+
+    def test_ads_wrong_host_only_is_unknown(self):
+        rows, status = self.collect_ads({
+            "rows": [{"cells": [{"value": "https://other.pilot.example/"}, {"value": "1"}]}]})
+        self.assertEqual(len(rows), 1)
+        self.assertIsNone(rows[0]["earnings"])
+        self.assertIn("Geçerli sayfa satırı yok", status)
+        self.assertNotIn("düşük trafik", status)
+
+    def test_ads_parent_domain_does_not_expand_scope(self):
+        self.profile["url"] = "https://www.pilot.example/"
+        rows, status = self.collect_ads({}, expected_calls=0)
+        self.assertIsNone(rows[0]["earnings"])
+        self.assertIn("Sorgulanmadı", status)
+        self.assertIn("eşleştirilemedi", status)
 
     def test_page_revenue_outside_window_or_rejected_is_unknown(self):
         today = datetime.now(timezone.utc).date()

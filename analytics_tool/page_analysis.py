@@ -47,12 +47,13 @@ def number(value):
         return None
 
 
-def unique_rows(rows, profile, size):
+def unique_rows(rows, profile, size, exact_host=None):
     """Reject ambiguous duplicates; never infer a missing count or URL."""
     output, duplicates = {}, set()
     excluded = 0
     for url, data in rows:
-        if not isinstance(url, str) or not within_site(profile, url) or len(data) != size:
+        if (not isinstance(url, str) or not within_site(profile, url) or len(data) != size
+                or (exact_host and urlsplit(url).hostname != exact_host)):
             excluded += 1
             continue
         if url in output or url in duplicates:
@@ -117,9 +118,14 @@ def collect(client, profile, access, start, end, history_path):
                 sources[name] = {}
                 statuses[name] = ("Sorgulanmadı · " + note) if note else "Sorgulanmadı"
                 return
-            entries, excluded, duplicate = unique_rows(raw, profile, size)
+            host = profile["ad_domain"].lower() if name == "AdSense" else None
+            entries, excluded, duplicate = unique_rows(raw, profile, size, host)
             sources[name] = entries
             statuses[name] = (f"{len(entries)} URL" if entries else "Satır dönmedi; sıfır varsayılmadı")
+            if name == "AdSense" and raw and not entries:
+                statuses[name] = "Geçerli sayfa satırı yok · Sayfa geliri bilinmiyor."
+            elif name == "AdSense" and entries and (excluded or duplicate or note):
+                statuses[name] += " · Kısmi sonuç"
             if excluded or duplicate:
                 statuses[name] += f" · {excluded} kapsam/biçim dışı, {duplicate} yinelenen URL"
             if note:
@@ -171,23 +177,37 @@ def collect(client, profile, access, start, end, history_path):
         # https://support.google.com/adsense/answer/11988478
         if start < today - timedelta(days=29):
             return None, "Sayfa geliri bilinmiyor. PAGE_URL için son 30 gün içinde bir dönem seçin (saat dilimi payı: 29 gün UTC)."
-        if not profile["ad_domain"]:
-            raise ValueError("Site alan adı gerekli")
+        # DOMAIN_CODE identifies the serving host, even for subdomains of a verified site.
+        host = profile["ad_domain"].lower()
+        if access[3] != profile["ad_domain"] or urlsplit(profile["url"]).hostname != host:
+            return None, "Profil hostu ile seçili AdSense alan adı eşleştirilemedi. Sayfa geliri bilinmiyor."
         r = client.ads.accounts().reports().generate(
             account=profile["ad_account"], dateRange="CUSTOM",
             startDate_year=start.year, startDate_month=start.month, startDate_day=start.day,
             endDate_year=end.year, endDate_month=end.month, endDate_day=end.day,
             metrics=["ESTIMATED_EARNINGS"], dimensions=["PAGE_URL"],
-            filters=["OWNED_SITE_DOMAIN_NAME==" + profile["ad_domain"]],
+            filters=["DOMAIN_CODE==" + host],
             orderBy=["-ESTIMATED_EARNINGS"], limit=LIMIT,
             reportingTimeZone="ACCOUNT_TIME_ZONE").execute()
         result = r.get("rows", [])
         headers = r.get("headers", [])
         currency = next((h.get("currencyCode") for h in headers if h.get("name") == "ESTIMATED_EARNINGS"), None)
-        note = "Kesilmiş sonuç" if int(r.get("totalMatchedRows", len(result))) > len(result) else ""
+        notes = []
+        if not result:
+            notes.append("Sayfa geliri bilinmiyor. AdSense düşük trafik nedeniyle gösterim eşiğine "
+                         "ulaşmayan sayfaları filtreleyebilir.")
+        elif int(r.get("totalMatchedRows", len(result))) > len(result):
+            notes.append("Kesilmiş sonuç")
         if r.get("warnings"):
-            note = (note + " · " if note else "") + "AdSense API uyarı döndürdü"
-        return [(row["cells"][0]["value"], [row["cells"][1].get("value")]) for row in result], note
+            notes.append("AdSense API uyarı döndürdü")
+            if result:
+                notes.append("Düşük trafikli sayfalar filtrelenmiş olabilir")
+        rows = []
+        for row in result:
+            cells = row.get("cells", [])
+            url = cells[0].get("value") if cells else None
+            rows.append((url, [cell.get("value") for cell in cells[1:]]))
+        return rows, " · ".join(notes)
 
     load("GA4", profile["ga"], access[0], 1, ga)
     load("GSC", profile["sc"], access[1], 4, sc)

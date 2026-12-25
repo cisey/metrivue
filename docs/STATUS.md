@@ -668,6 +668,12 @@ https://developers.google.com/webmaster-tools/limits
 
 ## Pilot — Sayfa geliri ve ortalama sıra
 
+- PAGE_URL sorgusu yalnız profil hostuyla birebir eşleşen AdSense alanında
+  `DOMAIN_CODE==` filtresini kullanır. Diğer hostlardan gelen satırlar elenir.
+  Pilot denemesinde bu filtre HTTP 200 ve boş sonuç verdi. Düşük gösterimli
+  sayfalar filtrelenebilir. Gelir bu durumda bilinmiyor. Dolu canlı yanıt
+  doğrulanmadı. [Google boyut tanımları](https://developers.google.com/adsense/management/reference/rest/v2/Dimension)
+
 - [Google'ın PAGE_URL koşulları](https://support.google.com/adsense/answer/11988478?hl=tr)
   gereği 30 günden eski başlangıçlarda sayfa geliri sorgulanmaz. 14–20 Aralık
   pilotu bu sınır içindeydi. [Filtre belgelerinde](https://developers.google.com/adsense/management/reporting/filtering)
