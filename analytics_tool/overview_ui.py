@@ -136,6 +136,10 @@ class OverviewTab(ttk.Frame):
         self.library_tree = self.table(library_table, ("Rapor dosyası", "Boyut (bayt)"), (650, 160))
 
     def show_weekly(self):
+        if self.weekly and self.weekly.winfo_exists():
+            self.weekly.deiconify()
+            self.weekly.lift()
+            return
         self.weekly = WeeklyWindow(self.app)
 
     def resize_overview(self, event):
@@ -202,6 +206,9 @@ class OverviewTab(ttk.Frame):
         if self.weekly and self.weekly.winfo_exists():
             self.weekly.destroy()
         self.weekly = None
+        self.clear_overview()
+
+    def clear_overview(self):
         self.data = None
         self.comparison_strip.grid_remove()
         self.chart_toggle.configure(state="disabled")
@@ -271,7 +278,7 @@ class OverviewTab(ttk.Frame):
             return
         data = self.get_data()
         if data is None:
-            self.reset()
+            self.clear_overview()
             self.status.set("Gerçek sonuçları birleştirmek için site profili seçin. Temsili örnek bağımsızdır.")
             return
         self.render(data)
@@ -281,7 +288,7 @@ class OverviewTab(ttk.Frame):
             self.render(demo())
 
     def render(self, data):
-        self.reset()
+        self.clear_overview()
         self.data = data
         if data["actions"] or data.get("comparisons"):
             self.guide.pack_forget()

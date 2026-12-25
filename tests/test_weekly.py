@@ -180,12 +180,20 @@ class NotesTests(unittest.TestCase):
         app.tracking_tab.database.return_value = self.history
         app.overview_tab = tab = OverviewTab(app, app, lambda: None)
         sample = WeeklyWindow(app, sample=True)
+        self.assertIsNone(app.grab_current())
         self.assertEqual(len(sample.metrics.get_children()), 13)
         app.tracking_tab.database.assert_not_called()
         sample.destroy()
         self.history.save_note(self.a, weekly.defaults()[0], "Tema", "A")
         tab.show_weekly()
         window = tab.weekly
+        tab.show_weekly()
+        self.assertIs(tab.weekly, window)
+        self.assertIsNone(app.grab_current())
+        window.example()
+        window.example()
+        self.assertEqual(sum(isinstance(w, WeeklyWindow) for w in window.winfo_children()), 1)
+        self.assertIsNone(app.grab_current())
         app.busy = False
         app.connected = True
         app.props, app.sites, app.accts, app.ad_sites = {}, {}, {}, {}

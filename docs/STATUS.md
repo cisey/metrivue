@@ -752,3 +752,6 @@ depo ve Windows paketi değiştirilmedi; canlı Google API çağrısı yapılmad
   yalıtıldı ve yalnız bu test ayrı süreçte uyarısız geçti.
 - Gerçek Google hesabı, resmî panel mutabakatı, ağ taraması, Windows görsel
   kabulü ve EXE doğrulaması yapılmadı.
+- İnceleme düzeltmesi: Haftalık pencere ve örneği açıkken Tk girdi kilidi
+  tutulmaz, böylece Takip planının kilit kontrolü engellenmez. Pencereyi
+  yeniden açma ve profil sıfırlama kontrolü hedefli Tk testinde geçti.

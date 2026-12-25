@@ -94,7 +94,6 @@ class WeeklyWindow(tk.Toplevel):
         else:
             self.status.set(self.tr("Profil seçin."))
         self.show_notes()
-        self.grab_set()
 
     def table(self, body, row, headings, widths, height):
         frame = ttk.Frame(body)
@@ -110,10 +109,12 @@ class WeeklyWindow(tk.Toplevel):
         return tree
 
     def example(self):
-        sample = WeeklyWindow(self.app, sample=True, parent=self)
-        self.wait_window(sample)
-        if self.winfo_exists():
-            self.grab_set()
+        for child in self.winfo_children():
+            if isinstance(child, WeeklyWindow):
+                child.deiconify()
+                child.lift()
+                return
+        WeeklyWindow(self.app, sample=True, parent=self)
 
     def dates_text(self):
         return tuple(v.get() for v in self.dates)
