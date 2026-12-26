@@ -555,6 +555,25 @@ EN.update({
 })
 
 
+EN.update({
+    'Kapsam ve dönem': 'Scope and period',
+    'Yerel takip': 'Local monitoring',
+    'Orta': 'Medium',
+    'Bekliyor': 'Pending',
+    'Bulgu yok': 'No findings',
+    'Politika': 'Policy',
+    'Seçili gelir': 'Selected revenue',
+    'Önceki gelir': 'Previous revenue',
+    'Trafik kaynağı': 'Traffic source',
+    'Geçmiş yok': 'No history',
+    'Tüm dosyalar': 'All files',
+    "Tam URL eşleşmesi; farklı host, yol, sorgu ve mobil URL'ler ayrı kalır. Bilinmiyor ≠ 0. En fazla 5.000 satır/kaynak alınır; Google tüm satırları döndürmeyebilir. Kaynakların saat dilimi ve güncelliği farklı olabilir. AdSense URL'si canonical olarak dönebilir. Teknik tarama tarihi, metrik döneminden bağımsızdır.": 'Exact URL matching; different hosts, paths, queries and mobile URLs remain separate. Unknown is not zero. Up to 5,000 rows per source; Google may not return every row. Source timezones and freshness may differ. AdSense URLs may be canonical. Technical scan date is independent of the metric period.',
+    'Gelir tahminidir; dönemler hesap saat dilimindedir. Kırılımlar birbirine eklenmez. Resmî politika kayıtları seçili gelir döneminden bağımsızdır; boş liste güvence değildir. Gelir düşüşü tek başına neden veya politika ihlali göstermez.': 'Revenue is estimated; periods use account timezone. Do not add breakdowns together. Official policy records are independent of the selected revenue period; an empty list is not a guarantee. A revenue decline alone does not establish a cause or policy violation.',
+    'Yalnız Metrivue açıkken teknik tarama planı çalışır. Google verileri kullanıcı yüklediğinde kaydedilir. Taranmayan veya erişilemeyen hedef düzelmiş kabul edilmez. Grafikler ayrı gerçek dönemleri gösterir; CSV sayfa tıklamaları site toplamı değildir.': 'The local technical scan schedule runs only while Metrivue is open. Google data is saved when the user loads it. Unscanned or unreachable targets are not considered fixed. Charts show separate actual periods; CSV page clicks are not site totals.',
+    'Mülk ve tarih aralığı kullanıcı beyanıdır; URL kapsamı kontrol edildi. CSV sayfa raporlarında tarih, arama türü ve filtreler doğrulanamaz. İki dışa aktarım aynı mülk, arama türü ve filtrelerden olmalıdır. Eksik satırlar ve boş tıklamalar bilinmiyor; sıfır değildir.': 'Property and date range are declared by the user; URL scope was checked. CSV page reports cannot verify dates, search type or filters. Both exports must use the same property, search type and filters. Missing rows and blank clicks are unknown, not zero.',
+})
+
+
 def translate(text, language):
     if language != "en":
         return text

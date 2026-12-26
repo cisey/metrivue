@@ -9,6 +9,7 @@ from tkinter import ttk, messagebox
 import math
 
 from .config import OUT
+from . import report_display as view
 from .appearance import localize
 from .layout import wrapped_label, notice_button, set_indeterminate
 from .tracking import History, settings, run_scan, baseline, comparable_changes, technical_points, demo, NOTICE
@@ -33,10 +34,13 @@ class TrackingTab(ttk.Frame):
         self.budget = tk.StringVar(value="100")
         self.delay = tk.StringVar(value="0.5")
         self.filter_label = tk.StringVar()
-        self.status = tk.StringVar(value="Site profili seçin.")
-        self.alert = tk.StringVar(value="")
+        self.status = view.LocalizedVar(self, app, value="Site profili seçin.")
+        self.alert = view.LocalizedVar(self, app)
         self.series_var = tk.StringVar()
         self.series = {}
+        self.series_labels = {}
+        self._series_keys = []
+        self._change_rows = []
         self.graph_points = []
         toolbar = ttk.Frame(self)
         toolbar.pack(fill="x", pady=4)
@@ -45,7 +49,7 @@ class TrackingTab(ttk.Frame):
                                 ("Temsili örnek", self.example)):
             ttk.Button(toolbar, text=label, command=callback,
                        style="Primary.TButton" if callback == self.manual else "TButton").pack(side="left", padx=(0, 5))
-        notice_button(toolbar, NOTICE).pack(side="right")
+        notice_button(toolbar, NOTICE, tr=lambda text: view.label(text, self.status.language)).pack(side="right")
         options = ttk.Frame(self)
         options.pack(fill="x", pady=2)
         self.settings_visible = tk.BooleanVar(value=False)
@@ -90,8 +94,59 @@ class TrackingTab(ttk.Frame):
         self.chart.bind("<Configure>", lambda _: self.draw())
         self.point_table = self.table(graph_body, ("Dönem başlangıcı / tarama UTC", "Dönem bitişi", "Değer", "Kayıt UTC"), (260, 160, 120, 230), side="left")
         self.change_table = self.table(log, ("URL", "Son tarama UTC", "Durum", "Bulgu"), (380, 200, 150, 500))
+        self._mv_relocalize = self.relocalize
         self.after(250, self.poll)
         self.after(3000, self.tick)
+
+    def selected_series_key(self):
+        index = self.combo.current()
+        return self._series_keys[index] if 0 <= index < len(self._series_keys) else ""
+
+    def set_series_labels(self, selected=None):
+        self._series_keys = list(self.series)
+        labels = []
+        for key in self._series_keys:
+            kind, source, url, unit = self.series_labels[key]
+            if kind == "technical":
+                label = ("Technical finding count · " if self.status.language == "en" else TECH_PREFIX) + url
+            else:
+                if self.status.language == "en":
+                    if self.sample and source.endswith(" · TEMSİLİ"):
+                        source = source[:-len(" · TEMSİLİ")] + " · SAMPLE"
+                    elif source == "GSC API · web · final · sayfa":
+                        source = "GSC API · web · final · page"
+                    unit = "clicks" if unit == "tıklama" else unit
+                label = f"{source} · {url} ({unit})"
+            while label in labels:
+                label += " ·"
+            labels.append(label)
+        self.combo.configure(values=labels)
+        if labels:
+            self.combo.current(self._series_keys.index(selected) if selected in self._series_keys else 0)
+        else:
+            self.series_var.set("")
+
+    def relocalize(self, language):
+        key = self.selected_series_key()
+        self.status.relocalize(language)
+        self.alert.relocalize(language)
+        self.set_series_labels(key)
+        for item, row in zip(self.change_table.get_children(), self._change_rows):
+            self.change_table.item(item, values=self.display_change(row))
+        # Keep the existing selected point, chart and all selection IDs intact.
+        for item, row in zip(self.point_table.get_children(), self.graph_points):
+            self.point_table.item(item, values=self.display_point(row))
+        self.draw()
+
+    def display_point(self, point):
+        start, end, value, imported = point
+        return (start, end, view.label("Bilinmiyor", self.status.language) if value is None else value,
+                view.label(imported, self.status.language) if self.sample else imported)
+
+    def display_change(self, row):
+        url, scanned, kind, msg = row
+        return (url, scanned, view.label(kind, self.status.language),
+                view.monitor_evidence(msg, self.status.language, self.sample))
 
     def toggle_settings(self):
         if self.settings_visible.get():
@@ -136,6 +191,9 @@ class TrackingTab(ttk.Frame):
         self.budget.set("100")
         self.delay.set("0.5")
         self.series = {}
+        self.series_labels = {}
+        self._series_keys = []
+        self._change_rows = []
         self.graph_points = []
         self.combo.config(values=[])
         self.compare_button.configure(state="disabled")
@@ -189,7 +247,9 @@ class TrackingTab(ttk.Frame):
             return
         try:
             cfg = self.config(profile)
-            if not messagebox.askyesno("Yerel takip", f"{len(cfg['urls'])} URL her {cfg['hours']} saatte bir, yalnız uygulama açıkken taranacak. Etkinleştirilsin mi?", parent=self):
+            prompt = (f"{len(cfg['urls'])} URLs will be scanned every {cfg['hours']} hours only while the app is open. Enable plan?"
+                      if self.status.language == "en" else f"{len(cfg['urls'])} URL her {cfg['hours']} saatte bir, yalnız uygulama açıkken taranacak. Etkinleştirilsin mi?")
+            if not messagebox.askyesno(view.label("Yerel takip", self.status.language), prompt, parent=self):
                 return
             self.database().set_plan(profile, cfg, True)
             self.plan_status(profile)
@@ -299,22 +359,25 @@ class TrackingTab(ttk.Frame):
         self.load_charts(groups, db.series(profile))
 
     def load_charts(self, groups, metrics):
+        previous = self.selected_series_key()
         self.change_table.delete(*self.change_table.get_children())
         self.series = {}
+        self.series_labels = {}
         log = []
         for url, rows in groups.items():
             self.series[TECH_PREFIX + url] = [(time, "", value, time) for time, value in technical_points(rows)]
+            self.series_labels[TECH_PREFIX + url] = ("technical", "", url, "")
             for i, row in enumerate(rows):
                 for kind, msg in comparable_changes(baseline(rows[:i], row), row):
                     log.append((url, row["scanned"], kind, msg))
-        for item in sorted(log, key=lambda item: item[1], reverse=True)[:200]:
-            self.change_table.insert("", "end", values=item)
+        self._change_rows = sorted(log, key=lambda item: item[1], reverse=True)[:200]
+        for item in self._change_rows:
+            self.change_table.insert("", "end", values=self.display_change(item))
         for (source, url, unit), points in metrics.items():
-            self.series[f"{source} · {url} ({unit})"] = points
-        keys = list(self.series)
-        previous = self.series_var.get()
-        self.combo.config(values=keys)
-        self.series_var.set(previous if previous in self.series else keys[0] if keys else "")
+            key = f"{source} · {url} ({unit})"
+            self.series[key] = points
+            self.series_labels[key] = ("metric", source, url, unit)
+        self.set_series_labels(previous)
         self.select_series()
 
     def example(self):
@@ -334,16 +397,20 @@ class TrackingTab(ttk.Frame):
         self.status.set("TEMSİLİ · veri kaydedilmedi, ağ isteği yapılmadı.")
 
     def select_series(self, event=None):
-        self.compare_button.configure(state="normal" if self.series_var.get().startswith(TECH_PREFIX) else "disabled")
-        self.graph_points = self.series.get(self.series_var.get(), [])
+        key = self.selected_series_key()
+        self.compare_button.configure(state="normal" if key.startswith(TECH_PREFIX) else "disabled")
+        self.graph_points = self.series.get(key, [])
         self.point_table.delete(*self.point_table.get_children())
-        for start, end, value, imported in self.graph_points:
-            self.point_table.insert("", "end", values=(start, end, "Bilinmiyor" if value is None else value, imported))
+        for point in self.graph_points:
+            self.point_table.insert("", "end", values=self.display_point(point))
         self.draw()
 
     def compare(self):
         tr = self.app.tr
-        url = self.series_var.get()[len(TECH_PREFIX):]
+        key = self.selected_series_key()
+        if not key.startswith(TECH_PREFIX):
+            return
+        url = key[len(TECH_PREFIX):]
         title = tr("Teknik karşılaştırma")
         sample = self.sample
         if sample:

@@ -1,5 +1,37 @@
 # Durum / Status
 
+## 2026-12-26 - PR #20 evidence provenance correction
+
+- Live multiline HTML evidence remains verbatim; only controlled sample and exact UI-only status text is translated.
+- Page report presentation uses structured profile, dates and source labels; provider values are opaque, including delimiter-like text.
+- Synthetic real-parser/Tk/temporary SQLite and provider-payload regressions passed. 25 targeted, SiteHealth 17/17, main suite 263 pass + one expected Windows symlink skip (264). No real Google account or release.
+
+## 2026-12-26 — İngilizce arayüz, paket 2: Raporlar ve Takip
+
+- Trafik kaybı / Sayfa performansı raporlarında yüklü dönem durumları,
+  bilinen hata ve eksik değer etiketleri, temsili tarama başlıkları ve
+  kapsam açıklamaları EN/TR gösterilir. Kaynak URL'ler, tarih ve kapsam
+  verileri, yerel kayıtlar, sıfır/eksik ayrımı ve rapor çıktıları korunur.
+- Gelir ekranında karşılaştırma, dönem/kalite durumları ve kırılım
+  başlıkları çevrilir. Google politika metinleri, grup adları ve
+  kullanıcı verileri özgün biçimde bırakılır.
+- Takip grafik seçicisi alttaki sabit seri kimliğini korur; çevrilmiş
+  etiket hiçbir işlem veya kayıt anahtarı olarak kullanılmaz. Seçili
+  seri, grafik değerleri, ayarlar ve taslak filtre metni EN/TR geçişinde
+  korunur. Yerel uyarı durumu ve temel temsili olay açıklamaları çevrilir.
+- Çoklu URL denetiminin temel durum/öncelik/eksik ve temsili etiketleri
+  çevrilir; seçili sonuç dil değişince tekrar çizilir. Ham teknik
+  rapor ayrıntıları, sağlayıcı metinleri ve serbest metinler özgün
+  dilinde kalabilir. EN beta ibaresi kaldırılmadı.
+- Windows: SiteHealth 17/17 ve Metrivue 261 başarılı + 1 Windows
+  symlink atlaması (262). Yeni gerçek Tk dil regresyonları 3/3.
+  Hem TR hem EN'de 24 panel ve 4 Genel Bakış açık/kapalı kontrolü
+  geçti (toplam 48 panel ve 8 Genel Bakış karşılaştırması).
+  Sentetik Trafik, Sayfa, Gelir, Takip ve Çoklu URL ekranlarının
+  İngilizce koyu tema görselleri gerçek Tk'de incelendi.
+  Gerçek Google hesabı, kullanıcı verisi, yeni ücretli servis, Rust,
+  birleştirme ve EXE yayını yok.
+
 ## 2026-12-26 — İngilizce arayüz, paket 1: Genel Bakış ve Haftalık
 
 - Genel Bakış'ta sabit/dinamik başlıklar, filtre seçenekleri, öncelikler,

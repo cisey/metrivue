@@ -36,6 +36,7 @@ from SiteHealth import build_gui as build_health_gui
 from .integration import scan_snapshot, combined_markdown, sc_row_url
 from .traffic_loss_ui import TrafficLossTab
 from .site_profiles import ProfileStore, MANUAL, resolve_resources
+from .report_display import LocalizedVar
 from .site_profiles_ui import manage_profiles
 from .page_analysis_ui import PageAnalysisTab
 from .publisher_ui import PublisherTab
@@ -127,7 +128,7 @@ class App(tk.Tk):
         self.profile_status = tk.StringVar(value="")
         wrapped_label(status_bar, textvariable=self.profile_status, style="Muted.TLabel").pack(side="top", fill="x")
         self.connect_progress = ttk.Progressbar(status_bar, mode="determinate", value=0)
-        self.tracking_notice = tk.StringVar(value="")
+        self.tracking_notice = LocalizedVar(self, self)
         tracking_label = wrapped_label(status_bar, textvariable=self.tracking_notice, style="Alert.TLabel")
         def tracking_visibility(*_):
             if self.tracking_notice.get():
@@ -183,6 +184,7 @@ class App(tk.Tk):
     def apply_appearance(self):
         self.palette = apply_palette(self, self.ui_preferences["theme"])
         localize(self, self.ui_preferences["language"])
+        self.tracking_notice.relocalize(self.ui_preferences["language"])
         self.relabel_profile_combo()
         self.set_health_url.set_theme(self.ui_preferences["theme"] == "dark", self.palette)
         self.set_health_url.set_language(self.ui_preferences["language"])

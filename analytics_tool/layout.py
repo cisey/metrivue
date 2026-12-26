@@ -10,7 +10,9 @@ def bind_localized_status(label, source):
     label.configure(textvariable=display)
     label._mv_display_language = "tr"
     def refresh(*_):
-        display.set(translate(source.get(), label._mv_display_language))
+        formatter = getattr(source, "display", None)
+        display.set(formatter(label._mv_display_language) if callable(formatter)
+                    else translate(source.get(), label._mv_display_language))
     def relocalize(language):
         label._mv_display_language = language
         refresh()
@@ -36,10 +38,10 @@ def wrapped_label(parent, **kwargs):
     return label
 
 
-def notice_button(parent, text):
+def notice_button(parent, text, tr=lambda text: text):
     """Keep methodological caveats available without consuming result space."""
     return ttk.Button(parent, text="Bilgi", command=lambda: messagebox.showinfo(
-        "Kapsam ve yorumlama", text, parent=parent))
+        tr("Kapsam ve yorumlama"), tr(text), parent=parent))
 
 
 def result_split(parent):
