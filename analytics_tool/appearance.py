@@ -7,17 +7,24 @@ import tempfile
 import tkinter as tk
 from tkinter import ttk
 
+# Brand palette shared with the public product preview.
 PALETTES = {
-    "light": dict(bg="#f4f6fa", surface="#ffffff", text="#192438", muted="#526174",
-                  border="#d9e1eb", accent="#2457bd", selected="#e5edff", selected_text="#19469b",
-                  good="#16733b", bad="#b42318", warn="#935400", disabled="#778590",
-                  primary="#2457bd", primary_hover="#1a479f", primary_pressed="#153a84",
-                  on_primary="#ffffff", header="#ffffff"),
-    "dark": dict(bg="#141c29", surface="#1e2939", text="#eef2fa", muted="#b2bed1",
-                 border="#39475b", accent="#91b8ff", selected="#2e466c", selected_text="#ffffff",
-                 good="#8fe2ae", bad="#ff9c9a", warn="#ffcc85", disabled="#98a4ad",
-                 primary="#2855ae", primary_hover="#3267c5", primary_pressed="#1d428d",
-                 on_primary="#ffffff", header="#1e2939"),
+    "light": dict(
+        bg="#f4f0e7", surface="#fbf8f2", text="#1b211f",
+        muted="#4f5c56", border="#d2ccbf", accent="#0f6b7a",
+        selected="#d9ece9", selected_text="#164e50", good="#1f6b44",
+        bad="#9f2f27", warn="#8a5a1f", disabled="#64716a",
+        primary="#0f6b7a", primary_hover="#0d5865", primary_pressed="#084650",
+        on_primary="#ffffff", header="#fbf8f2",
+    ),
+    "dark": dict(
+        bg="#121917", surface="#1b2623", text="#f0f3ee",
+        muted="#a9b7b1", border="#35433e", accent="#8fe0d8",
+        selected="#173a38", selected_text="#d6f3ef", good="#99e2b4",
+        bad="#ffb3a7", warn="#f0c07e", disabled="#8c9c95",
+        primary="#1b6767", primary_hover="#237575", primary_pressed="#155555",
+        on_primary="#ffffff", header="#202d29",
+    ),
 }
 
 DEFAULTS = {"theme": "light", "language": "tr"}
@@ -52,6 +59,7 @@ def write_preferences(path, values):
 
 # UI text only. Existing exports, metric names, API keys, and dynamic evidence stay intact.
 EN = {
+    "Neyin değiştiğini gör. Nedenini anla.": "See what changed. Understand why.",
     "Temiz": "Clean", "Şüpheli (Direct/Unassigned)": "Suspect (Direct/Unassigned)",
     "Toplam": "Total", "Temiz (önceki dönem)": "Clean (previous period)", "Temiz değişim": "Clean change",
     "Temiz oturum (GA)": "Clean sessions (GA)", "Şüpheli oturum (GA)": "Suspect sessions (GA)",
@@ -647,11 +655,12 @@ def rounded_rows(size=18, radius=6):
 
 
 def _rounded_image(root, fill, border):
-    image = tk.PhotoImage(master=root, width=18, height=18)
-    spans = rounded_rows()
+    size, radius = 24, 9
+    image = tk.PhotoImage(master=root, width=size, height=size)
+    spans = rounded_rows(size=size, radius=radius)
     for y, (left, right) in enumerate(spans):
         image.put(border, to=(left, y, right, y + 1))
-        if 0 < y < 17:
+        if 0 < y < size - 1:
             inside_left = max(left + 1, spans[y-1][0], spans[y+1][0])
             inside_right = min(right - 1, spans[y-1][1], spans[y+1][1])
             if inside_right > inside_left:
@@ -679,7 +688,7 @@ def _modern_theme(root, style, theme, p):
                 return value
             style.element_create(element, "image", img(default),
                                  *((state, img(colors)) for state, colors in states),
-                                 border=7, sticky="nsew")
+                                 border=10, padding=3, sticky="nsew")
         def button_layout(element):
             return [(element, {"sticky": "nsew", "children": [
                 ("Button.padding", {"sticky": "nsew", "children": [
@@ -692,8 +701,21 @@ def _modern_theme(root, style, theme, p):
             ("focus", (p["primary"], p["accent"])), ("active", (p["primary_hover"], p["primary_hover"]))])
         surface("MV.Tab", (p["bg"], p["bg"]), [
             ("selected", (p["selected"], p["selected"])), ("active", (p["surface"], p["border"]))])
+        surface("MV.Card", (p["surface"], p["border"]), [])
+        surface("MV.Field", (p["surface"], p["border"]), [
+            ("disabled", (p["bg"], p["border"])),
+            ("focus", (p["surface"], p["accent"]))])
         style.layout("TButton", button_layout("MV.Button"))
         style.layout("Primary.TButton", button_layout("MV.Primary"))
+        style.layout("Card.TFrame", [("MV.Card", {"sticky": "nsew"})])
+        # Keep native editable text areas and the combobox arrow, replacing only their outer fields.
+        style.layout("TEntry", [("MV.Field", {"sticky": "nsew", "children": [
+            ("Entry.padding", {"sticky": "nsew", "children": [
+                ("Entry.textarea", {"sticky": "nsew"})]})]})])
+        style.layout("TCombobox", [("MV.Field", {"sticky": "nsew", "children": [
+            ("Combobox.downarrow", {"side": "right", "sticky": "ns"}),
+            ("Combobox.padding", {"sticky": "nsew", "children": [
+                ("Combobox.textarea", {"sticky": "nsew"})]})]})])
         style.layout("TNotebook.Tab", [("MV.Tab", {"sticky": "nsew", "children": [
             ("Notebook.padding", {"side": "top", "sticky": "nsew", "children": [
                 ("Notebook.focus", {"side": "top", "sticky": "nsew", "children": [
@@ -710,31 +732,41 @@ def apply_palette(root, theme):
                     bordercolor=p["border"], lightcolor=p["border"], darkcolor=p["border"],
                     troughcolor=p["bg"], focuscolor=p["accent"], relief="flat")
     style.configure("Brand.TFrame", background=p["header"])
-    style.configure("Brand.TLabel", background=p["header"], foreground=p["text"],
-                    font=("Segoe UI", 19, "bold"))
+    style.configure("Brand.TLabel", background=p["header"], foreground=p["accent"],
+                    font=("Segoe UI", 20, "bold"))
     style.configure("BrandMuted.TLabel", background=p["header"], foreground=p["muted"])
-    style.configure("Primary.TButton", foreground=p["on_primary"], background=p["primary"],
+    style.configure("BrandTagline.TLabel", background=p["header"], foreground=p["muted"],
+                    font=("Segoe UI", 10))
+    style.configure("Card.TFrame", background=p["bg"])
+    style.configure("CardInner.TFrame", background=p["surface"])
+    style.configure("Card.TLabel", background=p["surface"], foreground=p["text"])
+    style.configure("CardSummary.TLabel", background=p["surface"], foreground=p["text"],
+                    font=("Segoe UI", 12, "bold"))
+    style.configure("Primary.TButton", foreground=p["on_primary"], background=p["bg"],
                     font=("Segoe UI", 10, "bold"), padding=(12, 5))
     style.map("Primary.TButton", foreground=[("disabled", p["muted"]), ("!disabled", p["on_primary"])])
     style.configure("TFrame", background=p["bg"])
     style.configure("TLabel", background=p["bg"], foreground=p["text"])
     style.configure("Muted.TLabel", foreground=p["muted"])
     style.configure("Alert.TLabel", foreground=p["warn"])
-    style.configure("TButton", background=p["surface"], foreground=p["text"], padding=(10, 4))
-    style.map("TButton", background=[("active", p["selected"])], foreground=[("disabled", p["disabled"]), ("active", p["selected_text"])])
+    style.configure("TButton", background=p["bg"], foreground=p["text"], padding=(10, 4))
+    style.map("TButton", background=[("active", p["bg"])], foreground=[("disabled", p["disabled"]), ("active", p["selected_text"])])
     for name in ("TEntry", "TCombobox"):
         style.configure(name, fieldbackground=p["surface"], foreground=p["text"], insertcolor=p["text"],
-                        bordercolor=p["border"], padding=(6, 3), insertwidth=2, selectbackground=p["selected"], selectforeground=p["selected_text"])
+                        bordercolor=p["border"], padding=(6, 3), insertwidth=2, selectbackground=p["selected"], selectforeground=p["selected_text"],
+                        arrowcolor=p["muted"], arrowsize=12)
         style.map(name, fieldbackground=[("readonly", p["surface"]), ("disabled", p["bg"])],
                   foreground=[("disabled", p["disabled"]), ("readonly", p["text"])])
-    style.configure("TNotebook", background=p["bg"], borderwidth=0, tabmargins=(0, 2, 0, 3))
+    style.configure("TNotebook", background=p["bg"], borderwidth=0, bordercolor=p["bg"],
+                    lightcolor=p["bg"], darkcolor=p["bg"], tabmargins=(0, 2, 0, 3))
     style.configure("TNotebook.Tab", padding=(14, 5), background=p["bg"], foreground=p["muted"])
     style.map("TNotebook.Tab", background=[("selected", p["selected"]), ("active", p["selected"])],
               foreground=[("selected", p["selected_text"]), ("active", p["selected_text"])])
     style.configure("Shell.TNotebook.Tab", font=("Segoe UI", 11, "bold"), padding=(20, 7))
-    style.configure("Treeview", borderwidth=0, relief="flat", background=p["surface"], fieldbackground=p["surface"], foreground=p["text"], rowheight=26)
+    style.configure("Treeview", borderwidth=0, relief="flat", background=p["surface"], fieldbackground=p["surface"],
+                    bordercolor=p["surface"], lightcolor=p["surface"], darkcolor=p["surface"], foreground=p["text"], rowheight=26)
     style.map("Treeview", background=[("selected", p["selected"])], foreground=[("selected", p["selected_text"])])
-    style.configure("Treeview.Heading", background=p["bg"], foreground=p["muted"], relief="flat", padding=(8, 5), font=("Segoe UI", 10, "bold"))
+    style.configure("Treeview.Heading", background=p["header"], foreground=p["muted"], relief="flat", padding=(8, 5), font=("Segoe UI", 10, "bold"))
     style.map("Treeview.Heading", background=[("active", p["selected"])])
     style.configure("TProgressbar", background=p["accent"], troughcolor=p["surface"], borderwidth=0, thickness=6)
     for orient in ("Vertical", "Horizontal"):
@@ -742,9 +774,12 @@ def apply_palette(root, theme):
                         borderwidth=0, arrowsize=12, relief="flat")
         style.map(orient + ".TScrollbar", background=[("active", p["muted"])])
     style.configure("TLabelframe", borderwidth=1, relief="solid")
-    for name in ("TCheckbutton", "TRadiobutton", "Health.TRadiobutton"):
-        style.configure(name, background=p["bg"], foreground=p["text"], indicatorbackground=p["surface"], indicatorforeground=p["accent"])
-        style.map(name, background=[("active", p["bg"])], foreground=[("disabled", p["disabled"]), ("active", p["text"])], indicatorbackground=[("disabled", p["bg"]), ("selected", p["selected"]), ("!selected", p["surface"])], indicatorforeground=[("disabled", p["disabled"]), ("!disabled", p["accent"])])
+    style.configure("TLabelframe.Label", background=p["bg"], foreground=p["muted"],
+                    font=("Segoe UI", 10, "bold"))
+    for name in ("TCheckbutton", "TRadiobutton", "Health.TRadiobutton", "Card.TCheckbutton", "Card.TRadiobutton"):
+        control_bg = p["surface"] if name.startswith("Card.") else p["bg"]
+        style.configure(name, background=control_bg, foreground=p["text"], indicatorbackground=p["surface"], indicatorforeground=p["accent"])
+        style.map(name, background=[("active", control_bg)], foreground=[("disabled", p["disabled"]), ("active", p["text"])], indicatorbackground=[("disabled", p["bg"]), ("selected", p["selected"]), ("!selected", p["surface"])], indicatorforeground=[("disabled", p["disabled"]), ("!disabled", p["accent"])])
     root.option_add("*TCombobox*Listbox.background", p["surface"])
     root.option_add("*TCombobox*Listbox.foreground", p["text"])
     root.option_add("*TCombobox*Listbox.selectBackground", p["selected"])

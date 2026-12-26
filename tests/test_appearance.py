@@ -26,6 +26,7 @@ class AppearanceTests(unittest.TestCase):
         self.assertEqual(translate("Genel Bakış", "en"), "Overview")
         self.assertEqual(translate("Genel Bakış", "tr"), "Genel Bakış")
         self.assertEqual(translate("properties/123", "en"), "properties/123")
+        self.assertEqual(translate("Neyin değiştiğini gör. Nedenini anla.", "en"), "See what changed. Understand why.")
 
     def test_small_screen_geometry(self):
         self.assertEqual(window_geometry(1366, 768), "1334x678")
@@ -37,6 +38,11 @@ class AppearanceTests(unittest.TestCase):
         self.assertEqual(spans[9], (0, 18))
         self.assertGreater(spans[0][0], 0)
         self.assertTrue(all(0 <= a < b <= 18 for a,b in spans))
+        soft = rounded_rows(24, 9)
+        self.assertEqual(soft, soft[::-1])
+        self.assertGreater(soft[0][0], spans[0][0])
+        self.assertEqual(soft[12], (0, 24))
+        self.assertTrue(all(0 <= a < b <= 24 for a,b in soft))
 
     def test_palette_contrast(self):
         def luminance(color):
@@ -44,11 +50,16 @@ class AppearanceTests(unittest.TestCase):
             c = [x/12.92 if x <= .04045 else ((x+.055)/1.055)**2.4 for x in c]
             return sum(x*y for x,y in zip(c, (.2126,.7152,.0722)))
         for p in PALETTES.values():
-            for role in ("text", "muted", "good", "bad", "warn"):
+            for role in ("text", "muted", "good", "bad", "warn", "accent", "disabled"):
                 a,b = sorted((luminance(p[role]), luminance(p["surface"])))
                 self.assertGreaterEqual((b+.05)/(a+.05), 4.5, (role,p))
             a,b = sorted((luminance(p["selected_text"]), luminance(p["selected"])))
             self.assertGreaterEqual((b+.05)/(a+.05), 4.5)
+            for foreground, background in (("accent", "header"), ("muted", "header"),
+                                           ("on_primary", "primary"), ("on_primary", "primary_hover"),
+                                           ("on_primary", "primary_pressed")):
+                a,b = sorted((luminance(p[foreground]), luminance(p[background])))
+                self.assertGreaterEqual((b+.05)/(a+.05), 4.5, (foreground, background))
 
     def test_package_manifest_and_no_private_files(self):
         self.assertEqual(set(MODULES), {p.name for p in (ROOT / "analytics_tool").glob("*.py")})
