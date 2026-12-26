@@ -1,7 +1,7 @@
 """Exact selected-page Search Console query comparison; missing is not zero."""
 import math
 
-from .traffic_loss import GOOGLE_LIMIT, property_contains, validate_periods
+from .traffic_loss import GOOGLE_LIMIT, property_contains, validate_periods, sc_envelope_clear, sc_rows
 from .formatting import format_position, sc_safe_range
 
 METRICS = ("clicks", "impressions", "ctr", "position")
@@ -12,9 +12,9 @@ NOTICE = ("Yalnız web araması ve tamamlanmış veri; dönem başına en fazla 
 
 def parse_rows(response):
     result = {}
-    for row in response.get("rows", []):
+    for row in sc_rows(response):
         keys = row.get("keys", [])
-        if len(keys) != 1 or not isinstance(keys[0], str) or not keys[0] or keys[0] in result:
+        if not isinstance(keys, list) or len(keys) != 1 or not isinstance(keys[0], str) or not keys[0] or keys[0] in result:
             raise ValueError("Invalid or duplicate query")
         values = []
         for key in METRICS:
@@ -44,6 +44,10 @@ def compare_queries(previous, current):
     return sorted(rows, key=lambda r: (r[3][0] is None, r[3][0] or 0, r[0]))
 
 
+class QueryComparison(list):
+    diagnosis_verified = False
+
+
 def fetch_query_comparison(client, prop, url, dates, today=None):
     if not property_contains(prop, url):
         raise ValueError("URL outside property")
@@ -51,22 +55,28 @@ def fetch_query_comparison(client, prop, url, dates, today=None):
     sc_safe_range("Özel aralık", p0, p1, today)
     sc_safe_range("Özel aralık", c0, c1, today)
 
+    verified = []
     def fetch(start, end):
         body = {"startDate": start.isoformat(), "endDate": end.isoformat(),
                 "dimensions": ["query"], "type": "web", "dataState": "final",
                 "rowLimit": GOOGLE_LIMIT, "aggregationType": "auto",
                 "dimensionFilterGroups": [{"groupType": "and", "filters": [
                     {"dimension": "page", "operator": "equals", "expression": url}]}]}
-        return parse_rows(client.sc.searchanalytics().query(siteUrl=prop, body=body).execute())
+        response = client.sc.searchanalytics().query(siteUrl=prop, body=body).execute()
+        rows = sc_rows(response)
+        verified.append(response.get("responseAggregationType") == "byPage" and len(rows) <= GOOGLE_LIMIT and sc_envelope_clear(response))
+        return parse_rows(response)
 
     old, new = fetch(p0, p1), fetch(c0, c1)
-    return compare_queries(old, new), (len(old), len(new))
+    rows = QueryComparison(compare_queries(old, new))
+    rows.diagnosis_verified = all(verified)
+    return rows, (len(old), len(new))
 
 
 def sample_comparison():
     return compare_queries(
         {"örnek sorgu": (100, 1000, .1, 4), "eski sorgu": (15, 200, .075, 8)},
-        {"örnek sorgu": (50, 900, .055, 7), "yeni sorgu": (10, 100, .1, 5)}), (2, 2)
+        {"örnek sorgu": (50, 900, 50/900, 7), "yeni sorgu": (10, 100, .1, 5)}), (2, 2)
 
 
 def values(row, unknown="Bilinmiyor"):

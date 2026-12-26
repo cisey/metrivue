@@ -1,5 +1,13 @@
 # Durum / Status
 
+## 2026-12-26 — Arama tıklama farkı teşhisi (taslak)
+
+- Haftalık GSC mülk toplamlarından gösterim ve CTR katkıları tam kesirle ayrılır; ortalama sıra yalnız gözlem, kesin neden değildir.
+- Aynı mülk/dönemde mevcut Google sayfa karşılaştırmasının seçili satırı ve mevcut sorgu penceresindeki dönen seçili sorgu için fark/katkı gösterilir. CSV farklı kapsamda tutulur, eksik satırlar sıfır değildir. Ek API çağrısı yok.
+- TR/EN haftalık CSV/Markdown bölümü eklendi. Temsili veri ve gerçek veri kapsamı ayrı; kapsam/uyarı/tarih/CTR uyuşmazlığında katkı gösterilmez.
+- 278 başarılı + 1 Windows symlink atlaması (279), SiteHealth 17/17. 7 yeni odaklı test, gerçek Tk üç boyut/iki dil/iki tema. Canlı Google verisi ve yeni ücretli servis kullanılmadı. Ayrıntılar: [SEARCH_CHANGE.md](SEARCH_CHANGE.md).
+
+
 ## 2026-12-26 - PR #20 evidence provenance correction
 
 - Live multiline HTML evidence remains verbatim; only controlled sample and exact UI-only status text is translated.

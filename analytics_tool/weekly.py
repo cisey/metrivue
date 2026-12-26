@@ -7,7 +7,7 @@ from .formatting import sc_safe_range
 from .page_analysis import number
 from .publisher import report_args
 from .site_profiles import resolve_resources
-from .traffic_loss import default_google_periods, property_contains, validate_periods
+from .traffic_loss import default_google_periods, property_contains, validate_periods, sc_envelope_clear, sc_rows
 
 GA = ["activeUsers", "sessions", "screenPageViews"]
 SC = ["clicks", "impressions", "ctr", "position"]
@@ -102,7 +102,10 @@ def search(client, profile, start, end):
     body = dict(startDate=start.isoformat(), endDate=end.isoformat(), type="web",
                 dataState="final", aggregationType="byProperty")
     response = client.sc.searchanalytics().query(siteUrl=profile["sc"], body=body).execute()
-    rows = response.get("rows", [])
+    try:
+        rows = sc_rows(response)
+    except ValueError:
+        return Total(quality="Kapsam belirsiz")
     if not rows:
         return Total(quality="Eksik")
     if (not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict)
@@ -113,7 +116,10 @@ def search(client, profile, start, end):
     values = (count(clicks), count(impressions),
               ctr * 100 if ctr is not None and 0 <= ctr <= 1 else None,
               position if position is not None and position >= 1 else None)
-    return total(values, response.get("warnings") or response.get("metadata"))
+    result = total(values, not sc_envelope_clear(response))
+    verified = response.get("responseAggregationType") == "byProperty" and sc_envelope_clear(response)
+    return Total(result.values, result.quality, scope=(profile["sc"], "web", "final", "byProperty", "PT", "overall") if verified else (),
+                 period=(start.isoformat(), end.isoformat()) if verified else ())
 
 
 def adsense(client, profile, start, end):
@@ -222,7 +228,9 @@ def demo(dates=None):
     scope = ("sample", "sample", "ACCOUNT_TIME_ZONE")
     return {
         "GA4": (total((800, 920, 1500)), total((900, 1020, 1700))),
-        "GSC": (total((200, 5000, 4, 8.43)), total((250, 5000, 5, 7.52))),
+        "GSC": tuple(Total(values, scope=("sample", "web", "final", "byProperty", "PT", "overall"),
+                           period=tuple(day.isoformat() for day in span))
+                     for values, span in zip(((200, 5000, 4, 8.43), (250, 5000, 5, 7.52)), spans)),
         "AdSense": tuple(Total(values, currency="USD", scope=scope,
                                period=tuple(day.isoformat() for day in span))
                          for values, span in zip(((12, 1200, 2400, 20, 10, 2),

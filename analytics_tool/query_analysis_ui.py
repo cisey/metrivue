@@ -5,6 +5,7 @@ from tkinter import ttk
 from .appearance import apply_palette, localize
 from .layout import wrapped_label
 from .query_analysis import NOTICE, values
+from . import search_change
 from .traffic_loss import GOOGLE_LIMIT
 
 
@@ -35,10 +36,10 @@ def show_queries(app, url, dates, rows, counts, sample=False):
         anchor = "w" if col == "query" else "e"
         tree.heading(col, text=label, anchor=anchor)
         tree.column(col, width=220 if col == "query" else 185, stretch=False, anchor=anchor)
-    for row in rows:
+    for index, row in enumerate(rows):
         query, *metrics = values(row, "—")
         compact = [f"{metrics[i]} → {metrics[i+1]} ({metrics[i+2]})" for i in range(0, len(metrics), 3)]
-        tree.insert("", "end", values=(query, *compact))
+        tree.insert("", "end", iid=str(index), values=(query, *compact))
     vs = ttk.Scrollbar(table, orient="vertical", command=tree.yview)
     hs = ttk.Scrollbar(table, orient="horizontal", command=tree.xview)
     tree.configure(yscrollcommand=vs.set, xscrollcommand=hs.set)
@@ -47,6 +48,28 @@ def show_queries(app, url, dates, rows, counts, sample=False):
     hs.grid(row=1, column=0, sticky="ew")
     table.rowconfigure(0, weight=1)
     table.columnconfigure(0, weight=1)
+    diagnosis = tk.StringVar(dialog)
+    diagnosis_label = ttk.Label(frame, textvariable=diagnosis, wraplength=780, style="Muted.TLabel")
+    diagnosis_label.pack(fill="x", pady=3)
+    frame.bind("<Configure>", lambda e: diagnosis_label.configure(wraplength=max(280, e.width-20)), add="+")
+    def show_diagnosis(event=None):
+        selected = tree.selection()
+        if not selected:
+            result = search_change.Analysis(search_change.PENDING)
+        elif not sample and not getattr(rows, "diagnosis_verified", False):
+            result = search_change.Analysis(search_change.SCOPE)
+        else:
+            result = search_change.compare_values(*rows[int(selected[0])][1:3], ctr_percent=False)
+        values_ = search_change.rows(result, app.tr)
+        diagnosis.set(app.tr(search_change.QUERY_NOTICE) + " · " + app.tr(result.status) + " · " +
+                      " | ".join(f"{row[0]}: {row[-1]}" for row in (values_[0], values_[1], values_[-1])) +
+                      "\n" + app.tr(search_change.NOTICE))
+    tree.bind("<<TreeviewSelect>>", show_diagnosis)
+    dialog._mv_relocalize = lambda language: show_diagnosis()
+    if rows:
+        tree.selection_set("0")
+        tree.focus("0")
+    show_diagnosis()
     ttk.Button(frame, text="Kapat", command=dialog.destroy).pack(anchor="e", pady=(6, 0))
     apply_palette(dialog, app.ui_preferences["theme"])
     localize(dialog, app.ui_preferences["language"])

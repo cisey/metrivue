@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 from uuid import uuid4
 
-from . import alerts, revenue_change, weekly
+from . import alerts, revenue_change, search_change, weekly
 from .config import OUT
 
 REPORTS = Path(OUT) / "analiz"
@@ -259,6 +259,7 @@ def build_data(profile, dates, results, sample=False, notes=(), events=(), gener
         "sources": sources,
         "metrics": metrics,
         "revenue_analysis": revenue_change.evaluate(results.get("AdSense"), profile, dates, sample=sample),
+        "search_analysis": search_change.evaluate(results.get("GSC"), profile, dates, sample=sample),
         "notes": _collect_notes(notes, spans),
         "events": _collect_events(events, spans, profile, bool(sample)),
     }
@@ -310,6 +311,10 @@ def sections(data, tr):
          revenue_change.rows(data.get("revenue_analysis", revenue_change.Analysis(revenue_change.PENDING)), tr)
          + [(tr(data.get("revenue_analysis", revenue_change.Analysis(revenue_change.PENDING)).status), "", "", ""),
             (tr(revenue_change.NOTICE), "", "", "")]),
+        (tr(search_change.LABEL), (tr("Metrik"), tr("Önceki"), tr("Güncel"), tr(search_change.CONTRIBUTION)),
+         search_change.rows(data.get("search_analysis", search_change.Analysis(search_change.PENDING)), tr)
+         + [(tr(data.get("search_analysis", search_change.Analysis(search_change.PENDING)).status), "", "", ""),
+            (tr(search_change.NOTICE), "", "", "")]),
     )
 
 
@@ -348,7 +353,7 @@ def csv_text(data, tr, decimal_separator=None):
                 writer.writerow([csv_cell(cell) for cell in values[:2]]
                                 + [csv_metric_cell(cell, decimal_separator) for cell in values[2:6]]
                                 + [csv_cell(cell) for cell in values[6:]])
-            elif index == 4:  # Appended diagnosis section; preserve old sections/order.
+            elif index in (4, 5):  # Appended diagnosis sections; preserve old sections/order.
                 writer.writerow([csv_cell(values[0])] +
                                 [csv_metric_cell(cell, decimal_separator) for cell in values[1:]])
             else:
