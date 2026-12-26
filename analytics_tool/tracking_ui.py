@@ -504,19 +504,26 @@ class TrackingTab(ttk.Frame):
         low, high = min(0, min(values)), max(0, max(values))
         if low == high:
             high = low + 1
-        left, right, top, bottom = 68, max(70, width - 24), 20, max(21, height - 38)
+        # Measure the actual translated caption before positioning the plot.
+        # Reserve room for wrapped text and for the top tick/marker radius.
+        caption = c.create_text(8, 5, text=self.app.tr("Son 30 gözlem · sıralı, zaman ölçekli değil"),
+                                anchor="nw", width=max(1, width-16), font=("Segoe UI", 8),
+                                fill=p["muted"], tags=("chart-caption",))
+        caption_bottom = c.bbox(caption)[3]
+        left, right = 68, max(70, width - 24)
+        top = max(26, caption_bottom + 12)
+        bottom = max(top + 1, height - 38)
         for i in range(3):
             val = low + (high-low)*i/2
             y = bottom - (bottom-top)*i/2
-            c.create_line(left, y, right, y, fill=p["border"])
-            c.create_text(left-8, y, text=f"{val:.2f}", anchor="e", fill=p["muted"])
+            c.create_line(left, y, right, y, fill=p["border"], tags=("chart-grid",))
+            c.create_text(left-8, y, text=f"{val:.2f}", anchor="e", fill=p["muted"], tags=("chart-tick",))
         for i, (start, end, value, imported) in enumerate(points):
             x = left + (right-left)*(i+0.5)/len(points)
             if value is not None and math.isfinite(float(value)):
                 y = bottom - (float(value)-low)/(high-low)*(bottom-top)
-                c.create_oval(x-4, y-4, x+4, y+4, fill=p["accent"], outline="")
+                c.create_oval(x-4, y-4, x+4, y+4, fill=p["accent"], outline="", tags=("chart-point",))
             else:
-                c.create_text(x, bottom-6, text="?", fill=p["warn"])
+                c.create_text(x, bottom-6, text="?", fill=p["warn"], tags=("chart-point",))
             if i in (0, len(points)-1) or len(points) <= 5:
                 c.create_text(x, bottom+12, text=start[:10], font=("Segoe UI", 8), fill=p["text"])
-        c.create_text(right, 6, text=self.app.tr("Son 30 gözlem · sıralı, zaman ölçekli değil"), anchor="ne", fill=p["muted"])
