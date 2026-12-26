@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from html import escape
 import io
+import locale
+import sys
 from pathlib import Path
 import re
 from uuid import uuid4
@@ -26,6 +28,7 @@ NOTICE = ("Eksik değer — olarak gösterilir ve sıfır sayılmaz; 0 gerçek s
 NO_NOTES = "Bu dönemlerde kayıtlı not yok."
 NO_EVENTS = "Bu dönemlerde teknik olay yok."
 _NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?%?")
+_MONEY_CELL = re.compile(r"(" + _NUMBER.pattern + r")( (?:[A-Z]{3}|\?)(?: \*)?)")
 _MD_SPECIAL = re.compile(r"([\\`*_\[\]{}()|!#~])")
 
 
@@ -56,6 +59,38 @@ def csv_cell(value):
     if text[0] in "=+-@\t\r\n" or text.lstrip().startswith(("=", "+", "-", "@")):
         return "'" + text
     return text
+
+
+def csv_decimal_separator():
+    """Use the OS user decimal separator, independent of the UI language.
+
+    Windows Excel normally uses this setting, including user overrides.
+    Do not call setlocale(), since it would alter the whole application.
+    """
+    separator = None
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            buffer = ctypes.create_unicode_buffer(8)
+            # Windows LOCALE_SDECIMAL (0x0000000E), user-default locale.
+            if ctypes.windll.kernel32.GetLocaleInfoEx(None, 0xE, buffer, len(buffer)):
+                separator = buffer.value
+        except (AttributeError, OSError):
+            pass
+    if separator not in (".", ","):
+        separator = locale.localeconv().get("decimal_point")
+    return separator if separator in (".", ",") else "."
+
+
+def csv_metric_cell(value, decimal_separator):
+    """Localize only display-generated metric cells, never free-form text."""
+    if isinstance(value, str) and _NUMBER.fullmatch(value):
+        # A validated numeric literal is safe even with a leading sign.
+        return value.replace(".", decimal_separator)
+    if isinstance(value, str) and (match := _MONEY_CELL.fullmatch(value)):
+        # Keep money text and its currency; retain existing text injection guard.
+        value = match.group(1).replace(".", decimal_separator) + match.group(2)
+    return csv_cell(value)
 
 
 def display(value, suffix="", signed=False):
@@ -284,7 +319,10 @@ def markdown(data, tr):
     return "\n".join(lines) + "\n"
 
 
-def csv_text(data, tr):
+def csv_text(data, tr, decimal_separator=None):
+    decimal_separator = csv_decimal_separator() if decimal_separator is None else decimal_separator
+    if decimal_separator not in (".", ","):
+        raise ValueError("invalid decimal separator")
     out = io.StringIO()
     writer = csv.writer(out, delimiter=";", lineterminator="\r\n")
 
@@ -295,12 +333,17 @@ def csv_text(data, tr):
     for label, value in metadata(data, tr):
         row(label, value)
     row(tr("Not"), tr(NOTICE))
-    for name, headers, rows in sections(data, tr):
+    for index, (name, headers, rows) in enumerate(sections(data, tr)):
         row()
         row(name)
         row(*headers)
         for values in rows:
-            row(*values)
+            if index == 1:  # Metric rows only: columns Prior, Current, Delta, Percent.
+                writer.writerow([csv_cell(cell) for cell in values[:2]]
+                                + [csv_metric_cell(cell, decimal_separator) for cell in values[2:6]]
+                                + [csv_cell(cell) for cell in values[6:]])
+            else:
+                row(*values)
     return out.getvalue()
 
 

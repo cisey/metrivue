@@ -235,6 +235,49 @@ class WeeklyReportCsvCellTests(unittest.TestCase):
             cell = weekly_report.csv_cell(raw)
             self.assertTrue(cell.startswith("'"), (raw, cell))
 
+    def test_excel_decimal_locale_keeps_metrics_numeric_and_text_unchanged(self):
+        metrics = results()
+        metrics["GSC"] = (
+            weekly.Total((10, 100, Decimal("7.86"), Decimal("7.86"))),
+            weekly.Total((9, 100, Decimal("7.12"), Decimal("7.12"))),
+        )
+        metrics["AdSense"] = (
+            weekly.Total((Decimal("1.25"), 100, 250, 0, Decimal("12.5"), Decimal("3.71")), currency="TRY"),
+            weekly.Total((Decimal("1.50"), 120, 300, 5, Decimal("12.5"), Decimal("3.7")), currency="TRY"),
+        )
+        data = weekly_report.build_data(
+            profile(), DATES, metrics, notes=[("2024-03-12", "Tema", "7.86")])
+        # Representative exact delta independent of source arithmetic.
+        row = next(m for m in data["metrics"] if m["source"] == "GSC" and m["label"] == "Ort. s\u0131ra")
+        row["delta"] = "-0.73"
+        for language in ("tr", "en"):
+            tr = lambda value: translate(value, language)
+            md = weekly_report.markdown(data, tr)
+            for separator in (",", "."):
+                with self.subTest(language=language, separator=separator):
+                    with patch.object(weekly_report, "csv_decimal_separator", return_value=separator):
+                        parsed = list(csv.reader(io.StringIO(weekly_report.csv_text(data, tr)), delimiter=";"))
+                    cells = { (r[0], r[1]): r[2:6] for r in parsed if len(r) == 9 }
+                    def expected(*values):
+                        return [v.replace(".", separator) for v in values]
+                    self.assertEqual(cells[("GSC", tr("Ort. s\u0131ra"))][:3], expected("7.86", "7.12", "-0.73"))
+                    self.assertEqual(cells[("GSC", tr("CTR"))][:2], expected("7.86%", "7.12%"))
+                    self.assertEqual(cells[("AdSense", tr("G\u00f6sterim / sayfa"))][:2], expected("3.71", "3.7"))
+                    self.assertEqual(cells[("AdSense", tr("Tahmini gelir"))][:3],
+                                     expected("1.25 TRY", "1.5 TRY", "'+0.25 TRY"))
+                    self.assertEqual(cells[("GA4", tr("Oturum"))][:3], ["0", "5", "+5"])
+                    self.assertIn("7.86", [r[-1] for r in parsed if len(r) == 4])
+                    self.assertEqual(weekly_report.markdown(data, tr), md)
+            self.assertIn("7.86", md)
+            self.assertIn("-0.73", md)
+        for raw in ("=1+1", "+SUM(A1)", "-2+3", "@cmd", "-1e+5x"):
+            self.assertTrue(weekly_report.csv_metric_cell(raw, ",").startswith("'"))
+        for raw, expected in (("-0.73", "-0,73"), ("+7.12%", "+7,12%"),
+                              ("0", "0"), ("0.00001", "0,00001")):
+            self.assertEqual(weekly_report.csv_metric_cell(raw, ","), expected)
+        with self.assertRaises(ValueError):
+            weekly_report.csv_text(data, lambda v: v, decimal_separator=";")
+
     def test_display_and_csv_keep_positive_negative_zero_unknown_units_and_tiny_values(self):
         tr = lambda text: text
         self.assertEqual(weekly_report.display(Decimal("5"), signed=True), "+5")

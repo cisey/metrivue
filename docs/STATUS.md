@@ -1,5 +1,20 @@
 # Durum / Status
 
+## 2026-12-26 - PR #13: Excel haftalık CSV ondalık biçimi
+
+- Yalnız haftalık CSV metrik hücreleri Windows kullanıcısının ondalık
+  ayırıcısına uyar; ayraç noktalı virgül, UTF-8 BOM ve formül
+  enjeksiyonu koruması sürer. Markdown, hesaplamalar, para birimleri,
+  gerçek sıfır/eksik ayrımı korunur. Farklı bölgede Excel'de CSV
+  kaynak bölge ayarıyla içe aktarılabilir; README'de açıklandı.
+- Windows Excel 16.0, tr-TR: salt okunur sentetik CSV'deki 7,86,
+  7,12, -0,73, 3,71, 3,7 ve yüzdeler sayısal Double olarak
+  açıldı; tarih veya formül değil. Noktalı dosya da açık kaynak
+  ayırıcılarla Excel içe aktarımında aynı sayısal sonuçları verdi.
+- Windows testleri: SiteHealth 17/17; Metrivue 254 başarılı,
+  1 symlink atlaması (255 test). Haftalık rapor 10/10.
+  Gerçek kullanıcı verisi, Google hesabı veya yayın kullanılmadı.
+
 ## 2026-12-26 - PR #13: tarama sonucu ve KPI dil değişimi
 
 - Gerçek istek reddi tespit edildiğinde teknik tarama kısmi gösterilir.
