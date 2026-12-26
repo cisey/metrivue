@@ -154,6 +154,48 @@ bağımlılık, ücretli servis, Rust veya teknik tarama değişikliği yoktur.
   olarak sunuldu; ayrıntılar mevcut not/olay sekmelerindedir. Gerçek Windows
   etkileşimli görsel kabul ve canlı Google hesabı bu ortamda yapılmadı.
 
+## 2026-12-26 — Paket 7: Statik HTML dil/hreflang ve viewport kanıtı
+
+Dal: `opencode-night-language` (taban: `3b9b2ae`). Mevcut teknik taramanın **aynı
+alınmış statik HTML'inden** ek ağ isteği, dependency, gerçek mobil simülasyon,
+dil tespiti veya dış URL doğrulaması olmadan yeni yerel kanıt alanları eklendi:
+
+- `analytics_tool/language_audit.py`: `TrackingPage`'in doğrulanmış HTML
+  etiketlerinden sınırlı `html lang`, `rel="alternate"` + `hreflang` beyanları
+  ve `meta name="viewport"` içerikleri toplanır. BCP 47 benzeri biçimsel
+  etiket kontrolü, eksik/geçersiz/çakışan (aynı etiket farklı hedef) `hreflang`
+  ve `x-default` (yok/var/çakışıyor) analizi, `width=device-width` varlığı ve
+  limit aşımı işaretlenir. Kısmi/başarısız HTML ve bu alanları taşımayan eski
+  kayıtlar **Bilinmiyor** kalır; dış hedefler istenmez/doğrulanmaz.
+- `analytics_tool/technical.py`: kanıt yalnız `html_complete` sayfalarda eklenir;
+  `<template>` içi yok sayılır. `SiteHealth.Page` ve eski SiteHealth viewport
+  kontrolü değiştirilmedi.
+- `analytics_tool/bulk_seo.py` ve `analytics_tool/technical_ui.py`: toplu SEO
+  analizine `Dil / Viewport` alanı, 5. sekme, TR/EN çeviriler, tekil denetim
+  detayı ve yerel Markdown bölümü eklendi; uyarı gerçek mobil/dil/dış URL
+  doğrulaması olmadığını belirtir.
+- `tools/build_pilot.py`: yeni modül izin listesine eklendi.
+- Bağımsız denetim düzeltmeleri (Paket 7): `hreflang` hedefleri çözümlenip
+  güvenli mutlak HTTP(S) URL olarak doğrulanır (fetch yok); `javascript:`,
+  `mailto:`, kimlik bilgili/bozuk URL'ler geçersiz sayılır, boş ve geçersiz
+  `x-default` ayrı durumdur. Uzun `href`/`meta`/`lang` değerleri kesilmeden
+  önce sınır aşımı işaretlenir; kesilmiş değerler geçerli/çatışmasız kesin
+  kanıt sayılmaz. `technical.detail` ve `bulk_seo` aynı `final/link_base`
+  çözümlemesini kullanır; tekil detay TR/EN yeni metni gösterir. Yeni hedefli
+  sentetik regresyonlarla `tests.test_language_audit` **6/6** geçti.
+- Hedefli sentetik testler (çevrimdışı ve Windows Tk):
+  `tests.test_language_audit` **3/3**, `tests.test_bulk_seo` **12/12**,
+  `tests.test_technical` **8/8**, `tests.test_appearance` **6/6**,
+  `tests.test_tracking` **5/5** OK. Ayrıca `tests.test_technical_diff`
+  **8/9** geçti; kalan `test_template_preserves_legacy_audit_and_isolates_diff_evidence`
+  hatası bu değişikliklerin dokunmadığı template/title `html_complete`
+  beklentisinde olup taban `3b9b2ae`'den bağımsız olarak raporlandı.
+- Bilinen sınırlar: yalnız statik HTML beyanı (JS çalıştırılmaz), biçimsel etiket
+  kontrolü kayıtlı dil kodu doğrulaması değildir, `hreflang` hedefleri taranmaz,
+  gerçek mobil görünüm simülasyonu yapılmaz. Gerçek Windows/Google kabulü ve
+  tam suite bu pakette tekrar çalıştırılmadı. `baslat.bat`/`kur.bat` CRLF
+  farkları commit edilmedi.
+
 ## 2026-12-25 — Paket 4: Ücretsiz yerel toplu SEO denetimi
 
 ### PR #7 bağımsız denetim düzeltmeleri (P1–P4)

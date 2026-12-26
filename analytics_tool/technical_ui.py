@@ -4,7 +4,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from . import bulk_seo, url_list
+from . import bulk_seo, language_audit, url_list
 from .appearance import apply_palette, localize
 from .layout import wrapped_label, notice_button, result_split
 from .overview_ui import REPORTS
@@ -189,6 +189,7 @@ class BulkSeoWindow(tk.Toplevel):
             ("links", "İç bağlantılar", ("URL", "Benzersiz inlink", "Derinlik", "Sitemap", "Durum"), (340, 115, 75, 80, 200)),
             ("meta", "Başlık / Meta / HTTPS", ("URL", "Title (kr/px)", "Meta (kr/px)", "Meta refresh", "HTTP link", "Karışık alt kaynak", "HTTPS / Canonical"), (240, 125, 125, 95, 80, 125, 280)),
             ("structured", "JSON-LD / OG", ("URL", "JSON-LD", "Şema türleri", "Open Graph", "Eksik temel OG"), (260, 165, 180, 160, 200)),
+            ("language", "Dil / Viewport", ("URL", "html lang", "hreflang", "x-default", "Viewport"), (300, 120, 150, 120, 230)),
         )
         for key, tab_label, cols, widths in specs:
             frame = ttk.Frame(self.notebook, padding=(4, 4))
@@ -261,6 +262,7 @@ class BulkSeoWindow(tk.Toplevel):
             or p.get("mixed_truncated")
             or p["open_graph"].get("truncated")
             or bool(p["jsonld"]["truncated"])
+            or language_audit.has_truncation(p["language"])
             for p in self.analysis["pages"]
         )
         summary_lines = [
@@ -272,6 +274,7 @@ class BulkSeoWindow(tk.Toplevel):
             + (tr("Sınır aşıldı; tam sayı bilinmiyor.") + " " if has_truncation else "")
             + tr(bulk_seo.PX_ADVISORY),
             tr(bulk_seo.STRUCTURED_ADVISORY),
+            tr(language_audit.LANGUAGE_ADVISORY),
         ]
         self.summary_var.set("\n".join(summary_lines))
 
@@ -350,7 +353,24 @@ class BulkSeoWindow(tk.Toplevel):
             ]
             self.row_details[("structured", iid)] = "\n".join(detail_lines)
 
-        self.write_detail(tr(bulk_seo.PX_ADVISORY) + "\n" + tr(bulk_seo.STRUCTURED_ADVISORY))
+        lang_tree = self.trees["language"]
+        for idx, p in enumerate(self.analysis["pages"]):
+            lang = p["language"]
+            hl, hf, vp = lang["html_lang"], lang["hreflang"], lang["viewport"]
+            iid = lang_tree.insert(
+                "", "end", iid=f"lang_{idx}",
+                values=(p["url"], tr(hl["status"]), tr(hf["status"]), tr(hf["x_default"]["status"]), tr(vp["status"])),
+            )
+            self.row_details[("language", iid)] = "\n".join([
+                p["url"],
+                language_audit.format_row(lang, tr),
+                tr(language_audit.LANGUAGE_ADVISORY),
+            ])
+
+        self.write_detail(
+            tr(bulk_seo.PX_ADVISORY) + "\n" + tr(bulk_seo.STRUCTURED_ADVISORY) + "\n"
+            + tr(language_audit.LANGUAGE_ADVISORY)
+        )
 
     def export_md(self):
         text = bulk_seo.format_report(self.analysis, self.tr, sample=self.sample)
@@ -598,7 +618,7 @@ class TechnicalTab(ttk.Frame):
         selected = self.tree.selection()
         if selected:
             row = self.results.get(self.tree.item(selected[0], "values")[0])
-            self.write_detail(detail(row) if row else "Henüz denetlenmedi.")
+            self.write_detail(detail(row, self.app.tr) if row else "Henüz denetlenmedi.")
         else:
             self.write_detail("")
 

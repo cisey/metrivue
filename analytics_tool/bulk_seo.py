@@ -8,6 +8,7 @@ import unicodedata
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+from . import language_audit
 from .technical import REDIRECTS, exact_http_url, resolve, scoped
 
 PX_ADVISORY = "Danışma amaçlı yaklaşık piksel tahmini; Google sıralama veya kesin kesilme garantisi değildir."
@@ -61,16 +62,7 @@ def _valid_chain(row):
 
 
 def row_final_url(row):
-    if not isinstance(row, Mapping):
-        return None
-    status = row.get("status")
-    chain = _valid_chain(row)
-    if chain and _is_int(status) and not row.get("error") and chain[-1][1] == status:
-        return chain[-1][0]
-    raw_final = row.get("final_url")
-    if isinstance(raw_final, str):
-        return exact_http_url(raw_final)
-    return None
+    return language_audit.row_final_url(row)
 
 
 def _utc_instant(value):
@@ -611,11 +603,13 @@ def analyze_observations(base_url, rows, sitemap_evidence=None):
         else:
             og_info = {"tags": None, "missing_core": None, "status": "Bilinmiyor", "truncated": False}
 
+        lang_base = language_audit.base_url_for_row(row, final)
         pages.append({
             "url": url,
             "final_url": final,
             "status": row.get("status"),
             "html_complete": html_ok,
+            "language": language_audit.analyze_row(row, base_url=lang_base),
             "title_chars": title_chars,
             "title_px": title_px,
             "title_note": title_note,
@@ -657,7 +651,7 @@ def analyze_observations(base_url, rows, sitemap_evidence=None):
         "link_graph": link_graph,
         "orphan_candidates": orphan_candidates,
         "pages": pages,
-        "advisories": (PX_ADVISORY, STRUCTURED_ADVISORY),
+        "advisories": (PX_ADVISORY, STRUCTURED_ADVISORY, language_audit.LANGUAGE_ADVISORY),
     }
 
 
@@ -682,6 +676,7 @@ def format_report(analysis, tr, sample=False):
         or p.get("mixed_truncated")
         or p["open_graph"].get("truncated")
         or bool(p["jsonld"]["truncated"])
+        or language_audit.has_truncation(p["language"])
         for p in analysis["pages"]
     )
     lines = [
@@ -743,6 +738,14 @@ def format_report(analysis, tr, sample=False):
         lines.append(
             f"{sanitize_line(p['url'], 200)} | JSON-LD={tr(j['status'])} [{j_types}] | "
             f"OG={tr(og['status'])} [{tr('Eksik OG')}: {og_miss}]"
+        )
+
+    lines.append("")
+    lines.append(f"[{tr('Dil / Viewport')}]")
+    for p in analysis["pages"]:
+        lines.append(
+            f"{sanitize_line(p['url'], 200)} | "
+            + language_audit.format_row(p["language"], tr)
         )
     return "\n".join(lines)
 

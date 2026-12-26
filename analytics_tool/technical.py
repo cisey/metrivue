@@ -16,6 +16,8 @@ import xml.etree.ElementTree as ET
 
 from SiteHealth import Page, indexing_signals, validate_http_url, _header_values, encode_http_url
 
+from . import language_audit
+
 UA = "Metrivue"
 MAX_BYTES = 4 * 1024 * 1024
 MAX_EVIDENCE_LINKS = 2000
@@ -622,6 +624,7 @@ class Crawl:
                 meta_refresh = all_refresh[:MAX_META_REFRESH]
                 meta_refresh_truncated = len(all_refresh) > MAX_META_REFRESH
                 og_tags, og_truncated = _extract_open_graph(diff.tags)
+                lang_evidence = language_audit.collect_html_evidence(diff.tags)
                 evidence.update(
                     robots=diff_signals["robots"],
                     canonical=diff_signals["canonical"],
@@ -643,6 +646,7 @@ class Crawl:
                     open_graph=og_tags,
                     open_graph_truncated=og_truncated,
                     open_graph_core_checked=True,
+                    **lang_evidence,
                 )
             if any(re.search(r"\b(?:noindex|none)\b", val, re.I) for val in signals["robots"]):
                 add(3, "Meta noindex sinyali")
@@ -704,10 +708,14 @@ def demo():
     return sorted((crawler.audit(url) for url in urls), key=lambda row: priority(row, {})), notes, crawler.calls
 
 
-def detail(row):
+def detail(row, tr=None):
+    tr = tr or (lambda text: text)
+    lang_base = language_audit.base_url_for_row(row)
+    lang_info = language_audit.analyze_row(row, base_url=lang_base)
     return "\n".join([row["url"], "HTTP: " + str(row["status"] if row["status"] is not None else "Bilinmiyor"),
                       "Zincir: " + " → ".join(f"{url} ({code})" for url, code in row["chain"]),
                       *[f"{level} | {message}" for level, message in row["issues"]],
+                      f"{tr('Dil / Viewport')}: " + language_audit.format_row(lang_info, tr),
                       f"Bağlantı sayısı: {len(row['links'])}; HTTP sonucu bilinmeyen: {sum(code is None for _, code, _ in row['links'])}",
                       *[f"Bağlantı: {url} | {code if code is not None else 'Bilinmiyor'} | {note}" for url, code, note in row["links"]]])
 
