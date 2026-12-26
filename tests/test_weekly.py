@@ -1,3 +1,4 @@
+from contextlib import closing
 import sqlite3
 import tempfile
 import tkinter as tk
@@ -199,7 +200,7 @@ class NotesTests(unittest.TestCase):
         self.target.mkdir()
         path = self.source / "ciktilar" / "tracking.sqlite3"
         path.parent.mkdir(parents=True)
-        with sqlite3.connect(path) as con:
+        with closing(sqlite3.connect(path)) as con, con:
             con.execute("CREATE TABLE legacy (value INTEGER)")
         self.history = History(path)
         self.a, self.b = profile(), profile()

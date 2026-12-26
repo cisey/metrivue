@@ -1,3 +1,4 @@
+from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
@@ -101,10 +102,9 @@ class TechnicalDiffTests(unittest.TestCase):
         path = self.folder / "tracking.sqlite3"
         profile = {"_id": "first", "url": self.url}
         raw = json.dumps(self.old)
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db, db:
             db.execute("CREATE TABLE observations(id INTEGER PRIMARY KEY, profile TEXT, observed TEXT, url TEXT, payload TEXT)")
             db.execute("INSERT INTO observations VALUES(1,?,?,?,?)", ("first", self.old["scanned"], self.url, raw))
-        db.close()
         history = History(path)
         history.add(profile, self.audit(b"<html><title>A</title></html>"))
         history.add(dict(profile, _id="second"), self.failed)
@@ -193,18 +193,110 @@ class TechnicalDiffTests(unittest.TestCase):
         self.assertEqual(evidence(unclosed_in_tpl)["Title"], "Real")
         self.assertEqual(evidence(unclosed_in_tpl)["H1"], ["Real H1"])
 
+        valid_rcdata = self.audit(
+            b'<html><body><template><title>Tpl</title><textarea>Text</textarea></template>'
+            b'<title>Real</title><h1>Real H1</h1></body></html>'
+        )
+        self.assertTrue(valid_rcdata["html_complete"])
+        self.assertEqual(evidence(valid_rcdata)["Title"], "Real")
+        self.assertEqual(evidence(valid_rcdata)["H1"], ["Real H1"])
+
         for partial_body in (
             b'<html><title>Part</title><h1>H</h1>',
             b'<html><body><title>unclosed</body></html>',
             b'<html><body><h1>unclosed</body></html>',
             b'<html><body><p>ok</p></body><template>unclosed',
             b'<html><body><template><title>unclosed</template><title>Real</title><h1>Real H1</h1></body></html>',
+            b'<html><body><template><title>unclosed</textarea></template></body></html>',
+            b'<html><body><template><textarea>unclosed</title></template></body></html>',
         ):
             partial = self.audit(partial_body)
             self.assertFalse(partial["html_complete"], partial_body)
             for key, label in HTML_FIELDS:
                 self.assertNotIn(key, partial, (partial_body, key))
                 self.assertIsNone(evidence(partial)[label], (partial_body, label))
+
+    def test_rcdata_title_textarea_literal_tags_and_fake_closings_are_not_dom_evidence(self):
+        body = (
+            b'<html lang="tr"><head><title>Ger\xc3\xa7ek Ba\xc5\x9fl\xc4\xb1k</title></head><body>'
+            b'<textarea><meta name="viewport" content="width=1">'
+            b'<link rel="alternate" hreflang="xx" href="https://evil.example/">'
+            b'<script type="application/ld+json">{"@type":"Product"}</script>'
+            b'<h1>Fake</h1></body></html></textarea>'
+            b'<h1>Ger\xc3\xa7ek H1</h1><p>g\xc3\xb6r\xc3\xbcn\xc3\xbcr metin</p></body></html>'
+        )
+        row = self.audit(body)
+        self.assertTrue(row["html_complete"])
+        self.assertEqual(row["title"], "Gerçek Başlık")
+        self.assertEqual(row["h1"], ["Gerçek H1"])
+        self.assertEqual(row["description"], [])
+        self.assertEqual(row["canonical"], ())
+        self.assertEqual(row["robots"], ())
+        self.assertEqual(row["html_lang"], ["tr"])
+        self.assertEqual(row["hreflang"], [])
+        self.assertEqual(row["viewport"], [])
+        self.assertEqual(row["jsonld"], {"valid": 0, "invalid": 0, "truncated": 0, "types": []})
+
+        fake_title = self.audit(
+            b'<html><head><title>Ger\xc3\xa7ek '
+            b'<meta name="viewport" content="width=9">'
+            b'<link rel="alternate" hreflang="de" href="https://evil.example/">'
+            b'<script type="application/ld+json">{"@type":"Product"}</script>'
+            b'Ba\xc5\x9fl\xc4\xb1k</title></head><body><h1>H1</h1></body></html>'
+        )
+        self.assertTrue(fake_title["html_complete"])
+        self.assertIn("Gerçek ", fake_title["title"])
+        self.assertIn("Başlık", fake_title["title"])
+        self.assertEqual(fake_title["viewport"], [])
+        self.assertEqual(fake_title["hreflang"], [])
+        self.assertEqual(fake_title["jsonld"]["valid"], 0)
+
+        self.assertFalse(self.audit(b'<html><title>A</title><textarea></body></html>')["html_complete"])
+        self.assertFalse(self.audit(
+            b'<html><title>A</title><body><textarea>unclosed</body></html>'
+        )["html_complete"])
+        self.assertTrue(self.audit(
+            b'<html><title>A</title><body><textarea>ok</textarea></body></html>'
+        )["html_complete"])
+
+        template_in_rcdata = self.audit(
+            b'<html><body><textarea><template><title>Tpl</title></template></textarea>'
+            b'<title>Real</title><h1>Real H1</h1></body></html>'
+        )
+        self.assertTrue(template_in_rcdata["html_complete"])
+        self.assertEqual(template_in_rcdata["title"], "Real")
+        self.assertEqual(template_in_rcdata["h1"], ["Real H1"])
+
+        nested_template = self.audit(
+            b'<html><body><template><template><meta name="robots" content="noindex"></template>'
+            b'<meta name="description" content="Fake"></template>'
+            b'<h1>Real H1</h1></body></html>'
+        )
+        self.assertTrue(nested_template["html_complete"])
+        self.assertEqual(nested_template["description"], [])
+        self.assertEqual(nested_template["robots"], ())
+        self.assertEqual(nested_template["h1"], ["Real H1"])
+
+    def test_rcdata_preserves_real_meta_links_lang_title_textarea_words_and_complete_document(self):
+        body = (
+            b'<html lang="tr"><head><title>Ger\xc3\xa7ek Ba\xc5\x9fl\xc4\xb1k</title>'
+            b'<meta name="viewport" content="width=device-width">'
+            b'<meta name="description" content="A\xc3\xa7\xc4\xb1klama">'
+            b'<link rel="alternate" hreflang="en" href="https://pilot.example/en">'
+            b'<link rel="canonical" href="https://pilot.example/new">'
+            b'</head><body><h1>Ba\xc5\x9fl\xc4\xb1k</h1>'
+            b'<textarea>literal metin</textarea><p>g\xc3\xb6vde kelime</p></body></html>'
+        )
+        row = self.audit(body)
+        self.assertTrue(row["html_complete"])
+        self.assertEqual(row["title"], "Gerçek Başlık")
+        self.assertEqual(row["description"], ["Açıklama"])
+        self.assertEqual(row["canonical"], ("https://pilot.example/new",))
+        self.assertEqual(row["h1"], ["Başlık"])
+        self.assertEqual(row["html_lang"], ["tr"])
+        self.assertEqual(row["hreflang"], [["en", "https://pilot.example/en"]])
+        self.assertEqual(row["viewport"], ["width=device-width"])
+        self.assertGreater(row["words"], 4)
 
     def test_equivalent_empty_representations_and_none_vs_zero(self):
         left = dict(self.old, title="", description=[], h1=(), canonical=(), robots=(), x_robots=(),

@@ -313,7 +313,48 @@ EN = {
     "Artık gözlenmedi": "No longer observed",
     "GA4 · Oturum": "GA4 · Sessions",
     "GSC · Tıklama": "GSC · Clicks",
+    "GSC · Gösterim": "GSC · Impressions",
+    "GSC · CTR": "GSC · CTR",
+    "GSC · Ort. sıra": "GSC · Avg position",
     "AdSense · Tahmini gelir": "AdSense · Estimated earnings",
+    "KPI hedefleri": "KPI targets",
+    "Yön": "Direction",
+    "Hedef": "Target",
+    "Güncel": "Current",
+    "Hedefi kaydet": "Save target",
+    "Hedefi kaldır": "Remove target",
+    "Hedefler yalnız bu profilde tutulur; yeni ağ isteği yapılmaz.":
+        "Targets are local to this profile; no extra network requests.",
+    "Hedef sıfır veya pozitif, sonlu bir sayı olmalı.":
+        "Target must be a finite non-negative number.",
+    "Hedef çok büyük, çok küçük veya çok uzun.":
+        "Target is too large, too small, or too long.",
+    "Sayım hedefi tam sayı olmalı.": "Count target must be a whole number.",
+    "Ortalama sıra hedefi en az 1 olmalı.": "Average position target must be at least 1.",
+    "CTR hedefi %0 ile %100 arasında olmalı.": "CTR target must be between 0% and 100%.",
+    "AdSense hedefi için güncel sonuçta bilinen para birimi gerekli.":
+        "An AdSense target requires a known currency from loaded results.",
+    "KPI hedefi kaydedildi.": "KPI target saved.",
+    "KPI hedefi kaldırıldı.": "KPI target removed.",
+    "Temsili hedef örneği; kaydedilmez.": "Sample targets only; nothing is saved.",
+    "Hedefler bu profilde kapalı. Hedef değeri girip kaydedin.":
+        "Targets are off for this profile. Enter and save a target.",
+    "Dönem yüklenince hedef değerlendirilir.": "Targets are evaluated after a period is loaded.",
+    "Hedefler yerel olarak değerlendirildi; yeni ağ isteği yok.":
+        "Targets evaluated locally; no extra network requests.",
+    "Hedefe ulaşıldı": "Target reached",
+    "Hedefe ulaşılmadı": "Target not reached",
+    "Para birimi bilinmiyor": "Currency unknown",
+    "Para birimi uyuşmaz": "Currency mismatch",
+    "Kapsam dışı": "Out of scope",
+    "Hedef geçersiz": "Invalid target",
+    "Dönem tamamlanmadı veya geçersiz": "Period incomplete or invalid",
+    "Tarih işaretleri": "Date markers",
+    "Tarih işareti yok.": "No date markers.",
+    "Bu dönemde tarih işareti yok.": "No date markers in this period.",
+    "Kullanıcı tarihi": "User date",
+    "Tarihi bilinmeyen": "Date unknown",
+    "Dönem dışı": "Outside period",
     "Toplu SEO denetimi": "Bulk SEO audit",
     "Önce URL'leri denetleyin veya temsili örneği açın.": "Audit URLs first or open the sample.",
     "URL seçili profilin hostunda olmalı.": "URL must match the active profile host.",
@@ -385,6 +426,31 @@ EN = {
         "Advisory approximate pixel estimate; not a Google ranking or truncation guarantee.",
     "Yalnız statik HTML kanıtı; harici şema indirme veya Google zengin sonuç doğrulaması yapılmaz.":
         "Static HTML evidence only; no external schema fetching or Google rich result validation.",
+    "Dil / Viewport": "Language / Viewport",
+    "html lang": "html lang",
+    "hreflang": "hreflang",
+    "x-default": "x-default",
+    "Viewport": "Viewport",
+    "Dil etiketi geçerli": "Valid language tag",
+    "Dil etiketi eksik": "Missing language tag",
+    "Dil etiketi geçersiz": "Invalid language tag",
+    "Dil etiketi çakışıyor": "Conflicting language tags",
+    "hreflang geçerli": "Valid hreflang",
+    "hreflang geçersiz": "Invalid hreflang",
+    "hreflang çakışıyor": "Conflicting hreflang",
+    "Kısmi (sınır aşıldı)": "Partial (limit reached)",
+    "x-default çakışıyor": "Conflicting x-default",
+    "x-default boş": "Empty x-default",
+    "x-default geçersiz": "Invalid x-default",
+    "Geçersiz href'ler": "Invalid hrefs",
+    "Viewport yok": "No viewport",
+    "Viewport: width=device-width": "Viewport: width=device-width",
+    "Viewport: width=device-width yok": "Viewport: no width=device-width",
+    "Viewport içeriği boş": "Viewport content empty",
+    "Geçersiz etiketler": "Invalid tags",
+    "Çakışan etiketler": "Conflicting tags",
+    "Yalnız statik HTML dil etiketi ve viewport beyanı; dil etiketleri biçimsel kontrol edilir, gerçek mobil simülasyon, dil tespiti, kayıtlı kod veya dış URL doğrulaması yapılmaz. Eksik/doğrulanmamış veri bilinmiyor kalır.":
+        "Static HTML language tag and viewport declarations only; tags are checked syntactically, not real mobile simulation, language detection, registry validation, or external URL validation. Missing/unverified data stays unknown.",
     "Takip URL'leri (bir satırda bir URL)": "Tracked URLs (one per line)",
     "Teknik SEO'da seçilen URL'leri ekle": "Add selected SEO URLs",
     "Yüklenen metrik dönemlerini kaydet": "Save loaded metric periods", "Aralık (saat)": "Interval (hours)",
@@ -409,7 +475,47 @@ EN = {
     "Manuel site seçimi": "Manual selection", "Google bağlı": "Google connected", "Google bağlı değil": "Google not connected",
     "Yerel mod": "Local mode", ": seçili": ": selected", ": erişilemiyor": ": unavailable", ": eşlenmedi": ": unmapped",
     "Site profilleri açılamadı: ": "Could not open site profiles: ",
-    "Bilinen veri yok": "No known data", "Son 30 gözlem · sıralı, zaman ölçekli değil": "Last 30 observations · ordered, not time-scaled"
+    "Bilinen veri yok": "No known data", "Son 30 gözlem · sıralı, zaman ölçekli değil": "Last 30 observations · ordered, not time-scaled",
+    "URL listesi içe aktar": "Import URL list", "URL listesi seç": "Choose URL list",
+    "URL listeleri": "URL lists", "Tüm dosyalar": "All files", "Liste içe aktar": "Import list",
+    "Geçerli URL": "Valid URLs", "Atlanan satırlar": "Skipped rows",
+    "Seçimi temizle": "Clear selection", "Seçilenleri içe aktar": "Import selected", "Satır": "Line",
+    "En az bir URL seçin.": "Select at least one URL.",
+    "Geçersiz veya kapsam dışı satır yok.": "No invalid or out-of-scope rows.",
+    "Satır sınırı aşıldı; liste kısmi.": "Row limit reached; the list is partial.",
+    "İlk 300 atlanan satır gösteriliyor.": "Showing the first 300 skipped rows.",
+    "(ilk satır: {0})": "(first line: {0})",
+    "Boş URL": "Empty URL", "Boşluk veya kontrol karakteri içeriyor": "Contains whitespace or control characters",
+    "Yalnızca http/https desteklenir": "Only http/https URLs are supported",
+    "Kimlik bilgisi içeren URL kabul edilmez": "URLs with credentials are not accepted",
+    "Geçersiz URL": "Invalid URL",
+    "Profil kapsamı dışında (farklı host veya port)": "Outside profile scope (different host or port)",
+    "Tekrar eden URL": "Duplicate URL", "Liste sınırı aşıldı (en fazla 500 URL)": "List limit reached (at most 500 URLs)",
+    "URL listesi içe aktarılamadı": "Could not import URL list",
+    "Dosya boyutu sınırı aşıldı (en fazla 1 MiB).": "File size limit exceeded (at most 1 MiB).",
+    "Dosya UTF-8 olarak okunamadı.": "The file could not be read as UTF-8.",
+    "Dosya okunamadı.": "The file could not be read.", "URL listesi okunamadı.": "Could not read URL list.",
+    "CSV biçimi geçersiz veya alan çok uzun.": "CSV format is invalid or a field is too long.",
+    "Duraklat": "Pause", "Devam et": "Resume",
+    "Duraklatıldı; aktif istek bittiğinde yeni istek başlatılmayacak.": "Paused; no new request will start after the active request finishes.",
+    "Devam ediyor…": "Resuming…",
+    "Duraklatılan işlem sona erdi; yeniden başlatmanız gerekiyor.": "The paused operation ended; restart the scan.",
+    "Teknik tarama sürüyor...": "Technical scan running...", "Sitemap keşfi sürüyor...": "Discovering sitemap...",
+    "Tamamlandı.": "Complete.", "Kısmi tarama; taranmayanlar bekliyor.": "Partial scan; some URLs were not scanned.",
+    "İptal edildi; sonuçlar kısmi.": "Cancelled; results are partial.",
+    "Kalite": "Quality", "Para birimi": "Currency", "Oluşturma UTC": "Generated UTC", "Profil": "Profile",
+    "Kaydedildi: ": "Saved: ", "Haftalık raporu kaydet": "Save weekly report",
+    "Önce iki dönemin verisini yükleyin.": "Load the two periods first.",
+    "Yerel rapor": "Local report",
+    "Haftalık rapor Markdown ve CSV olarak yerelde kaydedilecek. Profil, trafik ve gelir bilgilerini paylaşmadan önce kontrol edin. Devam edilsin mi?": "The weekly report will be saved locally as Markdown and CSV. Check profile, traffic and earnings details before sharing. Continue?",
+    "Önceki / Güncel": "Previous / Current", "Kaynak özeti": "Source summary", "Notlar": "Notes",
+    "Teknik olaylar": "Technical events", "Önceki kalite": "Previous quality", "Güncel kalite": "Current quality",
+    "Kaynak kimliği": "Source ID", "Veri türü": "Data type", "Gerçek veri": "Real data", "TEMSİLİ veri": "SAMPLE data",
+    "Güncel dönem": "Current period", "Mülk · tüm trafik · mülk saati": "Property · all traffic · property timezone",
+    "Mülk · web/final · Pasifik": "Property · web/final · Pacific", "Site · hesap saati": "Site · account timezone",
+    "Bu dönemlerde kayıtlı not yok.": "No saved notes in these periods.",
+    "Bu dönemlerde teknik olay yok.": "No technical events in these periods.",
+    "Eksik değer — olarak gösterilir ve sıfır sayılmaz; 0 gerçek sıfırdır. Kalite 'Tam' değilse, para birimleri farklıysa veya önceki değer sıfırsa yüzde değişim hesaplanmaz. Kaynaklar kendi saat dilimlerindedir; farklı tarih ve kapsam olabilir. Notlar ve teknik olaylar gözlemdir, kesin neden kanıtı değildir. * doğrulanmamış değeri gösterir. Profil, trafik ve gelir bilgilerini paylaşmadan önce kontrol edin.": "Missing values appear as — and are not zero; 0 is a real zero. Percentage change is omitted when quality is not Complete, currencies differ or the previous value is zero. Sources keep their own timezones and may cover different dates or scope. Notes and technical events are observations, not proof of cause. * marks unverified values. Check profile, traffic and earnings details before sharing."
 }
 
 
@@ -426,6 +532,32 @@ def translate(text, language):
     if saved_alerts:
         count = saved_alerts.group(1)
         return f"{count} new local alert recorded." if count == "1" else f"{count} new local alerts recorded."
+    imported = re.fullmatch(r"(\d+) URL içe aktarıldı · (\d+) URL listede zaten vardı\.", text)
+    if imported:
+        added, already = imported.groups()
+        noun = "URL" if added == "1" else "URLs"
+        return f"{added} {noun} imported · {already} already in the list."
+    scan_status = re.fullmatch(
+        r"(\d+)/(\d+) URL işlendi · (\d+) istek\. (Tamamlandı\.|Kısmi tarama; taranmayanlar bekliyor\.|İptal edildi; sonuçlar kısmi\.)(.*)",
+        text, flags=re.S)
+    if scan_status:
+        done, total, calls, suffix, note = scan_status.groups()
+        return f"{done}/{total} URLs processed · {calls} requests. {translate(suffix, 'en')}{note}"
+    scan_progress = re.fullmatch(r"Teknik tarama: (\d+)/(\d+) URL işlendi · (\d+)/(\d+) istek \(bütçe\)\.", text)
+    if scan_progress:
+        done, total, calls, budget = scan_progress.groups()
+        return f"Technical scan: {done}/{total} URLs processed · {calls}/{budget} requests (budget)."
+    discover_progress = re.fullmatch(r"Sitemap keşfi sürüyor… (\d+)/(\d+) istek \(bütçe\)\.", text)
+    if discover_progress:
+        calls, budget = discover_progress.groups()
+        return f"Discovering sitemap… {calls}/{budget} requests (budget)."
+    counts = re.fullmatch(r"(\d+) (not|teknik olay)", text)
+    if counts:
+        number, word = counts.groups()
+        singular = number == "1"
+        if word == "not":
+            return f"{number} note" if singular else f"{number} notes"
+        return f"{number} technical event" if singular else f"{number} technical events"
     for pattern, template in (
         (r"Gözlendi \((\d+)\)", "Observed ({0})"),
         (r"Temel OG mevcut \((\d+\+?)\)", "Core OG present ({0})"),

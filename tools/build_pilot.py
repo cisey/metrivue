@@ -17,11 +17,11 @@ FILES = (
 )
 MODULES = (
     "technical_diff.py",
-    "__init__.py", "alerts.py", "app.py", "appearance.py", "bulk_seo.py", "config.py", "cross_signals.py", "diagnostics.py", "exporters.py", "formatting.py", "google_api.py",
-    "index_inspection.py", "index_inspection_ui.py", "integration.py", "layout.py", "local_transfer.py", "overview.py", "overview_ui.py", "page_analysis.py", "page_analysis_ui.py",
+    "__init__.py", "alerts.py", "app.py", "appearance.py", "bulk_seo.py", "config.py", "cross_signals.py", "diagnostics.py", "exporters.py", "formatting.py", "goals.py", "google_api.py", "language_audit.py",
+    "index_inspection.py", "index_inspection_ui.py", "integration.py", "layout.py", "local_transfer.py", "markers.py", "overview.py", "overview_ui.py", "page_analysis.py", "page_analysis_ui.py",
     "publisher.py", "publisher_ui.py", "query_analysis.py", "query_analysis_ui.py", "site_profiles.py", "site_profiles_ui.py", "technical.py",
-    "weekly.py", "weekly_ui.py",
-    "technical_ui.py", "tracking.py", "tracking_ui.py", "traffic_loss.py", "traffic_loss_ui.py",
+    "weekly.py", "weekly_ui.py", "weekly_report.py",
+    "technical_ui.py", "tracking.py", "tracking_ui.py", "traffic_loss.py", "traffic_loss_ui.py", "url_list.py",
 )
 EXAMPLES = (
     "adsense_merkezi_TEMSILI.txt", "genel_bakis_TEMSILI.html", "genel_bakis_TEMSILI.md",

@@ -7,6 +7,7 @@ import io
 import json
 import re
 import threading
+import time
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit, urlunsplit, urljoin, urldefrag
@@ -14,6 +15,8 @@ from urllib.robotparser import RobotFileParser
 import xml.etree.ElementTree as ET
 
 from SiteHealth import Page, indexing_signals, validate_http_url, _header_values, encode_http_url
+
+from . import language_audit
 
 UA = "Metrivue"
 MAX_BYTES = 4 * 1024 * 1024
@@ -264,6 +267,8 @@ class TrackingPage(Page):
         self.in_heading = False
         self.complete = False
         self.template_depth = 0
+        self._template_raw = None
+        self._rcdata = None
         self._content_hasher = hashlib.sha256()
         self._content_tokens = 0
         self._in_jsonld = False
@@ -275,11 +280,26 @@ class TrackingPage(Page):
         self._jsonld_overflow = 0
 
     def handle_starttag(self, tag, attrs):
+        if self.template_depth:
+            if self._template_raw:
+                return
+            if tag == "template":
+                self.template_depth += 1
+                return
+            if tag in ("title", "textarea"):
+                self._template_raw = tag
+            return
+        if self._rcdata:
+            raw = self.get_starttag_text()
+            if raw:
+                self.handle_data(raw)
+            return
         if tag == "template":
             self.template_depth += 1
-        if self.template_depth:
             return
         super().handle_starttag(tag, attrs)
+        if tag == "textarea" or (tag == "title" and not self._svg_depth):
+            self._rcdata = tag
         if tag == "h1" and not self._skip:
             self.headings.append([])
             self.in_heading = True
@@ -320,9 +340,18 @@ class TrackingPage(Page):
 
     def handle_endtag(self, tag):
         if self.template_depth:
+            if self._template_raw:
+                if tag == self._template_raw:
+                    self._template_raw = None
+                return
             if tag == "template":
                 self.template_depth -= 1
             return
+        if self._rcdata:
+            if tag != self._rcdata:
+                self.handle_data("</" + tag + ">")
+                return
+            self._rcdata = None
         if tag == "script" and self._in_jsonld:
             if not self._jsonld_discard:
                 self._jsonld_blocks.append(("".join(self._jsonld_buf), self._jsonld_oversized))
@@ -337,7 +366,7 @@ class TrackingPage(Page):
 
     def is_complete(self):
         return bool(self.tags) and self.complete and not (
-            self.in_heading or self._in_title or self.template_depth or self._in_jsonld
+            self.in_heading or self._in_title or self.template_depth or self._rcdata or self._in_jsonld
         )
 
     def content_hash(self):
@@ -345,27 +374,54 @@ class TrackingPage(Page):
 
 
 class Crawl:
-    def __init__(self, base, budget=100, delay=0.5, stop=None, transport=request, on_request=None):
+    def __init__(self, base, budget=100, delay=0.5, stop=None, transport=request, on_request=None, pause=None):
         validate_http_url(base)
         if not 1 <= budget or delay < 0:
             raise ValueError("İstek sınırı veya bekleme geçersiz")
         self.base, self.budget, self.delay = base, budget, delay
         self.stop = stop or threading.Event()
+        self.pause = pause
         self.transport = transport
         self.on_request = on_request
         self.calls = 0
+        self.budget_limited = False
         self.cache = {}
         self.robots = {}
+        self._robots_interruptions = {}
         self.sitemap_evidence = None
 
-    def raw(self, url):
+    def wait_if_paused(self):
         if self.stop.is_set():
+            return False
+        if self.pause is None:
+            return True
+        while self.pause.is_set() and not self.stop.is_set():
+            self.stop.wait(0.05)
+        return not self.stop.is_set()
+
+    def _delay_wait(self):
+        remaining = self.delay
+        while remaining > 0:
+            if not self.wait_if_paused():
+                return False
+            step = min(remaining, 0.05) if self.pause is not None else remaining
+            started = time.monotonic()
+            if self.stop.wait(step):
+                return False
+            remaining -= max(0.0, time.monotonic() - started)
+        return True
+
+    def raw(self, url):
+        if not self.wait_if_paused():
             return None, {}, b"", "İptal"
         if url in self.cache:
             return self.cache[url]
         if self.calls >= self.budget:
+            self.budget_limited = True
             return None, {}, b"", "İstek sınırı"
-        if self.calls and self.stop.wait(self.delay):
+        if self.calls and not self._delay_wait():
+            return None, {}, b"", "İptal"
+        if not self.wait_if_paused():
             return None, {}, b"", "İptal"
         self.calls += 1
         if self.on_request is not None:
@@ -387,7 +443,11 @@ class Crawl:
                 return None, {}, b"", chain, "Yönlendirme döngüsü"
             visited.add(url)
             if respect_robots and not self.allowed(url):
-                return None, {}, b"", chain, "robots.txt engeli veya okunamadı"
+                parsed = urlsplit(url)
+                origin = parsed.scheme + "://" + parsed.netloc
+                return None, {}, b"", chain, self._robots_interruptions.get(
+                    origin, "robots.txt engeli veya okunamadı",
+                )
             status, headers, body, error = self.raw(url)
             chain.append((url, status))
             if error or status not in REDIRECTS:
@@ -403,6 +463,8 @@ class Crawl:
         origin = p.scheme + "://" + p.netloc
         if origin not in self.robots:
             status, _, body, _, error = self.follow(origin + "/robots.txt", False)
+            if error in ("İptal", "İstek sınırı"):
+                self._robots_interruptions[origin] = error
             parser = None
             if not error and status in (200, 404, 410):
                 parser = RobotFileParser()
@@ -589,6 +651,7 @@ class Crawl:
                 meta_refresh = all_refresh[:MAX_META_REFRESH]
                 meta_refresh_truncated = len(all_refresh) > MAX_META_REFRESH
                 og_tags, og_truncated = _extract_open_graph(diff.tags)
+                lang_evidence = language_audit.collect_html_evidence(diff.tags)
                 evidence.update(
                     robots=diff_signals["robots"],
                     canonical=diff_signals["canonical"],
@@ -610,6 +673,7 @@ class Crawl:
                     open_graph=og_tags,
                     open_graph_truncated=og_truncated,
                     open_graph_core_checked=True,
+                    **lang_evidence,
                 )
             if any(re.search(r"\b(?:noindex|none)\b", val, re.I) for val in signals["robots"]):
                 add(3, "Meta noindex sinyali")
@@ -633,6 +697,8 @@ class Crawl:
                                     for target in [scoped(self.base, resolve(link_base, a["href"]))] if target)
             for target in targets if check_links else ():
                 if self.stop.is_set() or self.calls >= self.budget and target not in self.cache:
+                    if not self.stop.is_set():
+                        self.budget_limited = True
                     links.append((target, None, "İptal/istek sınırı"))
                     continue
                 code, _, _, path, reason = self.follow(target)
@@ -671,10 +737,14 @@ def demo():
     return sorted((crawler.audit(url) for url in urls), key=lambda row: priority(row, {})), notes, crawler.calls
 
 
-def detail(row):
+def detail(row, tr=None):
+    tr = tr or (lambda text: text)
+    lang_base = language_audit.base_url_for_row(row)
+    lang_info = language_audit.analyze_row(row, base_url=lang_base)
     return "\n".join([row["url"], "HTTP: " + str(row["status"] if row["status"] is not None else "Bilinmiyor"),
                       "Zincir: " + " → ".join(f"{url} ({code})" for url, code in row["chain"]),
                       *[f"{level} | {message}" for level, message in row["issues"]],
+                      f"{tr('Dil / Viewport')}: " + language_audit.format_row(lang_info, tr),
                       f"Bağlantı sayısı: {len(row['links'])}; HTTP sonucu bilinmeyen: {sum(code is None for _, code, _ in row['links'])}",
                       *[f"Bağlantı: {url} | {code if code is not None else 'Bilinmiyor'} | {note}" for url, code, note in row["links"]]])
 

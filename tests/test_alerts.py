@@ -1,4 +1,5 @@
 """Synthetic regressions for local opt-in threshold alerts and technical events."""
+from contextlib import closing
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -233,7 +234,7 @@ class AlertsCoreTests(unittest.TestCase):
             dst.mkdir()
             db_path = src / "ciktilar" / "tracking.sqlite3"
             db_path.parent.mkdir(parents=True)
-            with sqlite3.connect(db_path) as con:
+            with closing(sqlite3.connect(db_path)) as con, con:
                 con.execute("CREATE TABLE legacy (value INTEGER)")
                 con.execute("INSERT INTO legacy VALUES (42)")
                 con.execute(
@@ -285,9 +286,9 @@ class AlertsCoreTests(unittest.TestCase):
             app.overview_tab.show_weekly()
             window = app.overview_tab.weekly
             window.geometry("760x520")
-            window.update_idletasks()
+            window.update()
             window.bottom_tabs.select(1)
-            window.update_idletasks()
+            window.update()
             self.assertTrue(window.alerts_check.winfo_ismapped())
             self.assertTrue(window.events.winfo_ismapped())
             window.alerts_enabled.set(True)

@@ -1,5 +1,382 @@
 # Durum / Status
 
+## 2026-12-26 - PR #13: Excel haftalık CSV ondalık biçimi
+
+- Yalnız haftalık CSV metrik hücreleri Windows kullanıcısının ondalık
+  ayırıcısına uyar; ayraç noktalı virgül, UTF-8 BOM ve formül
+  enjeksiyonu koruması sürer. Markdown, hesaplamalar, para birimleri,
+  gerçek sıfır/eksik ayrımı korunur. Farklı bölgede Excel'de CSV
+  kaynak bölge ayarıyla içe aktarılabilir; README'de açıklandı.
+- Windows Excel 16.0, tr-TR: salt okunur sentetik CSV'deki 7,86,
+  7,12, -0,73, 3,71, 3,7 ve yüzdeler sayısal Double olarak
+  açıldı; tarih veya formül değil. Noktalı dosya da açık kaynak
+  ayırıcılarla Excel içe aktarımında aynı sayısal sonuçları verdi.
+- Windows testleri: SiteHealth 17/17; Metrivue 254 başarılı,
+  1 symlink atlaması (255 test). Haftalık rapor 10/10.
+  Gerçek kullanıcı verisi, Google hesabı veya yayın kullanılmadı.
+
+## 2026-12-26 - PR #13: tarama sonucu ve KPI dil değişimi
+
+- Gerçek istek reddi tespit edildiğinde teknik tarama kısmi gösterilir.
+  Bağlantı ve robots.txt yönlendirmelerinde bütçe kesintisi, kırık bağlantı
+  veya tamamlanmış tarama olarak sayılmaz; açık iptal ayrı gösterilir.
+- Haftalık KPI düzenleyicisi çeviri metni yerine sabit metrik sırasını kullanır.
+  Açık pencerenin dili değiştiğinde hedef değeri ve yönü korunur; kaydetme ve
+  silme seçili metriğe uygulanır.
+- Windows: SiteHealth 17/17, Metrivue 253 başarılı ve 1 symlink atlaması
+  (254 test). Gerçek Tk penceresi ile geçici SQLite kullanıldı; canlı Google
+  hesabı, yayın ve paketleme yapılmadı.
+
+## 2026-12-26 — PR #13 denetim düzeltmeleri: CSV sayısal hücre ve RCDATA kanıtı
+
+Dal: `opencode-integration-5-9-merge` @
+`7185dcddea2f3d2e3e66db4df5f0dfe285163283` (yalnız yerel; push/PR/merge yok).
+`baslat.bat`/`kur.bat` CRLF farklarına ve UI night etiketine dokunulmadı.
+
+- `analytics_tool/weekly_report.py`: `csv_cell` artık yalnız güvenli tam
+  eşleşen imzalı sayıları (`+5`, `-5`, `0`, ondalık/üs, `%`) ve gerçek sayısal
+  typed değerleri apostrofsuz bırakır; formül, `= + - @` ile başlayan metin,
+  boşluk/CR/LF içeren veya sanitize gerektiren girdiler eski korumayla
+  apostrofla metin kalır. `display` yüzde/para birimi/çok küçük değer
+  biçimleri değişmedi.
+- `analytics_tool/technical.py`: `TrackingPage` template dışında `<title>` ve
+  `<textarea>` RCDATA içeriğini gerçek DOM etiketi saymaz; literal sahte
+  meta/viewport/hreflang/html lang, kapanışlar, JSON-LD ve iç içe template
+  etiketleri kanıta girmez. Kapanmamış RCDATA `html_complete` değerini
+  düşürür; gerçek title, meta/link, dil kanıtı, H1, kelime sayısı ve tam HTML
+  davranışı korunur. `SiteHealth.py` eski parser davranışı değişmedi.
+- Hedefli testler: `tests.test_weekly_report` + `tests.test_technical_diff`
+  22/22 OK. Çevrimdışı paketler: SiteHealth 17/17 OK; `discover -s tests`
+  251 test (250 OK, 1 symlink testi atlandı). Layout gerekmedi; gerçek
+  Google/Windows/ağ kabulü ve EXE/pilot/release yapılmadı.
+
+## 2026-12-26 — Paket 5–9 entegrasyonu (yalnız yeni yerel dal)
+
+Dal: `opencode-integration-5-9-merge` (taban: `opencode-integration-5-9` @
+`1349e0c699e4cdd209da14246ebcf7c0ed59cbc7`, Paket 9/PR12 head'i). Kayıtlı
+public kaynak `D:\Github\metrivue-opencode-report`, `origin`
+`https://github.com/cisey/metrivue.git` üzerinden dört dal ayrı ayrı fetch
+edildi ve gerçek SHA'ları doğrulandı; ardından yalnız bu yeni yerel dalda
+sırayla `merge --no-ff` yapıldı. Push, PR, pilot/main/eski dal, release veya
+EXE üretimi yapılmadı; gerçek Google/site taraması, kullanıcı profili, kimlik
+bilgisi, Rust veya bağımlılık yükleme kullanılmadı. `baslat.bat`/`kur.bat`
+CRLF farklarına dokunulmadı ve stage edilmedi.
+
+- **Getirilen ve doğrulanan SHA'lar (her biri HEAD'in atası, `merge-base
+  --is-ancestor` = 0):**
+  - `1349e0c699e4cdd209da14246ebcf7c0ed59cbc7` — Paket 9/PR12 head (taban).
+  - `43061d79dc2dc8a1cc0d1d7a7c787397caa1ac98` — PR8 `opencode-night-url-list`
+    (Paket 5: URL listesi/duraklatma); merge `96f07ba`.
+  - `18d63550c36b2ef7a2d174c5a5da252b4ec3f31b` — PR9 `opencode-night-kpi`
+    (Paket 6: KPI hedefleri/tarih işaretleri); merge `dac5e70`.
+  - `8521e90fff4f5d3260b8117f8e3d870fb91d1554` — PR10
+    `opencode-night-language` (Paket 7: dil/viewport); merge `bf2dca1`.
+  - `ea531551a1d545a540c90d9e19fd1530f16e6534` — PR11 `opencode-day-report`
+    (Paket 8: haftalık CSV+MD rapor); merge `632c11e`.
+  - Dört dal da `3b9b2ae` tabanından gelir; birleştirme sonu (doküman
+    güncellemesi öncesi) `632c11e`.
+- **Çakışmalar ve anlamlı çözümler (ours/theirs toptan seçilmedi):**
+  - `docs/STATUS.md` (4 merge): tüm paket bölümleri korunarak P9, P5, P6,
+    P7, P8 sırasıyla birleştirildi; hiçbir test/kanıt bölümü atılmadı.
+  - `analytics_tool/appearance.py`: P5 URL listesi/durum çeviri blokları ile
+    P6 KPI/işaret sayaç blokları ve P8 haftalık rapor EN anahtarları birlikte
+    korundu; sözlük virgülü düzeltildi.
+  - `analytics_tool/technical_ui.py`: `bulk_seo, language_audit, url_list`
+    importları birleştirildi; P4 toplu SEO, P5 liste/duraklatma ve P7
+    dil/viewport UI akışları aynı sekmede korundu.
+  - `analytics_tool/weekly_ui.py`: `alerts, goals, weekly, weekly_report` ve
+    `markers` importları birleştirildi; P6 KPI/tarih işaretleri ve P11 dışa
+    aktarım düğmesi aynı pencerede, `resize` hem durum hem işaret etiketini
+    saracak şekilde korundu.
+  - `tools/build_pilot.py`: izin listesi tüm yeni modülleri içerecek şekilde
+    birleştirildi (`goals.py`, `markers.py`, `language_audit.py`,
+    `url_list.py`, `weekly_report.py`).
+  - `docs/ROADMAP.md`: PR8 notu korunarak P5–P8 entegrasyon durumu güncellendi.
+- **Korunan özellikler:** KPI hedefleri + haftalık güvenli CSV/Markdown
+  raporu, TR/EN ve viewport/hreflang statik kanıtı, URL toplu liste
+  içe aktarma/duraklat/devam/iptal, Windows SQLite bağlantı kapatma ve Tk
+  `update()` düzeltmeleri, `TrackingPage` `<template>/<title>/<textarea>`
+  kapanış regresyonu, temsili/gerçek veri ayrımı, TR/EN UI ve ZIP manifest
+  güvenliği.
+- **Doğrulama (Windows, Python 3.11.9, tek görev):**
+  - `python -B -m unittest test_sitehealth -v`: **17/17 OK**.
+  - `python -B -m unittest discover -s tests -v`: **246 OK + 1 atlama**
+    (toplam 247 test; symlink ortamı yok). P9 tabanındaki 208 testin üzerine 39 yeni test:
+    `test_url_list` 13, `test_goals_markers` 13, `test_language_audit` 6,
+    `test_weekly_report` 7. ZIP manifest/güvenlik testi
+    (`test_appearance.test_package_manifest_and_no_private_files`) bu pakette
+    geçti: deterministik ZIP, SHA256SUMS, özel dosya yokluğu, izole içe aktarma.
+  - `tools/check_pilot_layout.py` bu depoda yok; mevcut komut biçimi
+    `.github/workflows/windows-portable.yml` içinden doğrulandı:
+    `python -c "from analytics_tool.app import App; from metrivue import
+    check_pilot_layout; app=App(); check_pilot_layout(app); app.destroy()"`.
+    `1334x678` ve `840x650`, açık/koyu tema, Genel Bakış açık/kapalı ve tüm
+    sekmeler (traffic, pages, technical, income, tracking, metrics):
+    **LAYOUT_OK**.
+- **Değişen dosyalar (`1349e0c..632c11e`, 21 dosya):** `README.md`,
+  `analytics_tool/appearance.py`, `analytics_tool/bulk_seo.py`,
+  `analytics_tool/goals.py` (yeni), `analytics_tool/language_audit.py`
+  (yeni), `analytics_tool/markers.py` (yeni), `analytics_tool/overview_ui.py`,
+  `analytics_tool/technical.py`, `analytics_tool/technical_ui.py`,
+  `analytics_tool/tracking.py`, `analytics_tool/url_list.py` (yeni),
+  `analytics_tool/weekly_report.py` (yeni), `analytics_tool/weekly_ui.py`,
+  `docs/ROADMAP.md`, `docs/STATUS.md`, `tests/test_bulk_seo.py`,
+  `tests/test_goals_markers.py` (yeni), `tests/test_language_audit.py` (yeni),
+  `tests/test_url_list.py` (yeni), `tests/test_weekly_report.py` (yeni),
+  `tools/build_pilot.py`.
+- **Kalan sınırlar:** gerçek Google hesabı/API, canlı site taraması, gerçek
+  Windows görsel kullanıcı kabulü ve Excel doğrulaması yapılmadı; entegrasyon
+  yalnız sentetik çevrimdışı testlerle doğrulandı. Bu bölümün eklendiği
+  doküman commit'i aynı yeni yerel dalın son commit'idir; nihai SHA raporda
+  ayrıca bildirilir.
+
+## 2026-12-26 — Paket 9: Windows pilot regresyonları
+
+Dal: `opencode-day-regression` (taban: `3b9b2ae`). Gerçek Windows ortamında
+temel pilotta gözlenen üç regresyon hedefli üretildi ve kök nedeni düzeltildi;
+test beklentileri gevşetilmedi, yeni skip eklenmedi. Yeni ağ/API/bağımlılık,
+gerçek Google verisi, kişisel veri veya Rust kullanılmadı.
+
+- **SQLite geçici klasör kilidi (3 test):** `tests/test_local_transfer.py`
+  (iki bağlantı), `tests/test_alerts.py` ve `tests/test_weekly.py` test
+  bağlantılarında `with sqlite3.connect(...) as con:` yalnız işlem
+  bağlamı sağlıyor, bağlantıyı kapatmıyordu; Windows `TemporaryDirectory`
+  temizliğinde `WinError 32` oluşuyordu. Bağlantılar `closing(...)` + işlem
+  bağlamı ile açıkça kapatıldı; üretim History bağlantı yaşam döngüsü
+  (zaten kapatan `History.db`) değiştirilmedi.
+- **Tk `winfo_ismapped`:** `tests/test_alerts.py` haftalık pencere testi
+  Windows'ta `update_idletasks()` sonrası eşlenmiş pencere olayını işlemediği
+  için sekme alt kontrolleri eşlenmemiş kalıyordu. Test `update()` ile harita
+  olaylarını işler; eşlenme doğrulaması aynen korunur.
+- **technical_diff bozuk `<template>/<title>`:** `TrackingPage` şablon içi
+  başlık/ham metin açıkken `</template>` etiketinin şablonu kapattığını
+  sanıyordu; gerçek HTML'de açık `<title>`/`<textarea>` içindeki
+  `</template>` metindir ve şablon açık kalır. Şablon içi ham/rcdata durumu
+  izlenerek yarım belge `html_complete=False` ve alanlar bilinmiyor kalır;
+  eski `SiteHealth.Page` ve geçerli şablon davranışı korunur. Dar regresyon
+  (`2678413`): açık `title`/`textarea` yalnız kendi eşleşen kapanışıyla çıkar;
+  çapraz `</textarea>` / `</title>` kapanışları yok sayılır (iki yönlü sentetik
+  test ve geçerli title/textarea kontrolü eklendi; hedefli `test_technical_diff`
+  11/11 OK).
+- Doğrulama (gerçek Windows, Python 3.11.9):
+  - Hedefli `tests.test_tracking`, `tests.test_local_transfer`,
+    `tests.test_technical_diff`, `tests.test_alerts`, `tests.test_weekly`:
+    **48 test OK** (1 symlink testi ortam gereği atlandı).
+  - Etkilenen hedefli `tests.test_technical`, `tests.test_bulk_seo`,
+    `tests.test_pilot_completion`, `tests.test_appearance`: **35/35 OK**.
+  - Tam çevrimdışı paket `unittest discover -s tests`: **208 test OK**
+    (1 symlink testi atlandı); `test_sitehealth`: **17/17 OK**.
+  - Gerçek Google hesabı, canlı site/API kabulü ve EXE paketi kapsam dışı;
+    `baslat.bat`/`kur.bat` CRLF farkı commit edilmedi.
+
+## 2026-12-26 — Paket 5: Yerel URL listesi içe aktarma ve duraklatılabilir tarama
+
+Dal: `opencode-night-url-list` (taban: `3b9b2ae`). Ücretsiz ve tamamen yerel
+TXT/CSV URL listesi içe aktarma ile çoklu URL teknik taramasında güvenli
+duraklat/devam ettir eklendi; yeni ağ/Google çağrısı, ücretli servis veya Rust
+yoktur.
+
+- `analytics_tool/url_list.py`: 1 MiB dosya, 2.000 satır ve 500 seçili URL
+  sınırıyla UTF-8 (BOM destekli) TXT/CSV okuma; CSV'de `url`/`adres` başlığı
+  veya ilk http(s) hücresi. Yalnız doğrulanmış http/https mutlak URL'ler;
+  şema/host küçük harf, parça (`#...`) atılır, boş yol `/` olur; farklı yol,
+  sorgu ve hostlar birleştirilmez. Profil/başlangıç host-port kapsamı,
+  giriş sırasını koruyan tekrar ayıklama; geçersiz, kapsam dışı, tekrar ve
+  sınır aşımı satırları satır numarası ve nedeniyle ayrılır.
+- `analytics_tool/technical.py`: `Crawl` için isteğe bağlı `pause` olayı.
+  Duraklatma aktif HTTP isteğini güvenli bitirir, sonraki istekleri ve
+  bekleme/robots/yönlendirme adımlarını yeni ağ çağrısı yapmadan bekletir;
+  devam aynı taramayı kaldığı yerden sürdürür. İptal duraklatmayı uyandırır;
+  mevcut robots, SSRF/host-port, yönlendirme, boyut ve bütçe korumaları
+  korunur.
+- `analytics_tool/technical_ui.py`: **Liste içe aktar** düğmesi ve seçimli
+  `UrlListWindow` (geçerli URL seçimi, atlanan satırların nedeni; TR/EN,
+  açık/koyu tema, iki pencere boyutu). İçe aktarma yalnız seçili URL'leri
+  ekler; başlangıç/profil değişiminde eski sonuçlar temizlenir, açık liste
+  penceresi kapatılır. Çoklu URL taramasında **Duraklat/Devam et** düğmesi ve
+  tam/eksik/iptal durum ayrımı; işçi sona ermişse açık yeniden başlatma
+  bildirimi gösterilir.
+- `analytics_tool/appearance.py`: yeni liste/duraklatma/durum metinleri ve
+  nedenleri için TR/EN karşılıkları; `tools/build_pilot.py` izin listesine
+  `url_list.py` eklendi.
+- Bağımsız denetim düzeltmeleri (Paket 5): `wait_if_paused` artık
+  `pause.wait` busy-loop'u yerine `stop.wait(0.05)` ile gerçekten bekler;
+  iptal hızlı, devam güvenli ve duraklatma sırasında yeni ağ isteği yok.
+  CSV ayrıştırma `strict=True` ve `csv.Error` (bozuk CSV veya 131072
+  karakteri aşan alan) `ListReadError("format")` olarak yakalanır; arayüz
+  güvenli TR/EN mesajı gösterir. Son URL tarama bütçesini link kontrolünde
+  tüketirse `İptal/istek sınırı` kanıtı veya `İstek sınırı` hatası durumu
+  **eksik** sayar; tamamlandı iddiası üretilmez.
+- Doğrulama: `tests.test_url_list`, `tests.test_technical`,
+  `tests.test_bulk_seo`, `tests.test_appearance`: **39/39 OK** (sentetik
+  yerel hedefler; gerçek dış ağ yok). `test_sitehealth`: **17/17 OK**.
+  `check_pilot_layout`: **LAYOUT_OK** (1334x678 ve 840x650, açık/koyu tema).
+  Tam `unittest discover -s tests`: 221 testte 215 geçti; Paket 5 dışı
+  ortam sorunları 2 başarısız test, 3 hata (Windows SQLite dosya kilidi, Tk
+  eşleme, Python 3.11 `<template>` ayrıştırma) ve 1 atlama olarak kaldı.
+- Kalan risk/kabul: gerçek Windows görsel kullanıcı kabulü, canlı site
+  taraması ve Google hesabı denenmedi; listeler yerel dosyadan okunur ve
+  gerçek sitelere istek gönderilmedi. Duraklatma aktif istek süresini
+   bekler; uygulama kapanınca tarama devam etmez.
+
+## 2026-12-26 — Paket 6: Profil bazlı KPI hedefleri ve tarih işaretleri
+
+Dal: `opencode-night-kpi` (taban: `3b9b2ae`). Yeni Google/ağ çağrısı, yeni
+bağımlılık, ücretli servis, Rust veya teknik tarama değişikliği yoktur.
+
+- `analytics_tool/goals.py` ve `analytics_tool/tracking.py`: yalnız kullanıcı
+  kaydettiğinde etkinleşen, profil kimliğine bağlı `kpi_goals` SQLite tablosu
+  (eklemeli; eski veriler ve yerel klasör aktarımı korunur). Kullanılabilir
+  gerçek haftalık metriklerle sınırlı hedefler: GA4 oturum; GSC tıklama,
+  gösterim, CTR ve ortalama sıra; AdSense tahmini gelir (güncel sonuçtan alınan
+  yerel para birimi). Yön (≥ / ≤) ve dönem açık; boş hedef kapalı, `0` açık sıfır
+  hedefidir. Değerlendirme yalnız eşit/çakışmasız ve tamamlanmış dönemde, profil
+  kapsamı eşleşiyorsa ve önceki/güncel `Tam` kalitedeyse yapılır. Eksik değer,
+  gerçek sıfır, kapsam dışı, bilinmeyen/uyuşmayan para birimi, uyarılı veya
+  belirsiz kapsam ayrı durumlardır; hedefe ulaşıldı yalnız yukarıdaki koşullar
+  sağlanınca raporlanır.
+- `analytics_tool/markers.py`: yerel değişiklik notları (kullanıcı tarihi) ve
+  teknik olaylar (UTC) için kompakt tarih işaretleri. Aynı takvim günündeki
+  kullanıcı notu ve UTC olayı ayrı gruplarda kalır; aynı gündeki çoklu kayıt
+  sayı ve ayrıntı olarak korunur; geçersiz/saat dilimsiz tarihler "Tarihi
+  bilinmeyen" grubunda raporlanır; seçili dönem dışı kayıtlar varsayılan
+  gösterilmez. Eşik uyarıları teknik olay sayılmaz.
+- `analytics_tool/weekly_ui.py`: **KPI hedefleri** alt sekmesi (metrik, yön,
+  hedef, para birimi, kaydet/kaldır, profil/örnek ayrımı, TR/EN, tema) ve
+  haftalık pencerede ince **Tarih işaretleri** satırı. Temsili örnek hedefleri
+  ve işaretleri ayrı etiketlidir, veritabanına yazılmaz. Yeni ağ isteği yoktur.
+  `analytics_tool/appearance.py` TR/EN etiketleri ve çoğul sayaç çevirileri
+  eklendi; `tools/build_pilot.py` izin listesine iki modül eklendi.
+- `tests/test_goals_markers.py`: 10/10 OK (hedef doğrulama, opt-in/sıfır/kaldırma,
+  profil izolasyonu, yerel aktarım, eksik/uyarılı/kapsam/para birimi/dönem
+  durumları, yön ve örnek sentetik hedefler, kullanıcı/UTC çoklu/bilinmeyen
+  işaretler, TR/EN etiketler, Tk hedef akışı ve örnek izolasyonu).
+- Regresyon: `tests.test_weekly`, `tests.test_alerts`, `tests.test_appearance`,
+  `tests.test_local_transfer` birlikte 33 başarılı, 1 atlandı; 3 hata ve 1
+  başarısızlık bu Windows ortamında değişiklik öncesi tabanla aynıdır (eski
+  testlerde kapatılmamış SQLite bağlantısı nedeniyle geçici klasör silme
+  `WinError 32`; ekran eşlemesi isteyen mevcut Tk testi bu ortamda
+  `winfo_ismapped` 0). Yeni testlerde bu hatalar yoktur.
+- `tests.test_overview`, `tests.test_overview_comparisons`,
+  `tests.test_pilot_completion`: 21/21 OK.
+- Tam çevrimdışı turlar: SiteHealth 17/17 OK; `unittest discover -s tests`
+  218 testte 212 OK, 2 başarısız, 3 hata, 1 atlandı. Hatalar/başarısızlıklar
+  yeni KPI/işaret testlerinde değildir: üçü eski testlerde kapatılmayan SQLite
+  bağlantısı yüzünden Windows geçici klasör silme `WinError 32`, biri mevcut Tk
+  `winfo_ismapped` ekran testi, biri dokunulmayan teknik HTML karşılaştırma
+  testi (`test_technical_diff`, `html_complete` beklentisi) bu ortamda başarısız.
+- Bağımsız veri doğruluğu düzeltmesi: `format_target` artık `_fmt` kullanmıyor;
+  kabul edilen hedefler sabit ondalıkla (bilimsel gösterim yok) kayıpsız
+  serileştiriliyor. Sınırlar: en fazla 18 üs, 12 ondalık basamak ve 32 karakter;
+  aşırı küçük/uzun veya bağlam yuvarlamasına yol açacak değerler açıkça
+  reddediliyor. Sayım hedeflerinde küsurat reddedilir (`5.0` tam sayı kabul).
+  0.000000000001 ve 123456789012345678.123456789012 dahil SQLite round-trip
+  testleri eklendi. Haftalık pencere bizzat 840x650 TR/EN ve açık/koyu temada
+  örnek + gerçek yüklü dönemle yerleşim kontrolünden geçti (taşma yok); bu
+  sırada EN "1 notes" çoğulu ve yükleme sonrası hedef durum satırının eski
+  kalması dar biçimde düzeltildi. `tests/test_goals_markers.py` 13/13 OK.
+- Önceki 2 hata + 3 hatanın tabanda da olduğu doğrulandı: `git archive 3b9b2ae`
+  ile geçici kopyada aynı 5 test çalıştırıldı, aynı sonuç (2 FAIL, 3 ERROR).
+- Riskler/sınırlar: KPI değerlendirmesi Google'ın kendi hedef özelliği değildir;
+  para birimi dönüşümü yapılmaz, hedef yalnız kaydedilen/yüklenen yerel birimle
+  karşılaştırılır. Haftalık pencerede ayrı bir çizgi grafik olmadığından tarih
+  işaretleri mevcut haftalık karşılaştırma tabanına eşlik eden kompakt satır
+  olarak sunuldu; ayrıntılar mevcut not/olay sekmelerindedir. Gerçek Windows
+  etkileşimli görsel kabul ve canlı Google hesabı bu ortamda yapılmadı.
+
+## 2026-12-26 — Paket 7: Statik HTML dil/hreflang ve viewport kanıtı
+
+Dal: `opencode-night-language` (taban: `3b9b2ae`). Mevcut teknik taramanın **aynı
+alınmış statik HTML'inden** ek ağ isteği, dependency, gerçek mobil simülasyon,
+dil tespiti veya dış URL doğrulaması olmadan yeni yerel kanıt alanları eklendi:
+
+- `analytics_tool/language_audit.py`: `TrackingPage`'in doğrulanmış HTML
+  etiketlerinden sınırlı `html lang`, `rel="alternate"` + `hreflang` beyanları
+  ve `meta name="viewport"` içerikleri toplanır. BCP 47 benzeri biçimsel
+  etiket kontrolü, eksik/geçersiz/çakışan (aynı etiket farklı hedef) `hreflang`
+  ve `x-default` (yok/var/çakışıyor) analizi, `width=device-width` varlığı ve
+  limit aşımı işaretlenir. Kısmi/başarısız HTML ve bu alanları taşımayan eski
+  kayıtlar **Bilinmiyor** kalır; dış hedefler istenmez/doğrulanmaz.
+- `analytics_tool/technical.py`: kanıt yalnız `html_complete` sayfalarda eklenir;
+  `<template>` içi yok sayılır. `SiteHealth.Page` ve eski SiteHealth viewport
+  kontrolü değiştirilmedi.
+- `analytics_tool/bulk_seo.py` ve `analytics_tool/technical_ui.py`: toplu SEO
+  analizine `Dil / Viewport` alanı, 5. sekme, TR/EN çeviriler, tekil denetim
+  detayı ve yerel Markdown bölümü eklendi; uyarı gerçek mobil/dil/dış URL
+  doğrulaması olmadığını belirtir.
+- `tools/build_pilot.py`: yeni modül izin listesine eklendi.
+- Bağımsız denetim düzeltmeleri (Paket 7): `hreflang` hedefleri çözümlenip
+  güvenli mutlak HTTP(S) URL olarak doğrulanır (fetch yok); `javascript:`,
+  `mailto:`, kimlik bilgili/bozuk URL'ler geçersiz sayılır, boş ve geçersiz
+  `x-default` ayrı durumdur. Uzun `href`/`meta`/`lang` değerleri kesilmeden
+  önce sınır aşımı işaretlenir; kesilmiş değerler geçerli/çatışmasız kesin
+  kanıt sayılmaz. `technical.detail` ve `bulk_seo` aynı `final/link_base`
+  çözümlemesini kullanır; tekil detay TR/EN yeni metni gösterir. Yeni hedefli
+  sentetik regresyonlarla `tests.test_language_audit` **6/6** geçti.
+- Hedefli sentetik testler (çevrimdışı ve Windows Tk):
+  `tests.test_language_audit` **3/3**, `tests.test_bulk_seo` **12/12**,
+  `tests.test_technical` **8/8**, `tests.test_appearance` **6/6**,
+  `tests.test_tracking` **5/5** OK. Ayrıca `tests.test_technical_diff`
+  **8/9** geçti; kalan `test_template_preserves_legacy_audit_and_isolates_diff_evidence`
+  hatası bu değişikliklerin dokunmadığı template/title `html_complete`
+  beklentisinde olup taban `3b9b2ae`'den bağımsız olarak raporlandı.
+- Bilinen sınırlar: yalnız statik HTML beyanı (JS çalıştırılmaz), biçimsel etiket
+  kontrolü kayıtlı dil kodu doğrulaması değildir, `hreflang` hedefleri taranmaz,
+  gerçek mobil görünüm simülasyonu yapılmaz. Gerçek Windows/Google kabulü ve
+  tam suite bu pakette tekrar çalıştırılmadı. `baslat.bat`/`kur.bat` CRLF
+  farkları commit edilmedi.
+
+## 2026-12-26 — Paket 8: Haftalık performans raporunu yerelde güvenli dışa aktarım
+
+Dal: `opencode-day-report` (taban: HEAD `3b9b2ae`). Mevcut genel `exporters.py`
+CSV/Markdown çıktıları ve haftalık hesaplama/API akışı değiştirilmedi; yeni ağ,
+API, bağımlılık, kullanıcı verisi veya Rust kullanılmadı.
+
+- `analytics_tool/weekly_report.py`: yüklenmiş haftalık karşılaştırmadan yerel
+  Markdown + CSV çifti üretir. Profil, kaynak/kapsam kimliği, iki tarih dönemi,
+  kalite (Tam/Eksik/Sorgu hatası/Eşleşme yok/Kapsam belirsiz/Uyarılı), eksik
+  (`—`) ile gerçek sıfır (`0`) ayrımı, AdSense para birimi/farklı para birimi
+  notu, `*` doğrulanmamış işareti ve mevcut dönem notları ile kapsamı doğrulanmış
+  eşik/teknik olaylar aktarılır. Eşik olaylarında özel kaynak kimlikleri tabloda
+  gösterilmez.
+- Temsili çıktı `TEMSİLİ` başlığı, `TEMSİLİ veri` etiketi ve `TEMSILI_` dosya ön
+  ekiyle gerçek veriden ayrılır; temsili mod gerçek veritabanına dokunmaz.
+  Tarih veya profil kapsamı değiştiğinde eski `last_results` temizlendiği için
+  stale veri dışa aktarılmaz; yüklü veri yoksa veya dönemler uyuşmuyorsa işlem
+  reddedilir.
+- Güvenlik: CSV hücrelerinde formül başlangıçları (`=`, `+`, `-`, `@`, sekme,
+  satır sonu) kaçışlanır (güvenli sayısal değerler korunur); Markdown hücrelerinde
+  HTML kaçışı, Markdown özel karakterleri, parantez/köşeli parantez ve otomatik
+  bağlantıyı kıran `://` kaçışı uygulanır. Çıktılar `x` moduyla benzersiz
+  `metrivue_haftalik_*` adıyla yazılır, üzerine yazılmaz, hata halinde kısmi
+  dosyalar geri kaldırılır. UTF-8 BOM'lu `;` ayraçlı CSV mevcut dışa aktarım
+  biçimiyle uyumludur.
+- `analytics_tool/weekly_ui.py`: yalnız küçük bir `Haftalık raporu kaydet`
+  düğmesi/`export_report` hook'u eklendi; onay ve bilgi pencereleri kullanılır,
+  kayıttan sonra rapor kütüphanesi yenilenir. `overview_ui.py` rapor kütüphanesi
+  artık `.csv` dosyalarını da listeler (`.md`/`.html` korunur).
+  `tools/build_pilot.py` izin listesine `weekly_report.py` eklendi; TR/EN
+  etiketleri `appearance.py` sözlüğüne eklendi.
+- **P6 olası çakışma notu:** P6 da `weekly.py`/`weekly_ui.py` üzerinde çalışırsa
+  çakışma yüzeyi yalnız `weekly_ui.py` içindeki import, üst bilgi satırındaki
+  düğme/`export_report` eklemeleri ve `appearance.py` sonundaki yeni EN
+  anahtarlarıdır; çekirdek haftalık karşılaştırma mantığı (`weekly.py`) ve
+  `WeeklyWindow` tablo/olay/not akışı değiştirilmedi.
+- Doğrulama (yalnız hedefli sentetik testler; tam paket çalıştırılmadı):
+  - `python -m unittest tests.test_weekly_report -v`: **7/7 OK** (gerçek/temsili
+    ayrımı, kalite/eksik/gerçek sıfır/para birimi, not/olay kapsamı, CSV formül
+    ve Markdown HTML/link enjeksiyonu, benzersiz çıktı, TR/EN, stale guard ve
+    rapor kütüphanesi `.csv` uyumu).
+  - `WeeklyWindow` gerçek Tk yerleşimi aynı testte **1334x678** ve **840x650**,
+    açık/koyu tema, TR/EN için düğme sınırı ve 13 metrik satırıyla doğrulandı.
+  - Mevcut `tests.test_weekly`: 13/14 geçti; `NotesTests.test_edit_delete_and_transfer`
+    bu değişiklikle ilgisiz Windows geçici klasör silme kilidi (`WinError 32`)
+    nedeniyle hata verdi.
+- Bilinen sınırlar: gerçek Windows masaüstü etkileşimi, gerçek Google hesabıyla
+  uçtan uca dışa aktarım ve Excel'de açma kullanıcı kabulü bu ortamda
+  **yapılmadı**; rapor içeriği yalnız yüklenmiş/temsili veriyle sınırlıdır.
+  Paylaşılan dosyalar özel trafik/gelir bilgisi içerebilir.
+
 ## 2026-12-25 — Paket 4: Ücretsiz yerel toplu SEO denetimi
 
 ### PR #7 bağımsız denetim düzeltmeleri (P1–P4)

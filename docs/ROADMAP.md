@@ -61,7 +61,7 @@ Benzer araçlardan ilham: Supermetrics (veri birleştirme), Screaming Frog (tara
 Databox (performans takibi), sitespeed.io (performans geçmişi). Herhangi bir üçüncü
 taraf proje kodu bu ilk sürüme eklenmemiştir.
 
-## Pilot dalı ilerleme özeti (2026-12-25)
+## Pilot dalı ilerleme özeti (2026-12-26)
 
 - **Paket 1 (birleştirildi):** Haftalık performans özeti (GA4/GSC/AdSense çift
   dönem doğrudan toplamları, en fazla 5 API çağrısı) ve yerel değişiklik günlüğü.
@@ -72,11 +72,34 @@ taraf proje kodu bu ilk sürüme eklenmemiştir.
 - **Paket 3 — PR #6 (birleştirildi, `2422dfe`):** Mevcut haftalık
   raporlarda isteğe bağlı yerel düşüş eşik uyarıları ve tekrarsız teknik olay
   geçmişi (`alert_rules`, `alert_events`); B1–B5 denetim düzeltmeleri dahil.
-- **Paket 4 — `paket-4-yerel-seo` (PR incelemesinde):** Ücretsiz yerel toplu
-  SEO denetimi (yinelenme adayları, iç bağlantı grafiği/derinlik/yetim adayı,
+- **Paket 4 — PR #7 (birleştirildi, `3b9b2ae`):** Ücretsiz yerel toplu SEO
+  denetimi (yinelenme adayları, iç bağlantı grafiği/derinlik/yetim adayı,
   danışma amaçlı title/meta px ve meta refresh, HTTP link/karışık alt kaynak
   ve HTTPS/canonical zinciri, sınırlandırılmış JSON-LD/OG kanıtı); ek ağ/API
   çağrısı, tekrar tarama ve ücretli bağımlılık yok.
-- **Sonraki adım:** Paket 4 bağımsız denetimi ve gerçek Windows masaüstü /
-  canlı Google kabulü; diğer rakip araştırması önerileri ayrı onay bekliyor.
+- **Paket 5 — PR #8 `opencode-night-url-list` (yerel entegre, `43061d7`):**
+  Yerel TXT/CSV URL listesi içe aktarma (seçimli önizleme,
+  kapsam/tekrar/geçersiz satır raporu, 1 MiB / 2.000 satır / 500 URL sınırı)
+  ve çoklu URL teknik taramasında duraklat/devam ettir; tam/eksik/iptal
+  ayrımı, TR/EN ve tema.
+- **Paket 6 — PR #9 `opencode-night-kpi` (yerel entegre, `18d6355`):** Profil
+  bazlı KPI hedefleri ve haftalık pencerede tarih işaretleri; opt-in yerel
+  SQLite, temsili/gerçek ayrımı, kesirli hedef serileştirme ve TR/EN.
+- **Paket 7 — PR #10 `opencode-night-language` (yerel entegre, `8521e90`):**
+  Aynı statik HTML'den dil/hreflang ve viewport kanıtı; ek ağ isteği, gerçek
+  mobil simülasyon veya dış URL doğrulaması yok, belirsizlik açık.
+- **Paket 8 — PR #11 `opencode-day-report` (yerel entegre, `ea53155`):**
+  Haftalık performans raporunun güvenli yerel Markdown + CSV dışa aktarımı;
+  formül/HTML/Markdown kaçışı, benzersiz dosya adı, temsili veri ayrımı.
+- **Paket 9 — PR #12 `opencode-day-regression` (taban, `1349e0c`):** Windows
+  SQLite/Tk ve `TrackingPage` şablon/RCDATA regresyon düzeltmeleri.
+- **Entegrasyon — `opencode-integration-5-9-merge`:** Paket 5–9 yeni yerel
+  dalda sırayla `--no-ff` birleştirildi; çakışmalar anlamlı çözüldü, tüm
+  özellikler ve testler korundu. Windows'ta 17/17 SiteHealth ve 247 keşif
+  testi (246 OK + 1 symlink atlaması), iki boyut/açık-koyu `check_pilot_layout`
+  LAYOUT_OK.
+  Push/PR/pilot/main/EXE yok.
+- **Sonraki adım:** Gerçek Windows masaüstü görsel kullanıcı kabulü, canlı
+  Google hesabı/API doğrulaması ve gerçek site taraması; diğer rakip
+  araştırması önerileri ayrı onay bekliyor.
 
