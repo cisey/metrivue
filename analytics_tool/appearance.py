@@ -655,11 +655,12 @@ def rounded_rows(size=18, radius=6):
 
 
 def _rounded_image(root, fill, border):
-    image = tk.PhotoImage(master=root, width=18, height=18)
-    spans = rounded_rows()
+    size, radius = 24, 9
+    image = tk.PhotoImage(master=root, width=size, height=size)
+    spans = rounded_rows(size=size, radius=radius)
     for y, (left, right) in enumerate(spans):
         image.put(border, to=(left, y, right, y + 1))
-        if 0 < y < 17:
+        if 0 < y < size - 1:
             inside_left = max(left + 1, spans[y-1][0], spans[y+1][0])
             inside_right = min(right - 1, spans[y-1][1], spans[y+1][1])
             if inside_right > inside_left:
@@ -687,7 +688,7 @@ def _modern_theme(root, style, theme, p):
                 return value
             style.element_create(element, "image", img(default),
                                  *((state, img(colors)) for state, colors in states),
-                                 border=7, sticky="nsew")
+                                 border=10, padding=3, sticky="nsew")
         def button_layout(element):
             return [(element, {"sticky": "nsew", "children": [
                 ("Button.padding", {"sticky": "nsew", "children": [
@@ -700,8 +701,21 @@ def _modern_theme(root, style, theme, p):
             ("focus", (p["primary"], p["accent"])), ("active", (p["primary_hover"], p["primary_hover"]))])
         surface("MV.Tab", (p["bg"], p["bg"]), [
             ("selected", (p["selected"], p["selected"])), ("active", (p["surface"], p["border"]))])
+        surface("MV.Card", (p["surface"], p["border"]), [])
+        surface("MV.Field", (p["surface"], p["border"]), [
+            ("disabled", (p["bg"], p["border"])),
+            ("focus", (p["surface"], p["accent"]))])
         style.layout("TButton", button_layout("MV.Button"))
         style.layout("Primary.TButton", button_layout("MV.Primary"))
+        style.layout("Card.TFrame", [("MV.Card", {"sticky": "nsew"})])
+        # Keep native editable text areas and the combobox arrow, replacing only their outer fields.
+        style.layout("TEntry", [("MV.Field", {"sticky": "nsew", "children": [
+            ("Entry.padding", {"sticky": "nsew", "children": [
+                ("Entry.textarea", {"sticky": "nsew"})]})]})])
+        style.layout("TCombobox", [("MV.Field", {"sticky": "nsew", "children": [
+            ("Combobox.downarrow", {"side": "right", "sticky": "ns"}),
+            ("Combobox.padding", {"sticky": "nsew", "children": [
+                ("Combobox.textarea", {"sticky": "nsew"})]})]})])
         style.layout("TNotebook.Tab", [("MV.Tab", {"sticky": "nsew", "children": [
             ("Notebook.padding", {"side": "top", "sticky": "nsew", "children": [
                 ("Notebook.focus", {"side": "top", "sticky": "nsew", "children": [
@@ -723,30 +737,34 @@ def apply_palette(root, theme):
     style.configure("BrandMuted.TLabel", background=p["header"], foreground=p["muted"])
     style.configure("BrandTagline.TLabel", background=p["header"], foreground=p["muted"],
                     font=("Segoe UI", 10))
-    style.configure("Card.TFrame", background=p["surface"])
+    style.configure("Card.TFrame", background=p["bg"])
+    style.configure("CardInner.TFrame", background=p["surface"])
     style.configure("Card.TLabel", background=p["surface"], foreground=p["text"])
     style.configure("CardSummary.TLabel", background=p["surface"], foreground=p["text"],
                     font=("Segoe UI", 12, "bold"))
-    style.configure("Primary.TButton", foreground=p["on_primary"], background=p["primary"],
+    style.configure("Primary.TButton", foreground=p["on_primary"], background=p["bg"],
                     font=("Segoe UI", 10, "bold"), padding=(12, 5))
     style.map("Primary.TButton", foreground=[("disabled", p["muted"]), ("!disabled", p["on_primary"])])
     style.configure("TFrame", background=p["bg"])
     style.configure("TLabel", background=p["bg"], foreground=p["text"])
     style.configure("Muted.TLabel", foreground=p["muted"])
     style.configure("Alert.TLabel", foreground=p["warn"])
-    style.configure("TButton", background=p["surface"], foreground=p["text"], padding=(10, 4))
-    style.map("TButton", background=[("active", p["selected"])], foreground=[("disabled", p["disabled"]), ("active", p["selected_text"])])
+    style.configure("TButton", background=p["bg"], foreground=p["text"], padding=(10, 4))
+    style.map("TButton", background=[("active", p["bg"])], foreground=[("disabled", p["disabled"]), ("active", p["selected_text"])])
     for name in ("TEntry", "TCombobox"):
         style.configure(name, fieldbackground=p["surface"], foreground=p["text"], insertcolor=p["text"],
-                        bordercolor=p["border"], padding=(6, 3), insertwidth=2, selectbackground=p["selected"], selectforeground=p["selected_text"])
+                        bordercolor=p["border"], padding=(6, 3), insertwidth=2, selectbackground=p["selected"], selectforeground=p["selected_text"],
+                        arrowcolor=p["muted"], arrowsize=12)
         style.map(name, fieldbackground=[("readonly", p["surface"]), ("disabled", p["bg"])],
                   foreground=[("disabled", p["disabled"]), ("readonly", p["text"])])
-    style.configure("TNotebook", background=p["bg"], borderwidth=0, tabmargins=(0, 2, 0, 3))
+    style.configure("TNotebook", background=p["bg"], borderwidth=0, bordercolor=p["bg"],
+                    lightcolor=p["bg"], darkcolor=p["bg"], tabmargins=(0, 2, 0, 3))
     style.configure("TNotebook.Tab", padding=(14, 5), background=p["bg"], foreground=p["muted"])
     style.map("TNotebook.Tab", background=[("selected", p["selected"]), ("active", p["selected"])],
               foreground=[("selected", p["selected_text"]), ("active", p["selected_text"])])
     style.configure("Shell.TNotebook.Tab", font=("Segoe UI", 11, "bold"), padding=(20, 7))
-    style.configure("Treeview", borderwidth=0, relief="flat", background=p["surface"], fieldbackground=p["surface"], foreground=p["text"], rowheight=26)
+    style.configure("Treeview", borderwidth=0, relief="flat", background=p["surface"], fieldbackground=p["surface"],
+                    bordercolor=p["surface"], lightcolor=p["surface"], darkcolor=p["surface"], foreground=p["text"], rowheight=26)
     style.map("Treeview", background=[("selected", p["selected"])], foreground=[("selected", p["selected_text"])])
     style.configure("Treeview.Heading", background=p["header"], foreground=p["muted"], relief="flat", padding=(8, 5), font=("Segoe UI", 10, "bold"))
     style.map("Treeview.Heading", background=[("active", p["selected"])])

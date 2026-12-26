@@ -95,11 +95,11 @@ class OverviewTab(ttk.Frame):
         self.tree.tag_configure("high", foreground="#b42318")
         self.tree.bind("<<TreeviewSelect>>", self.select)
 
-        self.comparison_strip = ttk.Frame(self.action_body, width=340, style="Card.TFrame")
+        self.comparison_strip = ttk.Frame(self.action_body, width=340, style="Card.TFrame", padding=(5, 4))
         self.comparison_strip.grid_propagate(False)
         self.comparison_strip.columnconfigure(0, weight=1)
         self.chart_choice = tk.IntVar(value=0)
-        self.chart_picker = ttk.Frame(self.comparison_strip, style="Card.TFrame")
+        self.chart_picker = ttk.Frame(self.comparison_strip, style="CardInner.TFrame")
         for i, label in enumerate(("Search Console", "AdSense")):
             ttk.Radiobutton(self.chart_picker, text=label, variable=self.chart_choice, value=i, style="Card.TRadiobutton",
                             command=self.layout_charts).pack(side="left", padx=6)

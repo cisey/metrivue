@@ -38,6 +38,11 @@ class AppearanceTests(unittest.TestCase):
         self.assertEqual(spans[9], (0, 18))
         self.assertGreater(spans[0][0], 0)
         self.assertTrue(all(0 <= a < b <= 18 for a,b in spans))
+        soft = rounded_rows(24, 9)
+        self.assertEqual(soft, soft[::-1])
+        self.assertGreater(soft[0][0], spans[0][0])
+        self.assertEqual(soft[12], (0, 24))
+        self.assertTrue(all(0 <= a < b <= 24 for a,b in soft))
 
     def test_palette_contrast(self):
         def luminance(color):
