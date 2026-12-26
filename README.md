@@ -222,6 +222,14 @@ GSC web/final mülk toplamı ve AdSense site toplamı kendi saat dilimlerinde
 gösterilir. Yıldızlı tutarlar doğrulanmamıştır. Sayfa RPM ve gösterim/sayfa
 yalnız AdSense değerlerinden hesaplanır. Önceki değer sıfırsa yüzde boş kalır.
 
+Haftalık CSV UTF-8 BOM ve noktalı virgül (;) ayraç kullanır; ondalık
+ayırıcısı Windows kullanıcısının bölge ayarına uyar (Türkçe Excel: 7,86).
+Programın arayüz dili bu ayarı değiştirmez. CSV farklı bölge ayarındaki Excel'e
+taşınırsa Veri > Metinden/CSV'den içe aktarın; UTF-8, noktalı virgül ve dosyanın kaynak
+ondalık ayırıcısına uygun bölgeyi seçin (virgül için Türkçe, nokta için
+İngilizce). Markdown ve hesaplamalar değişmez; para birimli tutarlar birimleriyle
+metin olarak korunur.
+
 Google bağlantısı olmadan da tarih, kategori ve kısa notu yazıp **Kaydet** ile
 ekleyebilirsiniz. Düzenlemek için satırı seçip kaydedin, yeni kayıt için **Yeni**,
 onaylı silme için **Sil** kullanın. Dönem etiketi takvim tarihine göre belirlenir.
