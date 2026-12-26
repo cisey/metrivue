@@ -2,6 +2,7 @@
 from datetime import date
 from decimal import Decimal
 import queue
+import re
 import sqlite3
 import threading
 from types import MappingProxyType
@@ -9,7 +10,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from . import alerts, goals, weekly, weekly_report
-from .appearance import translate
+from .appearance import translate, localize
 from .markers import build_markers, format_marker
 from .site_profiles import FIELDS
 from .tracking import CATEGORIES, identity
@@ -68,6 +69,10 @@ class WeeklyWindow(tk.Toplevel):
         self.records = {}
         self.last_results = None
         self.last_dates = None
+        self._display_results = None
+        self._status_key = ""
+        self._alert_status_key = ""
+        self._goal_status_key = ""
         self.event_records = []
         self.rules = dict(alerts.DEFAULT_RULES)
         self.goal_records = {}
@@ -87,16 +92,16 @@ class WeeklyWindow(tk.Toplevel):
         self.entries = []
         for i, var in enumerate(self.dates):
             if i in (0, 2):
-                ttk.Label(bar, text=self.tr("Önceki" if i == 0 else "Güncel")).pack(side="left")
+                ttk.Label(bar, text=("Önceki" if i == 0 else "Güncel")).pack(side="left")
             entry = ttk.Entry(bar, textvariable=var, width=11, state="readonly" if sample else "normal")
             entry.pack(side="left", padx=3)
             self.entries.append(entry)
             var.trace_add("write", self.changed)
         if sample:
-            ttk.Label(bar, text=self.tr("Temsili örnek")).pack(side="right")
+            ttk.Label(bar, text="Temsili örnek").pack(side="right")
         else:
-            ttk.Button(bar, text=self.tr("Temsili örnek"), command=self.example).pack(side="right")
-            self.fetch = ttk.Button(bar, text=self.tr("Google’dan getir"), command=self.load, style="Primary.TButton")
+            ttk.Button(bar, text="Temsili örnek", command=self.example).pack(side="right")
+            self.fetch = ttk.Button(bar, text="Google’dan getir", command=self.load, style="Primary.TButton")
             self.fetch.pack(side="right", padx=4)
         self.status = tk.StringVar(self)
         status = ttk.Label(body, textvariable=self.status, wraplength=width - 50)
@@ -115,10 +120,10 @@ class WeeklyWindow(tk.Toplevel):
             self.marker_label.configure(wraplength=wrap)
 
         body.bind("<Configure>", resize)
-        ttk.Label(legend, text=self.tr("— bilinmiyor · CTR farkı yüzde puan · kalite önceki / güncel"),
+        ttk.Label(legend, text="— bilinmiyor · CTR farkı yüzde puan · kalite önceki / güncel",
                   style="Muted.TLabel").pack(side="left")
         self.export_button = ttk.Button(
-            legend, text=self.tr("Haftalık raporu kaydet"), command=self.export_report,
+            legend, text="Haftalık raporu kaydet", command=self.export_report,
         )
         self.export_button.pack(side="right")
         tables = ttk.Frame(body)
@@ -132,11 +137,11 @@ class WeeklyWindow(tk.Toplevel):
         notes_tab = ttk.Frame(self.bottom_tabs, padding=(4, 4))
         alerts_tab = ttk.Frame(self.bottom_tabs, padding=(4, 4))
         goals_tab = ttk.Frame(self.bottom_tabs, padding=(4, 4))
-        self.bottom_tabs.add(notes_tab, text=self.tr("Değişiklik günlüğü"))
-        self.bottom_tabs.add(alerts_tab, text=self.tr("Uyarılar ve olay geçmişi"))
-        self.bottom_tabs.add(goals_tab, text=self.tr("KPI hedefleri"))
+        self.bottom_tabs.add(notes_tab, text="Değişiklik günlüğü")
+        self.bottom_tabs.add(alerts_tab, text="Uyarılar ve olay geçmişi")
+        self.bottom_tabs.add(goals_tab, text="KPI hedefleri")
 
-        caption = self.tr("Notlar gözlemdir, neden kanıtı değildir.")
+        caption = "Notlar gözlemdir, neden kanıtı değildir."
         ttk.Label(notes_tab, text=caption, style="Muted.TLabel").pack(anchor="w", pady=(0, 3))
         if not sample and self.profile:
             self.editor(notes_tab)
@@ -146,7 +151,7 @@ class WeeklyWindow(tk.Toplevel):
         self.notes.configure(height=3)
         self.notes.column("Not", stretch=True, minwidth=200)
         for col in ("Dönem", "Tarih", "Kategori", "Not"):
-            self.notes.heading(col, text=self.tr(col))
+            self.notes.heading(col, text=col)
 
         self.alerts_enabled = tk.BooleanVar(self, value=False)
         self.alert_ga = tk.StringVar(self, value=alerts.format_threshold(alerts.DEFAULT_RULES["ga_sessions"]))
@@ -157,7 +162,7 @@ class WeeklyWindow(tk.Toplevel):
         rules_bar.pack(fill="x", pady=(0, 3))
         rules_disabled = sample or not self.profile
         self.alerts_check = ttk.Checkbutton(
-            rules_bar, text=self.tr("Yerel eşik uyarıları"),
+            rules_bar, text="Yerel eşik uyarıları",
             variable=self.alerts_enabled, state="disabled" if rules_disabled else "normal",
         )
         self.alerts_check.pack(side="left", padx=(0, 8))
@@ -169,12 +174,12 @@ class WeeklyWindow(tk.Toplevel):
             self.alert_entries.append(entry)
         if not rules_disabled:
             self.save_rules_btn = ttk.Button(
-                rules_bar, text=self.tr("Eşikleri kaydet"), command=self.save_alert_rules,
+                rules_bar, text="Eşikleri kaydet", command=self.save_alert_rules,
             )
             self.save_rules_btn.pack(side="right")
         ttk.Label(
             alerts_tab,
-            text=self.tr("Yerel değerlendirme; yeni ağ isteği yok. Gözlemler kesin neden kanıtı değildir."),
+            text="Yerel değerlendirme; yeni ağ isteği yok. Gözlemler kesin neden kanıtı değildir.",
             style="Muted.TLabel",
         ).pack(anchor="w")
         ttk.Label(alerts_tab, textvariable=self.alert_status).pack(anchor="w", pady=(0, 2))
@@ -185,11 +190,11 @@ class WeeklyWindow(tk.Toplevel):
         self.events.configure(height=4)
         self.events.column("Ayrıntı", stretch=True, minwidth=200)
         for col in event_cols:
-            self.events.heading(col, text=self.tr(col))
+            self.events.heading(col, text=col)
 
         ttk.Label(
             goals_tab,
-            text=self.tr("Hedefler yalnız bu profilde tutulur; yeni ağ isteği yapılmaz."),
+            text="Hedefler yalnız bu profilde tutulur; yeni ağ isteği yapılmaz.",
             style="Muted.TLabel",
         ).pack(anchor="w")
         goal_bar = ttk.Frame(goals_tab)
@@ -201,7 +206,7 @@ class WeeklyWindow(tk.Toplevel):
         self.goal_currency = tk.StringVar(self)
         goal_disabled = sample or not self.profile
         ledger_state = "disabled" if goal_disabled else "readonly"
-        ttk.Label(goal_bar, text=self.tr("Metrik")).pack(side="left")
+        ttk.Label(goal_bar, text="Metrik").pack(side="left")
         self.goal_metric_box = ttk.Combobox(
             goal_bar, textvariable=self.goal_metric, state=ledger_state,
             values=[self.tr(label) for label in self.goal_labels], width=18,
@@ -222,9 +227,9 @@ class WeeklyWindow(tk.Toplevel):
         self.goal_currency_label.pack(side="left", padx=(0, 6))
         self.goal_buttons = []
         if not goal_disabled:
-            save_btn = ttk.Button(goal_bar, text=self.tr("Hedefi kaydet"), command=self.save_goal)
+            save_btn = ttk.Button(goal_bar, text="Hedefi kaydet", command=self.save_goal)
             save_btn.pack(side="right", padx=(2, 0))
-            remove_btn = ttk.Button(goal_bar, text=self.tr("Hedefi kaldır"), command=self.remove_goal)
+            remove_btn = ttk.Button(goal_bar, text="Hedefi kaldır", command=self.remove_goal)
             remove_btn.pack(side="right", padx=(2, 0))
             self.goal_buttons = [save_btn, remove_btn]
         self.goal_status = tk.StringVar(self)
@@ -237,7 +242,7 @@ class WeeklyWindow(tk.Toplevel):
         )
         self.goal_table.configure(height=4)
         for col in goal_cols:
-            self.goal_table.heading(col, text=self.tr(col))
+            self.goal_table.heading(col, text=col)
         if not goal_disabled:
             self.goal_metric_box.bind("<<ComboboxSelected>>", lambda _: self.load_goal_editor())
             self.goal_table.bind("<<TreeviewSelect>>", self.select_goal_row)
@@ -248,13 +253,47 @@ class WeeklyWindow(tk.Toplevel):
             self.event_records = alerts.demo_events(self.dates_text())
             self.render(weekly.demo(), dates=self.dates_text())
         elif self.profile:
-            self.status.set(self.tr(PERIOD_ERROR if app.connected else "Profil seçip Google’a bağlanın."))
+            self.set_status(PERIOD_ERROR if app.connected else "Profil seçip Google’a bağlanın.")
             self.notes.bind("<<TreeviewSelect>>", self.select)
             self.reload_notes()
             self.reload_events()
             self.reload_goals()
         else:
-            self.status.set(self.tr("Profil seçin."))
+            self.set_status("Profil seçin.")
+        self.show_notes()
+        self.show_events()
+        self.show_goals()
+        self.show_markers()
+        self._mv_relocalize = self.relocalize
+        localize(self, getattr(self.app, "ui_preferences", {}).get("language", "en" if self.tr("TEMSİLİ") == "SAMPLE" else "tr"))
+
+    def set_status(self, key):
+        self._status_key = key
+        self.status.set(self.tr(key))
+
+    def set_alert_status(self, key):
+        self._alert_status_key = key
+        self.alert_status.set(self.tr(key))
+
+    def set_goal_status(self, key):
+        self._goal_status_key = key
+        self.goal_status.set(self.tr(key))
+
+    def relocalize(self, language):
+        # Repaint cached snapshots only; never evaluate or write alerts here.
+        self.title(translate("Haftalık performans", language) + " · " +
+                   (translate("Temsili örnek", language) if self.sample else self.profile.get("name", "—")))
+        if hasattr(self, "category"):
+            index = self.category.current()
+            self.category.configure(values=[translate(c, language) for c in CATEGORIES])
+            if index >= 0:
+                self.category.current(index)
+        if self._display_results is not None:
+            self.render_metrics(self._display_results, update_status=self._status_key is None)
+        if self._status_key is not None:
+            self.set_status(self._status_key)
+        self.set_alert_status(self._alert_status_key)
+        self.set_goal_status(self._goal_status_key)
         self.show_notes()
         self.show_events()
         self.show_goals()
@@ -266,7 +305,7 @@ class WeeklyWindow(tk.Toplevel):
         tree = self.app.overview_tab.table(frame, headings, widths)
         tree.configure(height=height)
         for col in headings:
-            tree.heading(col, text=self.tr(col))
+            tree.heading(col, text=col)
         if row == 0:
             for col in headings[1:]:
                 tree.column(col, stretch=True, minwidth=85, anchor="e")
@@ -304,10 +343,11 @@ class WeeklyWindow(tk.Toplevel):
         self.revision += 1
         self.last_results = None
         self.last_dates = None
+        self._display_results = None
         self.goal_results = []
         self.metrics.delete(*self.metrics.get_children())
-        self.status.set(self.tr(PERIOD_ERROR))
-        self.alert_status.set("")
+        self.set_status(PERIOD_ERROR)
+        self.set_alert_status("")
         self.show_notes()
         self.show_events()
         self.show_goals()
@@ -317,16 +357,16 @@ class WeeklyWindow(tk.Toplevel):
         if self.app.busy or not self.sync_profile():
             return
         if not self.profile or not self.app.connected:
-            self.status.set(self.tr("Profil seçip Google’a bağlanın."))
+            self.set_status("Profil seçip Google’a bağlanın.")
             return
         dates = self.dates_text()
         try:
             weekly.periods(dates)
         except ValueError:
-            self.status.set(self.tr(PERIOD_ERROR))
+            self.set_status(PERIOD_ERROR)
             return
         self.changed()
-        self.status.set(self.tr("Yükleniyor…"))
+        self.set_status("Yükleniyor…")
         self.app._set_busy(True)
         for widget in self.entries + [self.fetch]:
             widget.configure(state="disabled")
@@ -359,20 +399,21 @@ class WeeklyWindow(tk.Toplevel):
                 self.changed()
                 return
             if result is None:
-                self.status.set(self.tr("Sorgu hatası"))
+                self.set_status("Sorgu hatası")
             else:
                 self.render(result, dates=dates)
 
         threading.Thread(target=worker, daemon=True).start()
         self.app.after(100, poll)
 
-    def render(self, results, dates=None):
+    def render_metrics(self, results, update_status=True):
         scopes = {
             "GA4": ("Mülk · tüm trafik · mülk saati", self.profile.get("ga")),
             "GSC": ("Mülk · web/final · Pasifik", self.profile.get("sc")),
             "AdSense": ("Site · hesap saati", " ".join(self.profile.get(k, "") for k in ("ad_account", "ad_domain")).strip()),
         }
         lines = []
+        entries = []
         for source, labels in weekly.LABELS.items():
             before, after = results[source]
             scope_text, key = scopes[source]
@@ -382,8 +423,30 @@ class WeeklyWindow(tk.Toplevel):
             lines.append(f"{source} · {key or '—'} · {self.tr(scope_text)} · {quality}")
             for i, label in enumerate(labels):
                 cells = metric_row(source, label, i, before, after)
-                self.metrics.insert("", "end", values=(source + " · " + self.tr(label), *cells))
-        self.status.set("\n".join(lines))
+                entries.append((f"{source}_{i}", (), (source + " · " + self.tr(label), *cells)))
+        self.update_rows(self.metrics, entries)
+        if update_status:
+            self._status_key = None
+            self.status.set("\n".join(lines))
+
+    @staticmethod
+    def update_rows(tree, rows):
+        """Update stable IDs in place, preserving selection, focus and scroll."""
+        ids = {item for item, _, _ in rows}
+        for item in tree.get_children():
+            if item not in ids:
+                tree.delete(item)
+        for index, (item, tags, values) in enumerate(rows):
+            if tree.exists(item):
+                tree.item(item, tags=tags, values=values)
+                if tree.index(item) != index:
+                    tree.move(item, "", index)
+            else:
+                tree.insert("", index, iid=item, tags=tags, values=values)
+
+    def render(self, results, dates=None):
+        self._display_results = results
+        self.render_metrics(results)
         if self.sample:
             sample_dates = dates or self.dates_text()
             self.goal_results = goals.evaluate(
@@ -419,7 +482,7 @@ class WeeklyWindow(tk.Toplevel):
         else:
             if (self.last_results is None or self.last_dates is None
                     or tuple(self.last_dates) != tuple(dates)):
-                self.status.set(self.tr("Önce iki dönemin verisini yükleyin."))
+                self.set_status("Önce iki dönemin verisini yükleyin.")
                 return
             profile = dict(self.profile)
             results = self.last_results
@@ -430,7 +493,7 @@ class WeeklyWindow(tk.Toplevel):
                 profile, dates, results, sample=self.sample, notes=notes, events=events,
             )
         except ValueError:
-            self.status.set(self.tr(PERIOD_ERROR))
+            self.set_status(PERIOD_ERROR)
             return
         if not messagebox.askyesno(
             self.tr("Yerel rapor"),
@@ -460,7 +523,7 @@ class WeeklyWindow(tk.Toplevel):
             event_records = self.db.alert_events(self.profile)
         except (OSError, sqlite3.Error):
             self.event_records = []
-            self.alert_status.set(self.tr("Yerel geçmiş açılamadı."))
+            self.set_alert_status("Yerel geçmiş açılamadı.")
             return False
         self.event_records = event_records
         if sync_rules:
@@ -470,11 +533,11 @@ class WeeklyWindow(tk.Toplevel):
             self.alert_gsc.set(alerts.format_threshold(self.rules["gsc_clicks"]))
             self.alert_ads.set(alerts.format_threshold(self.rules["adsense_earnings"]))
         if self.alert_status.get() == self.tr("Yerel geçmiş açılamadı."):
-            self.alert_status.set("")
+            self.set_alert_status("")
         return True
 
     def show_events(self):
-        self.events.delete(*self.events.get_children())
+        rows = []
         try:
             spans = weekly.periods(self.dates_text())
         except ValueError:
@@ -491,11 +554,25 @@ class WeeklyWindow(tk.Toplevel):
                 "—",
             )
             source_col = self.tr(event["source"]) if event["kind"] == "Eşik uyarısı" else event["target"]
-            self.events.insert(
-                "", "end", iid=f"ev_{idx}",
-                values=(period, event["event_time"], self.tr(event["kind"]), source_col, event["summary"]),
-            )
+            rows.append((f"ev_{idx}", (), (period, event["event_time"], self.tr(event["kind"]),
+                                             source_col, self.event_summary(event))))
+        self.update_rows(self.events, rows)
         self.show_markers()
+
+    def event_summary(self, event):
+        text = event["summary"]
+        if self.tr("TEMSİLİ") == "TEMSİLİ":
+            return text
+        # Threshold summaries are generated numeric comparisons, not user notes.
+        if event["kind"] == "Eşik uyarısı":
+            if self.sample and text.startswith("TEMSİLİ · "):
+                text = "SAMPLE · " + text[len("TEMSİLİ · "):]
+            return re.sub(r", eşik ([≥≤]) %([\d.,]+)", r", threshold \1 \2%", text)
+        # Preserve arbitrary technical event details; translate bundled example only.
+        if self.sample:
+            return text.replace("TEMSİLİ · ", "SAMPLE · ", 1).replace(
+                "Yeni bulgu: Meta noindex sinyali (önceki:", "New finding: Meta noindex signal (previous:")
+        return text
 
     def evaluate_loaded_alerts(self, keep_status=False):
         if (self.sample or not self.db or self.last_results is None or self.last_dates is None
@@ -505,18 +582,18 @@ class WeeklyWindow(tk.Toplevel):
         try:
             added = self.db.record_alert_events(self.profile, triggered)
         except (OSError, sqlite3.Error):
-            self.alert_status.set(self.tr("Yerel geçmiş açılamadı."))
+            self.set_alert_status("Yerel geçmiş açılamadı.")
             return
         if not self.reload_events(sync_rules=False):
             return
         self.show_events()
         if triggered:
             if added:
-                self.alert_status.set(self.tr(f"{added} yeni yerel uyarı kaydedildi."))
+                self.set_alert_status(f"{added} yeni yerel uyarı kaydedildi.")
             else:
-                self.alert_status.set(self.tr("Uyarılar zaten kayıtlı."))
+                self.set_alert_status("Uyarılar zaten kayıtlı.")
         elif not keep_status:
-            self.alert_status.set("")
+            self.set_alert_status("")
 
     def save_alert_rules(self):
         if self.sample or not self.sync_profile() or not self.db:
@@ -544,7 +621,7 @@ class WeeklyWindow(tk.Toplevel):
         self.alert_ga.set(alerts.format_threshold(saved["ga_sessions"]))
         self.alert_gsc.set(alerts.format_threshold(saved["gsc_clicks"]))
         self.alert_ads.set(alerts.format_threshold(saved["adsense_earnings"]))
-        self.alert_status.set(self.tr("Eşikler kaydedildi."))
+        self.set_alert_status("Eşikler kaydedildi.")
         if self.last_results is not None and self.last_dates is not None:
             self.evaluate_loaded_alerts(keep_status=True)
 
@@ -559,7 +636,7 @@ class WeeklyWindow(tk.Toplevel):
         self.category.pack(side="left", padx=4)
         ttk.Entry(bar, textvariable=self.note).pack(side="left", fill="x", expand=True)
         for text, command in (("Yeni", self.clear), ("Kaydet", self.save), ("Sil", self.delete)):
-            ttk.Button(bar, text=self.tr(text), command=command).pack(side="left", padx=2)
+            ttk.Button(bar, text=text, command=command).pack(side="left", padx=2)
 
     def reload_notes(self):
         try:
@@ -663,7 +740,7 @@ class WeeklyWindow(tk.Toplevel):
             self.goal_records = self.db.kpi_goals(self.profile)
         except (OSError, sqlite3.Error):
             self.goal_records = {}
-            self.goal_status.set(self.tr("Yerel geçmiş açılamadı."))
+            self.set_goal_status("Yerel geçmiş açılamadı.")
             return False
         return True
 
@@ -744,7 +821,7 @@ class WeeklyWindow(tk.Toplevel):
             messagebox.showerror(self.title(), self.tr("Yerel geçmiş açılamadı."), parent=self)
             return
         self.reload_goals()
-        self.goal_status.set(self.tr("KPI hedefi kaldırıldı." if saved is None else "KPI hedefi kaydedildi."))
+        self.set_goal_status("KPI hedefi kaldırıldı." if saved is None else "KPI hedefi kaydedildi.")
         if saved is not None:
             self.goal_direction.set(goals.SYMBOLS[saved["direction"]])
             self.goal_target.set(goals.format_target(saved["target"]))
@@ -769,7 +846,7 @@ class WeeklyWindow(tk.Toplevel):
             return
         self.reload_goals()
         self.goal_target.set("")
-        self.goal_status.set(self.tr("KPI hedefi kaldırıldı."))
+        self.set_goal_status("KPI hedefi kaldırıldı.")
         if self.last_results is not None and self.last_dates is not None:
             self.goal_results = goals.evaluate(
                 self.profile, self.last_dates, self.last_results, self.goal_records,
@@ -778,7 +855,7 @@ class WeeklyWindow(tk.Toplevel):
         self.show_goals()
 
     def show_goals(self):
-        self.goal_table.delete(*self.goal_table.get_children())
+        display_rows = []
         rows = self.goal_results
         if rows:
             for row in rows:
@@ -788,21 +865,18 @@ class WeeklyWindow(tk.Toplevel):
                     label = self.tr("TEMSİLİ") + " · " + label
                     status = self.tr("TEMSİLİ") + " · " + status
                 tag = "up" if row["reached"] is True else "down" if row["reached"] is False else "unknown"
-                self.goal_table.insert(
-                    "", "end", iid=row["metric"], tags=(tag,),
-                    values=(label, goals.SYMBOLS[row["direction"]], row["target_text"],
-                            row["value_text"], row["period"], status),
-                )
+                display_rows.append((row["metric"], (tag,),
+                    (label, goals.SYMBOLS[row["direction"]], row["target_text"],
+                     row["value_text"], row["period"], status)))
         elif not self.sample:
             for key, saved in self.goal_records.items():
                 spec = goals.BY_KEY[key]
-                self.goal_table.insert(
-                    "", "end", iid=key,
-                    values=(self.tr(spec[3]), goals.SYMBOLS[saved["direction"]],
-                            goals.format_target(saved["target"]) +
-                            ((" " + saved["currency"]) if spec[4] == "currency" and saved["currency"] else ""),
-                            "—", "—", self.tr("Dönem yüklenince hedef değerlendirilir.")),
-                )
+                display_rows.append((key, (),
+                    (self.tr(spec[3]), goals.SYMBOLS[saved["direction"]],
+                     goals.format_target(saved["target"]) +
+                     ((" " + saved["currency"]) if spec[4] == "currency" and saved["currency"] else ""),
+                     "—", "—", self.tr("Dönem yüklenince hedef değerlendirilir."))))
+        self.update_rows(self.goal_table, display_rows)
         auto_keys = (
             "Temsili hedef örneği; kaydedilmez.",
             "Profil seçin.",
@@ -810,8 +884,8 @@ class WeeklyWindow(tk.Toplevel):
             "Dönem yüklenince hedef değerlendirilir.",
             "Hedefler yerel olarak değerlendirildi; yeni ağ isteği yok.",
         )
-        auto_texts = {self.tr(key) for key in auto_keys}
-        current = self.goal_status.get() if getattr(self, "goal_status", None) else ""
+        auto_texts = set(auto_keys)
+        current = self._goal_status_key
         if getattr(self, "goal_status", None) and (not current or current in auto_texts):
             if self.sample:
                 desired = "Temsili hedef örneği; kaydedilmez."
@@ -823,7 +897,7 @@ class WeeklyWindow(tk.Toplevel):
                 desired = "Dönem yüklenince hedef değerlendirilir."
             else:
                 desired = "Hedefler yerel olarak değerlendirildi; yeni ağ isteği yok."
-            self.goal_status.set(self.tr(desired))
+            self.set_goal_status(desired)
 
     def show_markers(self):
         if self.sample:
@@ -834,7 +908,8 @@ class WeeklyWindow(tk.Toplevel):
                       if alerts.event_matches_profile(self.profile, event)]
         else:
             records, events = {}, []
-        marker_rows = build_markers(self.dates_text(), records, events)
+        display_events = [dict(event, summary=self.event_summary(event)) for event in events]
+        marker_rows = build_markers(self.dates_text(), records, display_events)
         if not marker_rows:
             text = self.tr("Bu dönemde tarih işareti yok.")
         else:

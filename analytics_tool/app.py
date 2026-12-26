@@ -183,6 +183,7 @@ class App(tk.Tk):
     def apply_appearance(self):
         self.palette = apply_palette(self, self.ui_preferences["theme"])
         localize(self, self.ui_preferences["language"])
+        self.relabel_profile_combo()
         self.set_health_url.set_theme(self.ui_preferences["theme"] == "dark", self.palette)
         self.set_health_url.set_language(self.ui_preferences["language"])
         self.theme_button.config(text=self.tr("Açık tema" if self.ui_preferences["theme"] == "dark" else "Koyu tema"))
@@ -261,12 +262,34 @@ class App(tk.Tk):
                 while label in store.profiles:
                     label = "+" + label
                 self.google_site_choices[label] = site
-        self.profile_combo.config(values=[MANUAL] + sorted(store.profiles) + list(self.google_site_choices))
-        self.profile_combo.set(store.active or MANUAL)
+        names = sorted(store.profiles) + list(self.google_site_choices)
+        self.profile_combo.config(values=[self.manual_profile_label(names)] + names)
+        if store.active:
+            self.profile_combo.set(store.active)
+        else:
+            self.profile_combo.current(0)
         if apply:
             self.apply_profile()
         else:
             self.update_profile_status()
+
+    def manual_profile_label(self, names):
+        label = self.tr(MANUAL)
+        # A real user profile may share the translated sentinel; distinguish it.
+        while label in names:
+            label += " ·"
+        return label
+
+    def relabel_profile_combo(self):
+        values = tuple(self.profile_combo.cget("values"))
+        if not values:
+            return
+        index = self.profile_combo.current()
+        localized = (self.manual_profile_label(values[1:]), *values[1:])
+        if localized != values:
+            self.profile_combo.configure(values=localized)
+            if index >= 0:
+                self.profile_combo.current(index)
 
     def select_profile(self, event=None):
         if not self.profiles_available():
@@ -279,7 +302,7 @@ class App(tk.Tk):
             self.open_profiles(site)
             return
         try:
-            self.profile_store.select(None if name == MANUAL else name)
+            self.profile_store.select(None if self.profile_combo.current() == 0 else name)
         except (OSError, ValueError) as exc:
             messagebox.showerror("Site seçilemedi", str(exc))
             self.refresh_profile_selection()
