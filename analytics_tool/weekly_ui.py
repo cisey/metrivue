@@ -9,7 +9,7 @@ from types import MappingProxyType
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from . import alerts, change_comparison, goals, revenue_change, search_change, weekly, weekly_report
+from . import ai_brief, alerts, change_comparison, goals, revenue_change, search_change, weekly, weekly_report
 from .appearance import translate, localize
 from .markers import build_markers, format_marker
 from .site_profiles import FIELDS
@@ -125,12 +125,16 @@ class WeeklyWindow(tk.Toplevel):
             self.marker_label.configure(wraplength=wrap)
 
         body.bind("<Configure>", resize)
-        ttk.Label(legend, text="— bilinmiyor · CTR farkı yüzde puan · kalite önceki / güncel",
-                  style="Muted.TLabel").pack(side="left")
-        self.export_button = ttk.Button(
-            legend, text="Haftalık raporu kaydet", command=self.export_report,
-        )
+        actions = ttk.Frame(legend)
+        actions.pack(side="right")
+        self.export_button = ttk.Button(actions, text="Haftalık raporu kaydet", command=self.export_report)
         self.export_button.pack(side="right")
+        self.ai_brief_button = ttk.Button(actions, text="Yapay zekâ analiz dosyası", command=self.export_ai_brief)
+        self.ai_brief_button.pack(side="right", padx=(0, 5))
+        legend_text = ttk.Label(legend, text="— bilinmiyor · CTR farkı yüzde puan · kalite önceki / güncel",
+                                style="Muted.TLabel")
+        legend_text.pack(side="left", fill="x", expand=True, padx=(0, 5))
+        legend.bind("<Configure>", lambda e: legend_text.configure(wraplength=max(120, e.width-actions.winfo_reqwidth()-10)))
         tables = ttk.Frame(body)
         tables.pack(fill="both", expand=True)
         tables.columnconfigure(0, weight=1)
@@ -686,6 +690,53 @@ class WeeklyWindow(tk.Toplevel):
             refresh()
         messagebox.showinfo(self.title(), self.tr("Kaydedildi: ") + " | ".join(path.name for path in paths),
                             parent=self)
+
+    def export_ai_brief(self):
+        """Export only the selected, already-loaded report; no provider calls."""
+        if not self.sample and not self.sync_profile():
+            return
+        dates = self.dates_text()
+        if self.change_plan is not None and not self.change_plan.ready():
+            self.set_status(change_comparison.INCOMPLETE)
+            return
+        try:
+            weekly.periods(dates)
+        except (ValueError, TypeError):
+            self.set_status(PERIOD_ERROR)
+            return
+        if self.sample:
+            profile, results = {}, weekly.demo(dates)
+            notes, events = list(self.records.values()), alerts.demo_events(dates)
+            saved_goals = goals.sample_goals()
+        else:
+            results, cached_dates = ((self.change_results, self.change_results_dates) if self.change_plan else
+                                     (self.last_results, self.last_dates))
+            if results is None or cached_dates is None or tuple(cached_dates) != tuple(dates):
+                self.set_status("Önce iki dönemin verisini yükleyin.")
+                return
+            profile, notes, events = dict(self.profile), list(self.records.values()), list(self.event_records)
+            saved_goals = dict(self.goal_records)
+        try:
+            text = ai_brief.build(profile, dates, results, sample=self.sample,
+                                  notes=notes, events=events, change=self.change_plan,
+                                  saved_goals=saved_goals,
+                                  selected_page=search_change.selected_page(getattr(self.app, "traffic_tab", None),
+                                                                            profile, dates, sample=self.sample),
+                                  language=getattr(self.app, "ui_preferences", {}).get("language", "tr"))
+        except (ValueError, TypeError, ArithmeticError):
+            self.set_status(PERIOD_ERROR)
+            return
+        if not messagebox.askyesno(self.tr("Yerel rapor"), self.tr(ai_brief.SHARE_NOTICE), parent=self):
+            return
+        try:
+            path = ai_brief.save(text, self.sample)
+        except OSError as exc:
+            messagebox.showerror(self.title(), self.tr("Rapor kaydedilemedi") + ": " + str(exc), parent=self)
+            return
+        refresh = getattr(getattr(self.app, "overview_tab", None), "refresh_library", None)
+        if callable(refresh):
+            refresh()
+        messagebox.showinfo(self.title(), self.tr("Kaydedildi: ") + path.name, parent=self)
 
     def reload_events(self, sync_rules=True):
         if self.sample or not self.db or not self.profile:
