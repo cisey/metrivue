@@ -264,6 +264,7 @@ class TrackingPage(Page):
         self.in_heading = False
         self.complete = False
         self.template_depth = 0
+        self._template_raw = 0
         self._content_hasher = hashlib.sha256()
         self._content_tokens = 0
         self._in_jsonld = False
@@ -275,9 +276,12 @@ class TrackingPage(Page):
         self._jsonld_overflow = 0
 
     def handle_starttag(self, tag, attrs):
-        if tag == "template":
+        if tag == "template" and not self._template_raw:
             self.template_depth += 1
+            return
         if self.template_depth:
+            if tag in ("title", "textarea") and not self._template_raw:
+                self._template_raw += 1
             return
         super().handle_starttag(tag, attrs)
         if tag == "h1" and not self._skip:
@@ -320,6 +324,10 @@ class TrackingPage(Page):
 
     def handle_endtag(self, tag):
         if self.template_depth:
+            if self._template_raw:
+                if tag in ("title", "textarea"):
+                    self._template_raw -= 1
+                return
             if tag == "template":
                 self.template_depth -= 1
             return

@@ -1,3 +1,4 @@
+from contextlib import closing
 import json
 import sqlite3
 import tempfile
@@ -32,14 +33,14 @@ class LocalTransferTests(unittest.TestCase):
         (out / "token.json").write_text("private")
         (out / "unknown.json").write_text("unknown")
         (out / "malware.exe").write_text("not a report")
-        with sqlite3.connect(out / "tracking.sqlite3") as con:
+        with closing(sqlite3.connect(out / "tracking.sqlite3")) as con, con:
             con.execute("CREATE TABLE history (name TEXT)")
             con.execute("INSERT INTO history VALUES ('Blog')")
         self.assertEqual(transfer_local_data(self.old, self.new), 5)
         restored = ProfileStore(self.new / "site_profiles.json")
         self.assertEqual(restored.profiles["Blog"]["_id"], profile_id)
         self.assertEqual(restored.active, "Blog")
-        with sqlite3.connect(self.new / "ciktilar" / "tracking.sqlite3") as con:
+        with closing(sqlite3.connect(self.new / "ciktilar" / "tracking.sqlite3")) as con, con:
             self.assertEqual(con.execute("SELECT name FROM history").fetchone(), ("Blog",))
         self.assertEqual((self.new / "ciktilar" / "analiz" / "report.md").read_text(), "report")
         for relative in ("token.json", "client_secret.json", "Metrivue.exe", "ciktilar/token.json",

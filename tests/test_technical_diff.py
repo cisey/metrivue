@@ -1,3 +1,4 @@
+from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
@@ -101,10 +102,9 @@ class TechnicalDiffTests(unittest.TestCase):
         path = self.folder / "tracking.sqlite3"
         profile = {"_id": "first", "url": self.url}
         raw = json.dumps(self.old)
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db, db:
             db.execute("CREATE TABLE observations(id INTEGER PRIMARY KEY, profile TEXT, observed TEXT, url TEXT, payload TEXT)")
             db.execute("INSERT INTO observations VALUES(1,?,?,?,?)", ("first", self.old["scanned"], self.url, raw))
-        db.close()
         history = History(path)
         history.add(profile, self.audit(b"<html><title>A</title></html>"))
         history.add(dict(profile, _id="second"), self.failed)

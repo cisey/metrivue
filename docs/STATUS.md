@@ -1,5 +1,40 @@
 # Durum / Status
 
+## 2026-12-26 — Paket 9: Windows pilot regresyonları
+
+Dal: `opencode-day-regression` (taban: `3b9b2ae`). Gerçek Windows ortamında
+temel pilotta gözlenen üç regresyon hedefli üretildi ve kök nedeni düzeltildi;
+test beklentileri gevşetilmedi, yeni skip eklenmedi. Yeni ağ/API/bağımlılık,
+gerçek Google verisi, kişisel veri veya Rust kullanılmadı.
+
+- **SQLite geçici klasör kilidi (3 test):** `tests/test_local_transfer.py`
+  (iki bağlantı), `tests/test_alerts.py` ve `tests/test_weekly.py` test
+  bağlantılarında `with sqlite3.connect(...) as con:` yalnız işlem
+  bağlamı sağlıyor, bağlantıyı kapatmıyordu; Windows `TemporaryDirectory`
+  temizliğinde `WinError 32` oluşuyordu. Bağlantılar `closing(...)` + işlem
+  bağlamı ile açıkça kapatıldı; üretim History bağlantı yaşam döngüsü
+  (zaten kapatan `History.db`) değiştirilmedi.
+- **Tk `winfo_ismapped`:** `tests/test_alerts.py` haftalık pencere testi
+  Windows'ta `update_idletasks()` sonrası eşlenmiş pencere olayını işlemediği
+  için sekme alt kontrolleri eşlenmemiş kalıyordu. Test `update()` ile harita
+  olaylarını işler; eşlenme doğrulaması aynen korunur.
+- **technical_diff bozuk `<template>/<title>`:** `TrackingPage` şablon içi
+  başlık/ham metin açıkken `</template>` etiketinin şablonu kapattığını
+  sanıyordu; gerçek HTML'de açık `<title>`/`<textarea>` içindeki
+  `</template>` metindir ve şablon açık kalır. Şablon içi ham/rcdata durumu
+  izlenerek yarım belge `html_complete=False` ve alanlar bilinmiyor kalır;
+  eski `SiteHealth.Page` ve geçerli şablon davranışı korunur.
+- Doğrulama (gerçek Windows, Python 3.11.9):
+  - Hedefli `tests.test_tracking`, `tests.test_local_transfer`,
+    `tests.test_technical_diff`, `tests.test_alerts`, `tests.test_weekly`:
+    **48 test OK** (1 symlink testi ortam gereği atlandı).
+  - Etkilenen hedefli `tests.test_technical`, `tests.test_bulk_seo`,
+    `tests.test_pilot_completion`, `tests.test_appearance`: **35/35 OK**.
+  - Tam çevrimdışı paket `unittest discover -s tests`: **208 test OK**
+    (1 symlink testi atlandı); `test_sitehealth`: **17/17 OK**.
+  - Gerçek Google hesabı, canlı site/API kabulü ve EXE paketi kapsam dışı;
+    `baslat.bat`/`kur.bat` CRLF farkı commit edilmedi.
+
 ## 2026-12-25 — Paket 4: Ücretsiz yerel toplu SEO denetimi
 
 ### PR #7 bağımsız denetim düzeltmeleri (P1–P4)
