@@ -94,7 +94,9 @@ def ga_pair(client, profile, ranges):
             result.append(Total(quality="Eksik"))
             continue
         values = [count(value) for value in metrics]
-        result.append(total(values, bool(report.notes) or report.incomplete))
+        item=total(values, bool(report.notes) or report.incomplete)
+        result.append(Total(item.values,item.quality, scope=getattr(report,"diagnosis_scope",()),
+                            period=getattr(report,"diagnosis_period",())))
     return tuple(result)
 
 
@@ -183,7 +185,8 @@ def adsense(client, profile, start, end):
                     expected_type == "METRIC_TALLY" and header.get("currencyCode")):
                 return False
         return True
-    exact_period = (exact_period and metric_cells_are_consistent()
+    exact_period = (exact_period and ("warnings" not in response or isinstance(response["warnings"],list) and not response["warnings"])
+                    and metric_cells_are_consistent()
                     and "totalMatchedRows" in response and matched == len(rows))
     # Only attach evidence when the request's dimensions and dates are exact.
     # Keep the existing weekly report behavior for older totals-only responses.
@@ -227,7 +230,9 @@ def demo(dates=None):
     spans = periods(tuple(dates or defaults()))
     scope = ("sample", "sample", "ACCOUNT_TIME_ZONE")
     return {
-        "GA4": (total((800, 920, 1500)), total((900, 1020, 1700))),
+        "GA4": tuple(Total(values,scope=("sample","all","property_time","Etc/UTC",tuple(GA)),
+                           period=tuple(day.isoformat() for day in span))
+                     for values,span in zip(((800,920,1500),(900,1020,1700)),spans)),
         "GSC": tuple(Total(values, scope=("sample", "web", "final", "byProperty", "PT", "overall"),
                            period=tuple(day.isoformat() for day in span))
                      for values, span in zip(((200, 5000, 4, 8.43), (250, 5000, 5, 7.52)), spans)),

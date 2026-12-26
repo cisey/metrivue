@@ -9,7 +9,7 @@ from types import MappingProxyType
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from . import alerts, goals, revenue_change, search_change, weekly, weekly_report
+from . import alerts, change_comparison, goals, revenue_change, search_change, weekly, weekly_report
 from .appearance import translate, localize
 from .markers import build_markers, format_marker
 from .site_profiles import FIELDS
@@ -73,6 +73,9 @@ class WeeklyWindow(tk.Toplevel):
         self._status_key = ""
         self._alert_status_key = ""
         self._goal_status_key = ""
+        self.change_plan = None
+        self.change_options = ()
+        self._setting_change_dates = False
         self.event_records = []
         self.rules = dict(alerts.DEFAULT_RULES)
         self.goal_records = {}
@@ -176,6 +179,24 @@ class WeeklyWindow(tk.Toplevel):
 
         caption = "Notlar gözlemdir, neden kanıtı değildir."
         ttk.Label(notes_tab, text=caption, style="Muted.TLabel").pack(anchor="w", pady=(0, 3))
+        change_bar=ttk.Frame(notes_tab)
+        change_bar.pack(fill="x",pady=(0,3))
+        self.change_box=ttk.Combobox(change_bar,state="readonly",width=24)
+        self.change_box.pack(side="left",fill="x",expand=True,padx=(0,4))
+        ttk.Label(change_bar,text="Gün").pack(side="left")
+        self.change_days=ttk.Combobox(change_bar,state="readonly",values=change_comparison.DAYS,width=4)
+        self.change_days.current(0);self.change_days.pack(side="left",padx=3)
+        ttk.Label(change_bar,text="Bekleme").pack(side="left")
+        self.change_wait=ttk.Combobox(change_bar,state="readonly",values=change_comparison.BUFFERS,width=3)
+        self.change_wait.current(0);self.change_wait.pack(side="left",padx=3)
+        self.change_apply=ttk.Button(change_bar,text="Önce / sonra",command=self.apply_change)
+        self.change_apply.pack(side="left",padx=3)
+        for widget in (self.change_box,self.change_days,self.change_wait):
+            widget.bind("<<ComboboxSelected>>",self.change_choice_changed)
+        self.change_status=tk.StringVar(self)
+        change_label=ttk.Label(notes_tab,textvariable=self.change_status,wraplength=width-55,style="Muted.TLabel")
+        change_label.pack(fill="x",pady=(0,2))
+        notes_tab.bind("<Configure>",lambda e:change_label.configure(wraplength=max(300,e.width-10)),add="+")
         if not sample and self.profile:
             self.editor(notes_tab)
         notes_frame = ttk.Frame(notes_tab)
@@ -334,6 +355,72 @@ class WeeklyWindow(tk.Toplevel):
         self.show_revenue()
         self.show_search()
 
+    def refresh_change_options(self):
+        if not hasattr(self,"change_box"):
+            return
+        index=self.change_box.current()
+        old=self.change_options[index].key if 0<=index<len(self.change_options) else None
+        options=change_comparison.event_options(self.records,self.event_records,self.profile,sample=self.sample)
+        self.change_options=options
+        self.change_box.configure(values=[change_comparison.event_label(x,self.tr) for x in options])
+        index=next((i for i,x in enumerate(options) if x.key==old),-1)
+        if index>=0:
+            self.change_box.current(index)
+        elif options:
+            self.change_box.current(0)
+        else:
+            self.change_box.set("")
+        self.change_apply.configure(state="normal" if options else "disabled")
+        if self.change_plan is not None and self.change_plan.event not in options:
+            self.change_plan=None
+            self.changed()
+        self.show_change_status()
+
+    def show_change_status(self):
+        if not hasattr(self,"change_status"): return
+        plan=self.change_plan
+        if plan is None:
+            text=self.tr(change_comparison.PENDING)
+        else:
+            days=f"{plan.days} "+self.tr("gün")
+            gap=f"{plan.buffer} "+self.tr("gün")
+            context=change_comparison.event_label(plan.event,self.tr)
+            key=change_comparison.INCOMPLETE if not plan.ready() else change_comparison.SAMPLE_READY if self.sample else change_comparison.LOADED if self._display_results is not None else change_comparison.READY
+            text=f"{self.tr(change_comparison.LABEL)} · {context} · {days} / {self.tr('Bekleme')}: {gap}\n{self.tr(key)} · {self.tr(change_comparison.NOTICE)}"
+        self.change_status.set(text)
+        if not self.sample and hasattr(self,"fetch") and not getattr(self.app,"busy",False):
+            self.fetch.configure(state="disabled" if plan is not None and not plan.ready() else "normal")
+
+    def change_choice_changed(self,event=None):
+        if self.change_plan is not None:
+            self.change_plan=None
+            self.changed()
+        self.show_change_status()
+
+    def apply_change(self):
+        if self.app.busy: return
+        if not self.sample and not self.sync_profile(): return
+        index=self.change_box.current()
+        if not 0<=index<len(self.change_options): return
+        try:
+            plan=change_comparison.window(self.change_options[index],int(self.change_days.get()),int(self.change_wait.get()))
+        except (ValueError,TypeError):
+            self.change_status.set(self.tr(change_comparison.INVALID));return
+        self.change_plan=plan
+        self._setting_change_dates=True
+        try:
+            for var,value in zip(self.dates,plan.dates): var.set(value)
+        finally:
+            self._setting_change_dates=False
+        self.changed()
+        if plan.ready() and self.sample:
+            self.render(weekly.demo(plan.dates),dates=plan.dates)
+        elif not plan.ready():
+            self.set_status(change_comparison.INCOMPLETE)
+        else:
+            self.set_status(change_comparison.READY)
+        self.show_change_status()
+
     def show_search(self):
         page = search_change.selected_page(getattr(self.app, "traffic_tab", None), self.profile, self._search_dates, sample=self.sample)
         url = page[0] if page else ""
@@ -389,6 +476,9 @@ class WeeklyWindow(tk.Toplevel):
         return tuple(v.get() for v in self.dates)
 
     def changed(self, *_):
+        if self._setting_change_dates: return
+        if self.change_plan is not None and self.dates_text()!=self.change_plan.dates:
+            self.change_plan=None
         self.revision += 1
         self.last_results = None
         self.last_dates = None
@@ -406,6 +496,7 @@ class WeeklyWindow(tk.Toplevel):
         self.show_events()
         self.show_goals()
         self.show_markers()
+        self.show_change_status()
 
     def load(self):
         if self.app.busy or not self.sync_profile():
@@ -414,6 +505,8 @@ class WeeklyWindow(tk.Toplevel):
             self.set_status("Profil seçip Google’a bağlanın.")
             return
         dates = self.dates_text()
+        if self.change_plan is not None and (dates!=self.change_plan.dates or not self.change_plan.ready()):
+            self.set_status(change_comparison.INCOMPLETE);return
         try:
             weekly.periods(dates)
         except ValueError:
@@ -499,6 +592,9 @@ class WeeklyWindow(tk.Toplevel):
                 tree.insert("", index, iid=item, tags=tags, values=values)
 
     def render(self, results, dates=None):
+        change_mode=self.change_plan is not None and tuple(dates or ())==self.change_plan.dates
+        if change_mode:
+            results=change_comparison.project_results(results,self.profile,dates,sample=self.sample)
         self._display_results = results
         self._search_dates = tuple(dates) if dates is not None else None
         self._search = search_change.evaluate(results.get("GSC"), self.profile, dates, sample=self.sample)
@@ -507,7 +603,7 @@ class WeeklyWindow(tk.Toplevel):
                                                  sample=self.sample)
         self.show_revenue()
         self.render_metrics(results)
-        if self.sample:
+        if self.sample and not change_mode:
             sample_dates = dates or self.dates_text()
             self.goal_results = goals.evaluate(
                 goals.sample_profile(), sample_dates, results, goals.sample_goals(),
@@ -516,20 +612,26 @@ class WeeklyWindow(tk.Toplevel):
         elif dates is not None:
             self.last_results = results
             self.last_dates = dates
-            self.evaluate_loaded_alerts()
-            self.goal_results = goals.evaluate(
-                self.profile, self.last_dates, self.last_results, self.goal_records,
-                today=weekly.utc_day(),
-            )
+            if change_mode:
+                self.goal_results=[]
+            else:
+                self.evaluate_loaded_alerts()
+                self.goal_results = goals.evaluate(
+                    self.profile, self.last_dates, self.last_results, self.goal_records,
+                    today=weekly.utc_day(),
+                )
         else:
             self.goal_results = []
         self.show_goals()
         self.show_markers()
+        self.show_change_status()
 
     def export_report(self):
         if not self.sample and not self.sync_profile():
             return
         dates = self.dates_text()
+        if self.change_plan is not None and not self.change_plan.ready():
+            self.set_status(change_comparison.INCOMPLETE);return
         if self.sample:
             profile = {
                 "name": "TEMSİLİ", "url": "https://pilot.example/",
@@ -550,7 +652,7 @@ class WeeklyWindow(tk.Toplevel):
             events = list(self.event_records)
         try:
             data = weekly_report.build_data(
-                profile, dates, results, sample=self.sample, notes=notes, events=events,
+                profile, dates, results, sample=self.sample, notes=notes, events=events,change=self.change_plan,
             )
         except ValueError:
             self.set_status(PERIOD_ERROR)
@@ -618,6 +720,7 @@ class WeeklyWindow(tk.Toplevel):
                                              source_col, self.event_summary(event))))
         self.update_rows(self.events, rows)
         self.show_markers()
+        self.refresh_change_options()
 
     def event_summary(self, event):
         text = event["summary"]
@@ -721,6 +824,7 @@ class WeeklyWindow(tk.Toplevel):
             else:
                 self.notes.insert("", "end", iid=str(key), values=values)
         self.show_markers()
+        self.refresh_change_options()
 
     def selected(self):
         selection = self.notes.selection()
@@ -978,4 +1082,8 @@ class WeeklyWindow(tk.Toplevel):
             )
         if self.sample:
             text = self.tr("TEMSİLİ") + " · " + text
+        if self.change_plan:
+            p=self.change_plan
+            basis="UTC" if p.event.basis=="utc" else self.tr("Kullanıcı tarihi")
+            text=f"{self.tr(change_comparison.LABEL)}: {p.event.day} ({basis}) · {p.days} {self.tr('gün')} · {self.tr('Bekleme')}: {p.buffer} {self.tr('gün')} | "+text
         self.marker_text.set(text)
