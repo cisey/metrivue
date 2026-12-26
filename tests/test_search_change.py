@@ -103,6 +103,38 @@ class SearchMath(unittest.TestCase):
         self.assertTrue(qr.diagnosis_verified)
         self.assertEqual(sc.compare_values(*qr[0][1:3],ctr_percent=False).contributions,(0,-5))
 
+    def test_strict_provider_envelope(self):
+        cli=MagicMock()
+        api=cli.sc.searchanalytics.return_value.query
+        url="https://site.example/a"
+        day=date(2024,4,1)
+        sc_total={"responseAggregationType":"byProperty","rows":[{"clicks":10,"impressions":100,"ctr":.1}]}
+        for metadata in ({"warnings":False},{"warnings":None},{"warnings":""},{"warnings":{}},
+                         {"metadata":0},{"metadata":None},{"metadata":[]},{"metadata":""},
+                         {"warnings":["partial"]},{"metadata":{"incomplete":True}},
+                         {"warnings":[],"metadata":{}}):
+            expected=metadata=={"warnings":[],"metadata":{}}
+            api.return_value.execute.return_value=dict(sc_total,**metadata)
+            result=weekly.search(cli,PROFILE,*weekly.periods(DATES)[0])
+            self.assertEqual(bool(result.scope),expected,metadata)
+            for key in (url,"q"):
+                api.return_value.execute.return_value=dict(responseAggregationType="byPage",
+                        rows=[dict(keys=[key],clicks=10,impressions=100,ctr=.1)],**metadata)
+                if key==url:
+                    result,_=google_comparison(cli,PROFILE["sc"],DATES,today=day)
+                    self.assertEqual(bool(result.diagnosis_scope),expected,metadata)
+                else:
+                    result,_=fetch_query_comparison(cli,PROFILE["sc"],url,DATES,today=day)
+                    self.assertEqual(result.diagnosis_verified,expected,metadata)
+        for payload in (None,[],{"rows":None},{"rows":{}},{"rows":[None]},
+                        {"rows":[{"keys":"q","clicks":10}]},{"rows":[{"keys":[1]}]}):
+            api.return_value.execute.return_value=payload
+            self.assertFalse(weekly.search(cli,PROFILE,*weekly.periods(DATES)[0]).scope)
+            with self.assertRaises(ValueError):
+                fetch_query_comparison(cli,PROFILE["sc"],url,DATES,today=day)
+            with self.assertRaises(ValueError):
+                google_comparison(cli,PROFILE["sc"],DATES,today=day)
+
     def test_bilingual_exports_keep_existing_sections_and_formula_guard(self):
         results=weekly.demo(DATES); results["GSC"]=pair(values(1,100),values(2,100))
         for lang in ("tr","en"):

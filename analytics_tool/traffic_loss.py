@@ -116,6 +116,22 @@ def load_comparison(previous_path, current_path, property_name, dates):
     return compare_pages(read_pages(previous_path, property_name), read_pages(current_path, property_name))
 
 
+def sc_envelope_clear(response):
+    """Only absent or correctly typed empty diagnostics are unambiguous."""
+    return (isinstance(response, dict)
+            and ("warnings" not in response or response["warnings"] == [] and isinstance(response["warnings"], list))
+            and ("metadata" not in response or response["metadata"] == {} and isinstance(response["metadata"], dict)))
+
+
+def sc_rows(response):
+    if not isinstance(response, dict):
+        raise ValueError("Invalid Search Console response")
+    rows = response.get("rows", [])
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise ValueError("Invalid Search Console rows")
+    return rows
+
+
 GOOGLE_LIMIT = 5000
 GOOGLE_NOTICE = ("Search Console API · Web araması · yalnız tamamlanmış veri · sayfa boyutu. "
                  "Google yalnız üst satırları döndürebilir; eksik satır sıfır değildir.")
@@ -150,13 +166,14 @@ def google_comparison(client, prop, dates, today=None):
         body = {"startDate": start.isoformat(), "endDate": end.isoformat(),
                 "dimensions": ["page"], "type": "web", "dataState": "final", "rowLimit": GOOGLE_LIMIT}
         result = client.sc.searchanalytics().query(siteUrl=prop, body=body).execute()
-        rows = result.get("rows", [])
-        verified.append(result.get("responseAggregationType") == "byPage" and isinstance(rows, list) and len(rows) <= GOOGLE_LIMIT and not result.get("warnings") and not result.get("metadata"))
+        rows = sc_rows(result)
+        verified.append(result.get("responseAggregationType") == "byPage" and len(rows) <= GOOGLE_LIMIT and sc_envelope_clear(result))
         notes.append(f"{label}: {len(rows)} satır" + (" (sınıra ulaşıldı)" if len(rows) >= GOOGLE_LIMIT else ""))
         pages = {}
         for row in rows:
             keys = row.get("keys", [])
-            if len(keys) != 1 or not property_contains(prop, keys[0]) or keys[0] in pages:
+            if (not isinstance(keys, list) or len(keys) != 1 or not isinstance(keys[0], str)
+                    or not property_contains(prop, keys[0]) or keys[0] in pages):
                 raise ValueError("Google yanıtında geçersiz, kapsam dışı veya yinelenen URL.")
             value = row.get("clicks")
             if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))

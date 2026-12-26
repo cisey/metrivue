@@ -1,7 +1,7 @@
 """Exact selected-page Search Console query comparison; missing is not zero."""
 import math
 
-from .traffic_loss import GOOGLE_LIMIT, property_contains, validate_periods
+from .traffic_loss import GOOGLE_LIMIT, property_contains, validate_periods, sc_envelope_clear, sc_rows
 from .formatting import format_position, sc_safe_range
 
 METRICS = ("clicks", "impressions", "ctr", "position")
@@ -12,9 +12,9 @@ NOTICE = ("Yalnız web araması ve tamamlanmış veri; dönem başına en fazla 
 
 def parse_rows(response):
     result = {}
-    for row in response.get("rows", []):
+    for row in sc_rows(response):
         keys = row.get("keys", [])
-        if len(keys) != 1 or not isinstance(keys[0], str) or not keys[0] or keys[0] in result:
+        if not isinstance(keys, list) or len(keys) != 1 or not isinstance(keys[0], str) or not keys[0] or keys[0] in result:
             raise ValueError("Invalid or duplicate query")
         values = []
         for key in METRICS:
@@ -63,7 +63,8 @@ def fetch_query_comparison(client, prop, url, dates, today=None):
                 "dimensionFilterGroups": [{"groupType": "and", "filters": [
                     {"dimension": "page", "operator": "equals", "expression": url}]}]}
         response = client.sc.searchanalytics().query(siteUrl=prop, body=body).execute()
-        verified.append(response.get("responseAggregationType") == "byPage" and isinstance(response.get("rows", []), list) and len(response.get("rows", [])) <= GOOGLE_LIMIT and not response.get("warnings") and not response.get("metadata"))
+        rows = sc_rows(response)
+        verified.append(response.get("responseAggregationType") == "byPage" and len(rows) <= GOOGLE_LIMIT and sc_envelope_clear(response))
         return parse_rows(response)
 
     old, new = fetch(p0, p1), fetch(c0, c1)
