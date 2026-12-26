@@ -186,6 +186,37 @@ class ReportingLanguageTests(unittest.TestCase):
         opaque = " | GA4: " + provider
         self.assertEqual(view.page_status_tail(opaque, "en"), opaque)
 
+    def test_monitor_chart_caption_reserves_space_above_points_and_ticks(self):
+        tab = self.app.tracking_tab
+        tab.pack(fill="both", expand=True)
+        tab.example()
+        # Select GSC fixture with highest first point, previously overlapping caption.
+        tab.combo.current(1)
+        tab.select_series()
+        points, series = deepcopy(tab.graph_points), deepcopy(tab.series)
+        for width, height in ((840, 650), (1334, 678)):
+            self.app.geometry(f"{width}x{height}+0+0")
+            self.app.update()
+            for lang in ("tr", "en"):
+                with self.subTest(size=(width, height), language=lang):
+                    self.switch(lang)
+                    chart = tab.chart
+                    self.assertGreaterEqual(chart.winfo_height(), 80)
+                    captions = chart.find_withtag("chart-caption")
+                    self.assertEqual(len(captions), 1)
+                    caption = chart.bbox(captions[0])
+                    self.assertGreaterEqual(caption[0], 0)
+                    self.assertLessEqual(caption[2], chart.winfo_width())
+                    self.assertIn("30", chart.itemcget(captions[0], "text"))
+                    plotted = chart.find_withtag("chart-point")
+                    self.assertEqual(len(plotted), len(points))
+                    self.assertTrue(chart.find_withtag("chart-tick"))
+                    for item in (*plotted, *chart.find_withtag("chart-tick")):
+                        self.assertGreaterEqual(chart.bbox(item)[1], caption[3]+2)
+                    self.assertEqual(tab.graph_points, points)
+                    self.assertEqual(tab.series, series)
+                    self.assertEqual(tab.selected_series_key(), list(series)[1])
+
     def test_exact_status_templates_preserve_user_and_provider_values(self):
         raw = "İstanbul özel · 2026-01-01 – 2026-01-07 · Tüm GA4 trafiği, GSC web araması. | GA4: sağlayıcı özgün ileti"
         self.assertEqual(view.status_text(raw, "en"),
