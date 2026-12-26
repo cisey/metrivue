@@ -1,46 +1,70 @@
 # Metrivue
 
-Website health, SEO, traffic and revenue — in one local desktop application.
+**See what changed. Understand why.**
 
-**[Türkçe](#türkçe) · [English](#english) · [Durum / Status](docs/STATUS.md) · [Yol haritası / Roadmap](docs/ROADMAP.md)**
+Website health, SEO, traffic and publisher revenue in one local desktop application.
+
+[English](#english) · [Türkçe](#türkçe) · [Windows pilot releases](https://github.com/cisey/metrivue/releases) · [Pilot branch](https://github.com/cisey/metrivue/tree/pilot-onceligi) · [License](LICENSE)
+
+## English
+
+Metrivue is a Python desktop application for website owners and independent publishers. It combines technical website checks with optional Google Analytics 4, Search Console and AdSense reports, so you can investigate performance changes from one place.
+
+### Features
+
+| Area | Initial main branch | Pilot development |
+| --- | --- | --- |
+| Website health | Single-page checks, CLI, JSON/text results | Multi-URL technical SEO, scan history and comparison |
+| Search and traffic | 33 Google report definitions, date comparisons, filtering | Page-level analysis, traffic loss and query opportunities |
+| Revenue | Optional AdSense reports | Site-level revenue comparison and policy signals |
+| Reporting | Local CSV and Markdown exports | Combined overview, weekly performance, local change notes and report library |
+| Experience | Python desktop application | Portable Windows x64 prerelease, dark/light theme and TR/EN interface (translation still incomplete) |
+
+The **main** branch contains the initial integration. The active [pilot branch](https://github.com/cisey/metrivue/tree/pilot-onceligi) contains newer features; unpublished draft changes are not part of the released pilot.
+
+### Try Metrivue
+
+- **Windows pilot:** Visit [Releases](https://github.com/cisey/metrivue/releases), download the latest pilot's Windows x64 ZIP asset, extract the entire archive and launch `Metrivue.exe`. Keep supporting files beside it. This is a prerelease, not a final production release.
+- **Source:** Python 3.9+ with Tkinter. Double-click `metrivue.pyw` on Windows or run `python metrivue.py` from the repository.
+
+Website health checks do not need a Google account, paid API or extra Python packages. Google reporting is optional: in your own Google Cloud project, enable Analytics Data, Analytics Admin, Search Console and AdSense Management APIs; create a desktop OAuth client, save its JSON as `client_secret.json` next to the launcher, install `requirements.txt` when running from source, and select **Google'a Bağlan** (Connect to Google).
+
+### Privacy and reliability
+
+Credentials, settings and reports remain local. Do not upload tokens, OAuth files or private report data. The app does not automatically migrate existing records. Missing data is not zero; correlations and technical observations do not establish causation. Google APIs and account permissions may limit available reports. Real-user acceptance and release validation are ongoing. Metrivue is independent and is not affiliated with Google.
+
+[Verified status and limitations](https://github.com/cisey/metrivue/blob/pilot-onceligi/docs/STATUS.md) · [Roadmap](https://github.com/cisey/metrivue/blob/pilot-onceligi/docs/ROADMAP.md) · [Pilot guide](https://github.com/cisey/metrivue/blob/pilot-onceligi/docs/PILOT.md)
 
 ## Türkçe
 
-Metrivue, bağımsız SiteHealth ve GMetrics Desk projelerinin Python sürümlerinden
-başlatılan, geliştirme aşamasındaki masaüstü uygulamasıdır. İnternet sitelerinin
-teknik durumunu ve Google performans/gelir raporlarını aynı pencerede gösterir.
+Metrivue, site sahipleri ve bağımsız yayıncılar için geliştirilmekte olan bir Python masaüstü uygulamasıdır. Teknik site kontrollerini isteğe bağlı Google Analytics 4, Search Console ve AdSense raporlarıyla birleştirerek performans değişikliklerini tek yerden incelemenizi sağlar.
 
-### Başlat
+### Özellikler
 
-Python 3.9+ (Tkinter dahil) gerekir. Windows'ta `metrivue.pyw` dosyasına çift
-tıklayın veya proje dizininde:
+| Alan | İlk main sürümü | Pilot geliştirme |
+| --- | --- | --- |
+| Site sağlığı | Tek sayfa denetimi, CLI, JSON/metin sonuçları | Çoklu URL teknik SEO, tarama geçmişi ve karşılaştırma |
+| Arama ve trafik | 33 Google rapor tanımı, dönem kıyaslaması, filtreler | Sayfa analizi, trafik kaybı ve sorgu fırsatları |
+| Gelir | İsteğe bağlı AdSense raporları | Site düzeyi gelir karşılaştırması ve politika sinyalleri |
+| Raporlama | Yerel CSV ve Markdown dışa aktarımı | Birleşik genel bakış, haftalık performans, yerel değişiklik notları ve rapor kütüphanesi |
+| Deneyim | Python masaüstü uygulaması | Taşınabilir Windows x64 ön sürümü, açık/koyu tema ve TR/EN arayüz (çeviri henüz tamamlanmadı) |
 
-```sh
-python metrivue.py
-```
+**Main** dalı ilk birleşimi içerir. Yeni özellikler aktif [pilot dalında](https://github.com/cisey/metrivue/tree/pilot-onceligi) bulunur; yayımlanmamış taslak değişiklikler dağıtılan pilot sürüme dahil değildir.
 
-Site Sağlığı sekmesi Google hesabı, ücretli API veya pip kurulumu gerektirmez.
-Metrikler ve Gelir sekmesinde Google'a bağlanmak isteğe bağlıdır.
-Google raporları için:
+### Metrivue'yi deneyin
 
-1. Kendi Google Cloud projenizde Analytics Data, Analytics Admin, Search Console ve
-   AdSense Management API'lerini etkinleştirin.
-2. Masaüstü OAuth istemci JSON dosyanızı bu dizine `client_secret.json` olarak koyun.
-3. `python -m pip install -r requirements.txt` (veya Windows'ta `kur.bat`) çalıştırın.
-4. Uygulamadan **Google'a Bağlan** düğmesine basın.
+- **Windows pilotu:** [Sürümler](https://github.com/cisey/metrivue/releases) sayfasından en yeni pilotun Windows x64 ZIP dosyasını indirin, arşivin tamamını çıkarıp `Metrivue.exe` dosyasını açın. Destekleyici dosyaları yanında tutun. Bu bir ön sürümdür, nihai ürün sürümü değildir.
+- **Kaynak kod:** Tkinter dahil Python 3.9+ gerekir. Windows'ta `metrivue.pyw` dosyasına çift tıklayın veya depo dizininde `python metrivue.py` çalıştırın.
 
-Oturum ve ayarlar yerel dosyalarda tutulur. Eski uygulamanızdaki kayıtları silmez,
-taşımaz veya otomatik içe aktarmaz. Kimlik bilgilerinizi veya gelir raporlarınızı
-GitHub'a, AI araçlarına veya başka kullanıcılara yüklemeyin.
+Site sağlığı kontrolleri Google hesabı, ücretli API veya ek Python paketi gerektirmez. Google raporları isteğe bağlıdır: kendi Google Cloud projenizde Analytics Data, Analytics Admin, Search Console ve AdSense Management API'lerini etkinleştirin; masaüstü OAuth istemcisi oluşturun, JSON dosyasını başlatıcının yanına `client_secret.json` olarak kaydedin, kaynak koddan çalıştırıyorsanız `requirements.txt` dosyasını kurun ve **Google'a Bağlan** düğmesini seçin.
 
-### İşlevler
+### Gizlilik ve güvenilirlik
 
-- SiteHealth motoru, CLI, JSON/metin, tema ve pano desteği.
-- GMetrics Desk'in 33 rapor tanımı, dönem kıyaslaması, filtreleri ve CSV/Markdown.
-- Search Console sayfa tablolarından seçili tam URL'yi Site Sağlığı'na aktar.
-  Site Sağlığı sekmesinde Check ile taramayı başlat.
-- Metrikler ve en son teknik taramayı birlikte Markdown olarak kaydet.
-  Farklı site/dönemlerin otomatik eşleştirildiği varsayılmaz.
+Kimlik bilgileri, ayarlar ve raporlar yerelde kalır. Token, OAuth dosyası ve özel rapor verisi yüklemeyin. Uygulama eski kayıtları otomatik taşımaz. Eksik veri sıfır değildir; ilişkiler ve teknik gözlemler kesin nedensellik kanıtı değildir. Google API'leri ve hesap izinleri raporları sınırlayabilir. Gerçek kullanıcı kabulü ve sürüm doğrulaması sürmektedir. Metrivue bağımsızdır ve Google ile resmî bir bağlantısı yoktur.
+
+[Doğrulanmış durum ve sınırlar](https://github.com/cisey/metrivue/blob/pilot-onceligi/docs/STATUS.md) · [Yol haritası](https://github.com/cisey/metrivue/blob/pilot-onceligi/docs/ROADMAP.md) · [Pilot kılavuzu](https://github.com/cisey/metrivue/blob/pilot-onceligi/docs/PILOT.md)
+
+## Development / Geliştirme
 
 ```sh
 python metrivue.py https://example.com --mode general --json
@@ -48,31 +72,8 @@ python -m unittest test_sitehealth -v
 python -m unittest discover -s tests -v
 ```
 
-**Durum:** Bu ilk birleşim geliştirme adayıdır. Gerçek Windows ekranı,
-Google OAuth/API verisi, Excel ve canlı site kabulü henüz yapılmamıştır.
-Rust sürümleri bu projeye alınmamıştır.
+## License and history / Lisans ve geçmiş
 
-## English
+[MIT license / lisansı](LICENSE). Metrivue originated from the author's earlier Python SiteHealth and GMetrics Desk projects, now consolidated here. Their original MIT notices and historical source details are preserved in [SOURCES.md](docs/SOURCES.md).
 
-Metrivue is an early desktop integration of the Python main versions of
-SiteHealth and GMetrics Desk. Start with `python metrivue.py` or double-click
-`metrivue.pyw` on Windows (Python 3.9+ with Tkinter). Website checks work without
-Google credentials or external Python packages. Google metrics are optional:
-enable the four Google APIs listed above, save your own desktop OAuth client as
-`client_secret.json`, install `requirements.txt`, then click Google'a Bağlan.
-
-The original SiteHealth CLI and all 33 existing metrics report definitions are
-retained. The initial interface mixes the original English SiteHealth labels
-and Turkish metrics labels; full localization is planned. Existing applications
-are not modified. Credentials, settings and reports remain local.
-No paid service is required by Metrivue.
-
-See [status](docs/STATUS.md) for verified checks and limitations,
-[roadmap](docs/ROADMAP.md) for planned features, and [MIT license](LICENSE).
-
-### Source projects
-
-- [SiteHealth](https://github.com/cisey/sitehealth)
-- [GMetrics Desk](https://github.com/cisey/gmetrics-desk)
-
-Original MIT notices preserved; see [upstream details](docs/SOURCES.md).
+Metrivue, geliştiricinin önceki Python tabanlı SiteHealth ve GMetrics Desk projelerinin burada birleştirilmesiyle doğdu. Özgün MIT bildirimleri ve tarihsel kaynak ayrıntıları [SOURCES.md](docs/SOURCES.md) dosyasında korunur.
