@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 from .config import OUT
+from . import report_display as view
 from .layout import wrapped_label, result_split, set_indeterminate
 from .index_inspection_ui import open_inspection
 from .page_analysis import latest_history
@@ -43,7 +44,7 @@ class TrafficLossTab(ttk.Frame):
         self.confirmed = tk.BooleanVar(value=False)
         for variable in (*self.paths, *self.dates, self.property):
             variable.trace_add("write", lambda *_: self.confirmed.set(False))
-        self.status = tk.StringVar(value="CSV dosyalarını seçin veya temsili örneği açın.")
+        self.status = view.LocalizedVar(self, app, value="CSV dosyalarını seçin veya temsili örneği açın.")
         source_bar = ttk.Frame(self)
         source_bar.pack(fill="x", pady=(0, 5))
         self.source = tk.StringVar(value="csv")
@@ -94,7 +95,8 @@ class TrafficLossTab(ttk.Frame):
         self.index_button = ttk.Button(actions, text="Google dizin durumu", command=self.index, state="disabled")
         self.index_button.pack(side="left", padx=6)
         ttk.Button(actions, text="Bilgi", command=lambda: messagebox.showinfo(
-            "Kapsam ve dönem", self.loaded_notice or SCOPE_NOTICE, parent=self)).pack(side="right")
+            view.label("Kapsam ve dönem", self.status.language),
+            view.label(self.loaded_notice or SCOPE_NOTICE, self.status.language), parent=self)).pack(side="right")
         self.progress = ttk.Progressbar(self, mode="determinate", value=0)
         self.progress.pack(fill="x", pady=(0, 3))
         wrapped_label(self, textvariable=self.status).pack(fill="x", anchor="w", pady=2)
@@ -126,6 +128,7 @@ class TrafficLossTab(ttk.Frame):
         self.detail.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side="right", fill="y")
         self.detail.pack(fill="both", expand=True)
+        self._mv_relocalize = self.relocalize
         self.set_detail("Önce iki dönemi karşılaştırın.")
         self.after(100, self.poll)
 
@@ -175,15 +178,25 @@ class TrafficLossTab(ttk.Frame):
         self.set_detail("Teknik denetim henüz yapılmadı.")
 
     def choose(self, i):
-        path = filedialog.askopenfilename(parent=self, filetypes=[("CSV", "*.csv"), ("Tüm dosyalar", "*")])
+        path = filedialog.askopenfilename(parent=self, filetypes=[("CSV", "*.csv"), (view.label("Tüm dosyalar", self.status.language), "*")])
         if path:
             self.paths[i].set(path)
             self.confirmed.set(False)
 
+    def relocalize(self, language):
+        self.status.relocalize(language)
+        for item, row in zip(self.tree.get_children(), self.rows):
+            self.tree.item(item, values=self.display_row(row))
+        self.set_detail(getattr(self, "_detail_raw", ""))
+
+    def display_row(self, row):
+        return (row[0], *(view.label(display_value(value), self.status.language) for value in row[1:]))
+
     def set_detail(self, text):
+        self._detail_raw = text
         self.detail.config(state="normal")
         self.detail.delete("1.0", "end")
-        self.detail.insert("end", text)
+        self.detail.insert("end", view.technical_detail(text, self.status.language, self.sample))
         self.detail.config(state="disabled")
 
     def set_profile(self, profile):
@@ -263,7 +276,7 @@ class TrafficLossTab(ttk.Frame):
         for row in self.rows:
             delta = row[3]
             tag = "unknown" if delta is None else "loss" if delta < 0 else ""
-            item = self.tree.insert("", "end", values=tuple(display_value(v) for v in row), tags=(tag,))
+            item = self.tree.insert("", "end", values=self.display_row(row), tags=(tag,))
             if first_item is None and delta is not None and delta < 0:
                 first_item = item
         self.first = top_loss(self.rows)
@@ -353,7 +366,7 @@ class TrafficLossTab(ttk.Frame):
                 text = self._scan_texts.get(url) or technical_text(record, record.get("previous"), sample=False)
                 self.set_detail(text)
                 return
-        delta = values[3] if len(values) > 3 else "Bilinmiyor"
+        delta = display_value(next((row[3] for row in self.rows if row[0] == url), None))
         self.set_detail(
             f"Seçili URL: {url} (fark: {delta} tıklama)\n"
             "Bu URL için yerel teknik tarama kaydı yok. Hızlı URL kontrolü ile denetleyebilirsiniz."

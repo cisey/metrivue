@@ -6,6 +6,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from . import bulk_seo, language_audit, url_list
 from .appearance import apply_palette, localize
+from . import report_display as view
 from .layout import wrapped_label, notice_button, result_split
 from .overview_ui import REPORTS
 from .technical import Crawl, NOTICE, demo, detail, priority, scoped
@@ -393,7 +394,7 @@ class TechnicalTab(ttk.Frame):
         self.url = tk.StringVar()
         self.budget = tk.StringVar(value="100")
         self.delay = tk.StringVar(value="0.5")
-        self.status = tk.StringVar(value="Site URL'sini girin ve sitemap'i keşfedin.")
+        self.status = view.LocalizedVar(self, app, value="Site URL'sini girin ve sitemap'i keşfedin.")
         self.messages = queue.Queue()
         self.stop = threading.Event()
         self.pause = threading.Event()
@@ -442,7 +443,7 @@ class TechnicalTab(ttk.Frame):
         self.import_button.pack(side="left", padx=(5, 0))
         self.bulk_button = ttk.Button(actions, text="Toplu SEO denetimi", command=self.open_bulk_audit)
         self.bulk_button.pack(side="left", padx=(5, 0))
-        notice_button(actions, NOTICE).pack(side="right")
+        notice_button(actions, NOTICE, tr=lambda text: view.label(text, self.status.language)).pack(side="right")
         wrapped_label(self, textvariable=self.status).pack(fill="x", pady=2)
         self.progress.pack(fill="x", pady=(0, 4))
         top, bottom = result_split(self)
@@ -466,7 +467,22 @@ class TechnicalTab(ttk.Frame):
         self.detail.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
         self.detail.pack(fill="both", expand=True)
+        self._mv_relocalize = self.relocalize
         self.after(100, self.poll)
+
+    def relocalize(self, language):
+        previous = self.status.language
+        self.status.relocalize(language)
+        for item in self.tree.get_children():
+            values = list(self.tree.item(item, "values"))
+            for index, keys in ((2, ("Yüksek", "Orta", "İncele", "Bulgu yok", "Bekliyor")),
+                                (5, ("Bilinmiyor",)), (6, ("Bilinmiyor",)), (7, ("TEMSİLİ",))):
+                canonical = next((key for key in keys if values[index] == view.label(key, previous)), None)
+                if canonical is not None:
+                    values[index] = view.label(canonical, language)
+            self.tree.item(item, values=values)
+        if self.tree.selection():
+            self.show_detail()
 
     def reset(self, profile=None, keep_dialog=False):
         if self.bulk_window and self.bulk_window.winfo_exists():
@@ -604,8 +620,8 @@ class TechnicalTab(ttk.Frame):
         self.currency = None
         self.metric_caption = ""
         for item in self.tree.get_children():
-            self.tree.set(item, "GSC tıklama", "Bilinmiyor")
-            self.tree.set(item, "AdSense geliri", "Bilinmiyor")
+            self.tree.set(item, "GSC tıklama", view.label("Bilinmiyor", self.status.language))
+            self.tree.set(item, "AdSense geliri", view.label("Bilinmiyor", self.status.language))
         # Previous status can include Google period information.
         if self.tree.get_children():
             self.status.set("Teknik sonuçlar korunuyor; Google metrikleri temizlendi.")
@@ -699,10 +715,10 @@ class TechnicalTab(ttk.Frame):
         hits = self.metrics.get(url, {})
         revenue = hits.get("earnings")
         return self.tree.insert("", "end", values=(url, row["status"] if row and row["status"] is not None else "—",
-                         labels[level], len(row["issues"]) if row else "—",
+                         view.label(labels[level], self.status.language), len(row["issues"]) if row else "—",
                          sum(code in (404, 410) for _, code, _ in row["links"]) if row else "—",
-                         show_number(hits.get("clicks")), show_number(revenue) + (" " + self.currency if revenue is not None and self.currency else ""),
-                         ("TEMSİLİ" if self.sample else row["scanned"]) if row else "—"))
+                         view.label(show_number(hits.get("clicks")), self.status.language), view.label(show_number(revenue), self.status.language) + (" " + self.currency if revenue is not None and self.currency else ""),
+                         (view.label("TEMSİLİ", self.status.language) if self.sample else row["scanned"]) if row else "—"))
 
     def discover(self):
         if self.app.busy:
@@ -753,8 +769,8 @@ class TechnicalTab(ttk.Frame):
         for item in self.tree.get_children():
             hits = self.metrics.get(self.tree.item(item, "values")[0], {})
             revenue = hits.get("earnings")
-            self.tree.set(item, "GSC tıklama", show_number(hits.get("clicks")))
-            self.tree.set(item, "AdSense geliri", show_number(revenue) + (" " + self.currency if revenue is not None and self.currency else ""))
+            self.tree.set(item, "GSC tıklama", view.label(show_number(hits.get("clicks")), self.status.language))
+            self.tree.set(item, "AdSense geliri", view.label(show_number(revenue), self.status.language) + (" " + self.currency if revenue is not None and self.currency else ""))
         self._job_label = "Teknik tarama sürüyor..." + self.metric_caption
         self.status.set(self._job_label)
         def job():

@@ -5,6 +5,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk
 
+from . import report_display as view
 from .layout import wrapped_label, notice_button, set_indeterminate
 from .page_analysis import period
 from .publisher import collect, demo, NOTICE, validate_closed_period
@@ -21,8 +22,9 @@ class PublisherTab(ttk.Frame):
         today = date.today()
         self.start = tk.StringVar(value=(today - timedelta(days=10)).isoformat())
         self.end = tk.StringVar(value=(today - timedelta(days=4)).isoformat())
-        self.status = tk.StringVar(value="AdSense eşleştirilmiş site seçin veya temsili örneği açın.")
-        self.summary = tk.StringVar()
+        self._result_status = None
+        self.status = view.LocalizedVar(self, app, value="AdSense eşleştirilmiş site seçin veya temsili örneği açın.", formatter=self.display_status)
+        self.summary = view.LocalizedVar(self, app, formatter=view.revenue_summary)
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=6)
         for label, var in (("Başlangıç", self.start), ("Bitiş", self.end)):
@@ -32,7 +34,7 @@ class PublisherTab(ttk.Frame):
         self.load_button.pack(side="left", padx=6)
         self.demo_button = ttk.Button(bar, text="Temsili örnek", command=self.example)
         self.demo_button.pack(side="left")
-        notice_button(bar, NOTICE).pack(side="right")
+        notice_button(bar, NOTICE, tr=lambda text: view.label(text, self.status.language)).pack(side="right")
         wrapped_label(self, textvariable=self.summary, font=("Segoe UI", 11, "bold")).pack(fill="x", pady=2)
         wrapped_label(self, textvariable=self.status).pack(fill="x", pady=2)
         self.progress = ttk.Progressbar(self, mode="determinate", value=0)
@@ -44,7 +46,28 @@ class PublisherTab(ttk.Frame):
                                  (260, 115, 210, 350, 110, 110, 110, 120))
         self.breakdown = self.table(notebook, "Gelir kırılımları",
                                     ("Kırılım", "Grup", "Tahmini gelir"), (220, 400, 240))
+        self._mv_relocalize = self.relocalize
         self.after(100, self.poll)
+
+    def display_status(self, raw, language):
+        if self.data is not None and raw == self._result_status:
+            return view.revenue_status(self.data, language, self.sample)
+        return view.status_text(raw, language)
+
+    def display_row(self, row, key):
+        # Only the dimension label and generated money/unknown cue translate.
+        # AdSense group/category names and policy action/topic stay original.
+        if key == "breakdown":
+            return (view.label(row[0], self.status.language), row[1], view.label(row[2], self.status.language))
+        return row
+
+    def relocalize(self, language):
+        self.status.relocalize(language)
+        self.summary.relocalize(language)
+        if self.data:
+            for tree, key in ((self.policy, "policy"), (self.breakdown, "breakdown")):
+                for item, row in zip(tree.get_children(), self.data[key]):
+                    tree.item(item, values=self.display_row(row, key))
 
     def table(self, notebook, title, labels, widths):
         frame = ttk.Frame(notebook)
@@ -66,6 +89,7 @@ class PublisherTab(ttk.Frame):
 
     def reset(self):
         self.data = None
+        self._result_status = None
         self.sample = False
         for tree in (self.policy, self.breakdown):
             tree.delete(*tree.get_children())
@@ -77,11 +101,12 @@ class PublisherTab(ttk.Frame):
         self.data = data
         self.sample = sample
         self.summary.set(data["comparison"])
-        self.status.set(data["caption"] + "\nPolitika sorgusu UTC: " + data["fetched"] + "\n" +
-                        " | ".join(f"{k}: {v}" for k, v in data["statuses"].items()))
+        self._result_status = data["caption"] + "\nPolitika sorgusu UTC: " + data["fetched"] + "\n" + \
+                              " | ".join(f"{k}: {v}" for k, v in data["statuses"].items())
+        self.status.set(self._result_status)
         for tree, key in ((self.policy, "policy"), (self.breakdown, "breakdown")):
             for row in data[key]:
-                tree.insert("", "end", values=row)
+                tree.insert("", "end", values=self.display_row(row, key))
 
     def example(self):
         if not self.app.busy:

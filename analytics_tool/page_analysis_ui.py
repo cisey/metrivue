@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from .config import OUT
+from . import report_display as view
 from .layout import wrapped_label, notice_button, result_split, set_indeterminate
 from .index_inspection_ui import open_inspection
 from .page_analysis import collect, demo, period, row_values, NOTICE
@@ -32,7 +33,7 @@ class PageAnalysisTab(ttk.Frame):
         today = date.today()
         self.start = tk.StringVar(value=(today - timedelta(days=10)).isoformat())
         self.end = tk.StringVar(value=(today - timedelta(days=4)).isoformat())
-        self.status = tk.StringVar(value="Site seçin ve Google'a bağlanın veya temsili örneği açın.")
+        self.status = view.LocalizedVar(self, app, value="Site seçin ve Google'a bağlanın veya temsili örneği açın.")
         controls = ttk.Frame(self)
         controls.pack(fill="x", pady=6)
         ttk.Label(controls, text="Başlangıç").pack(side="left")
@@ -51,7 +52,7 @@ class PageAnalysisTab(ttk.Frame):
         self.index_button.pack(side="left", padx=4)
         self.progress = ttk.Progressbar(self, mode="determinate", value=0)
         self.progress.pack(fill="x", pady=(0, 3))
-        notice_button(inspect_controls, NOTICE).pack(side="right")
+        notice_button(inspect_controls, NOTICE, tr=lambda text: view.label(text, self.status.language)).pack(side="right")
         wrapped_label(self, textvariable=self.status).pack(fill="x", anchor="w", pady=2)
         frame, details = result_split(self)
         cols = ("url", "clicks", "impressions", "ctr", "position", "views", "revenue", "http", "scanned")
@@ -78,12 +79,25 @@ class PageAnalysisTab(ttk.Frame):
         self.detail.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side="right", fill="y")
         self.detail.pack(fill="both", expand=True)
+        self._mv_relocalize = self.relocalize
         self.after(100, self.poll)
 
+    def relocalize(self, language):
+        self.status.relocalize(language)
+        for i, row in enumerate(self.rows):
+            if self.tree.exists(str(i)):
+                self.tree.item(str(i), values=self.display_row(row))
+        self.detail_text(getattr(self, "_detail_raw", ""))
+
+    def display_row(self, row):
+        values = row_values(row, self.currency)
+        return (values[0], *(view.label(value, self.status.language) for value in values[1:]))
+
     def detail_text(self, text):
+        self._detail_raw = text
         self.detail.config(state="normal")
         self.detail.delete("1.0", "end")
-        self.detail.insert("end", text)
+        self.detail.insert("end", view.technical_detail(text, self.status.language, self.sample))
         self.detail.config(state="disabled")
 
     def reset(self):
@@ -112,7 +126,7 @@ class PageAnalysisTab(ttk.Frame):
     def render(self, selected=None):
         self.tree.delete(*self.tree.get_children())
         for i, row in enumerate(self.rows):
-            self.tree.insert("", "end", iid=str(i), values=row_values(row, self.currency))
+            self.tree.insert("", "end", iid=str(i), values=self.display_row(row))
         if self.rows:
             self.tree.selection_set(str(selected if selected is not None else 0))
             self.show_detail()

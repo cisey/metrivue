@@ -6,6 +6,7 @@ import threading
 def check_overview_layout(app, capture=None):
     """Actual Tk acceptance limited to the two reported window sizes."""
     from tkinter import ttk
+    from analytics_tool.overview_display import detail as display_evidence
 
     def assert_readable(overview):
         tree, detail = overview.tree, overview.detail
@@ -58,7 +59,8 @@ def check_overview_layout(app, capture=None):
             overview.tree.event_generate("<<TreeviewSelect>>")
             app.update()
             assert overview.tree.selection() == (target,), overview.tree.selection()
-            assert overview.data["actions"][int(target)][3] in overview.detail.get("1.0", "end")
+            evidence = overview.data["actions"][int(target)][3]
+            assert display_evidence(evidence, app.ui_preferences["language"], overview.data["sample"]) in overview.detail.get("1.0", "end")
             assert overview.comparison_charts[0].find_all()
             if capture:
                 capture(app, f"{width}x{height}-{theme}-open")
@@ -159,7 +161,7 @@ def check_pilot_layout(app, capture=None):
                     old_status = tab.status.get()
                     tab.status.set(raw)
                     localize(tab, "en")
-                    status_label = next(w for w in walk(tab) if hasattr(w, "_mv_relocalize")
+                    status_label = next(w for w in walk(tab) if isinstance(w, ttk.Label) and hasattr(w, "_mv_relocalize")
                                         and app.getvar(w.cget("textvariable")) == "Choose two CSVs and confirm dates and filters.")
                     assert tab.status.get() == raw
                     localize(tab, app.ui_preferences["language"])
