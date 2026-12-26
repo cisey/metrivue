@@ -4,13 +4,14 @@ This module never calls a provider. It only interprets the provenance already
 stored on loaded totals, statuses and report payloads; missing metadata stays
 unknown and true zero stays distinct from "no rows".
 """
+from collections.abc import Mapping
 from datetime import date
 import tkinter as tk
 from tkinter import ttk
 
-from . import weekly
+from . import ai_brief, alerts, weekly
 from .appearance import apply_palette, localize
-from .formatting import valid_provider_timezone
+from .formatting import currency_code, valid_provider_timezone
 
 PROOFS = {
     "verified": "Doğrulandı",
@@ -44,7 +45,7 @@ def _valid_period(value):
     if (isinstance(value, (tuple, list)) and len(value) == 2
             and all(isinstance(day, str) and len(day) == 10 for day in value)):
         try:
-            if all(date.fromisoformat(day).isoformat() == day for day in value):
+            if all(date.fromisoformat(day).isoformat() == day for day in value) and value[0] <= value[1]:
                 return tuple(value)
         except ValueError:
             pass
@@ -71,7 +72,9 @@ def _proof(source, total, profile, requested_span, sample):
     scope = total.scope if isinstance(total.scope, tuple) else ()
     period = _valid_period(total.period)
     quality = total.quality if isinstance(total.quality, str) else "Eksik"
-    if period and requested_span and period != requested_span:
+    if not sample and not alerts._resource_scope_id(profile, source):
+        proof = "scope-mismatch"
+    elif period and requested_span and period != requested_span:
         proof = "period-mismatch"
     elif not scope:
         proof = "legacy-unverified" if quality == "Uyarılı / doğrulanmadı" else "missing-provenance"
@@ -92,7 +95,7 @@ def _proof(source, total, profile, requested_span, sample):
             proof = "scope-mismatch"
         elif period and requested_span and period != requested_span:
             proof = "period-mismatch"
-        elif period:
+        elif period and requested_span and period == requested_span:
             proof = "verified"
         else:
             proof = "not-verified"
@@ -101,19 +104,27 @@ def _proof(source, total, profile, requested_span, sample):
         "GSC": "Pacific Time (PT)" if proof == "verified" else None,
         "AdSense": "ACCOUNT_TIME_ZONE" if proof == "verified" else None,
     }[source]
-    currency = None
-    if source == "AdSense" and isinstance(total.currency, str) and len(total.currency) == 3:
-        currency = total.currency
+    currency = currency_code(total.currency) if source == "AdSense" else None
     return proof, period, timezone, currency, quality
 
 
-def _measurement_note(total, source):
-    values = total.values if isinstance(total.values, (tuple, list)) else ()
-    if any(v == 0 and not isinstance(v, bool) for v in values):
-        return "measured-zero"
-    if not values or all(v is None for v in values):
-        return "missing-not-zero"
-    return None
+def _measurement(source, total, proof):
+    """Reuse the numeric validation used by the AI brief, not raw truthiness."""
+    required = {"GA4": 3, "GSC": 4, "AdSense": 4}[source]
+    try:
+        values = ai_brief._safe_values(source, total, "scope-mismatch"
+                                      if proof in ("scope-mismatch", "period-mismatch") else proof)
+    except (ValueError, TypeError, ArithmeticError):
+        values = (None,) * required
+    base = values[:required]
+    raw = total.values if isinstance(total.values, (tuple, list)) else ()
+    exists = any(value is not None for value in raw[:required])
+    complete = len(base) == required and all(value is not None for value in base)
+    note = ("unverified-values" if exists and proof in ("scope-mismatch", "period-mismatch")
+            else "measured-zero" if any(value == 0 for value in base)
+            else "invalid-values" if exists and (not base or all(value is None for value in base))
+            else "missing-not-zero" if not base or all(value is None for value in base) else None)
+    return note, complete
 
 
 def _weekly_row(source, pair, profile, requested_spans, sample):
@@ -122,14 +133,21 @@ def _weekly_row(source, pair, profile, requested_spans, sample):
     sides = []
     for total, span in zip((before, after), spans):
         proof, period, timezone, currency, quality = _proof(source, total, profile, span, sample)
+        measurement, complete = _measurement(source, total, proof)
         sides.append({
-            "proof": proof, "returned_dates": period, "quality": quality,
-            "timezone": timezone, "currency": currency,
-            "measurement": _measurement_note(total, source),
+            "proof": proof, "bound_dates": period,
+            # GA4 dateRange labels and GSC aggregation scope bind responses to
+            # requests; neither returns inclusive start/end strings. Strict
+            # AdSense totals do check response start/end. Samples never return dates.
+            "returned_dates": period if source == "AdSense" and not sample and proof == "verified" else None,
+            "quality": quality, "timezone": timezone, "currency": currency,
+            "measurement": measurement, "values_complete": complete,
         })
     reasons = []
     if any(side["proof"] != "verified" for side in sides):
         reasons.append(("proof", sides[0]["proof"], sides[1]["proof"]))
+    if not all(side["values_complete"] for side in sides):
+        reasons.append(("values",))
     if any(side["proof"] == "period-mismatch" for side in sides):
         reasons.append(("period",))
     if any(side["quality"] != "Tam" for side in sides):
@@ -170,8 +188,13 @@ def _requested_dates(dates):
 def weekly_model(profile, dates, results, sample=False):
     """Evidence model for already-loaded weekly totals; no provider calls."""
     spans = _requested_dates(dates)
+    try:
+        weekly.periods(tuple(dates or ()))
+    except (ValueError, TypeError):
+        spans = (None, None)
+    profile = dict(profile) if isinstance(profile, Mapping) else {}
     sources = []
-    results = results if isinstance(results, dict) else {}
+    results = results if isinstance(results, Mapping) else {}
     for source in ("GA4", "GSC", "AdSense"):
         pair = results.get(source)
         if (not isinstance(pair, (tuple, list)) or len(pair) != 2
@@ -221,9 +244,10 @@ def page_model(statuses, dates, currency=None, sample=False, profile=None, rows=
             "returned_dates": None,
             "quality": quality,
             "timezone": None,
-            "currency": currency if source == "AdSense" and isinstance(currency, str) else None,
+            "currency": currency_code(currency) if source == "AdSense" else None,
             "measurement": ("no-rows" if "no-rows" in flags else
-                            "measured-zero" if rows and any(row.get("earnings") == 0 for row in rows) and source == "AdSense"
+                            "measured-zero" if rows and any(isinstance(row, Mapping) and
+                                weekly.metric(row.get("earnings")) == 0 for row in rows) and source == "AdSense"
                             else "missing-not-zero" if "unavailable" in flags else None),
         }
         if sample:
@@ -237,7 +261,7 @@ def page_model(statuses, dates, currency=None, sample=False, profile=None, rows=
             reasons.append(("template", "partial"))
         if "provider-warning" in flags:
             reasons.append(("template", "provider-warning"))
-        if source == "AdSense" and currency is None:
+        if source == "AdSense" and currency_code(currency) is None:
             reasons.append(("currency", "unknown"))
         if not sample and not reasons:
             reasons.append(("proof", "not-retained", "not-retained"))
@@ -277,7 +301,7 @@ def publisher_model(data, sample=False, profile=None):
                 "returned_dates": None,
                 "quality": "Uyarılı / doğrulanmadı" if incomplete else ("Eksik" if value is None else "Tam"),
                 "timezone": None,
-                "currency": currency if isinstance(currency, str) and len(currency) == 3 else None,
+                "currency": currency_code(currency),
                 "measurement": "measured-zero" if value == 0 and not isinstance(value, bool) else
                                "missing-not-zero" if value is None else None,
             })
@@ -330,21 +354,30 @@ def publisher_model(data, sample=False, profile=None):
 def query_model(url, dates, rows, counts, sample=False):
     """Evidence model for the loaded GSC query dialog (no extra fetch)."""
     spans = _requested_dates(dates)
-    counts = tuple(counts) if isinstance(counts, (tuple, list)) and len(counts) == 2 else (0, 0)
-    verified = bool(getattr(rows, "diagnosis_verified", False)) and not sample
-    truncated = any(isinstance(count, int) and count >= 5000 for count in counts)
-    quality = "Kapsam belirsiz" if not verified and not sample else ("Eksik" if truncated else "Tam")
+    counts = (tuple(counts) if isinstance(counts, (tuple, list)) and len(counts) == 2
+              and all(type(count) is int and count >= 0 for count in counts) else (None, None))
+    verified = bool(getattr(rows, "diagnosis_verified", False)) and not sample and all(spans)
+    truncated = any(type(count) is int and count >= 5000 for count in counts)
+    available_rows = bool(rows) and all(type(count) is int and count > 0 for count in counts)
+    comparable_rows = available_rows and any(
+        isinstance(row, (tuple, list)) and len(row) == 4 and isinstance(row[3], (tuple, list))
+        and row[3] and ai_brief._numeric(row[3][0], "signed-count") is not None for row in rows)
+    quality = "Kapsam belirsiz" if not verified and not sample else ("Eksik" if truncated or not comparable_rows else "Tam")
     side = {
         "proof": "verified" if verified else ("not-retained" if sample else "missing-provenance"),
         "returned_dates": None,
         "quality": quality,
         "timezone": "Pacific Time (PT)" if verified else None,
         "currency": None,
-        "measurement": "no-rows" if counts == (0, 0) else None,
     }
+    sides = [{**side, "bound_dates": span if verified else None,
+              "measurement": "no-rows" if count == 0 else "missing-not-zero" if count is None else None}
+             for count, span in zip(counts, spans)]
     reasons = []
     if not verified and not sample:
         reasons.append(("proof", side["proof"], side["proof"]))
+    if not comparable_rows:
+        reasons.append(("values",))
     if truncated:
         reasons.append(("template", "partial"))
     if sample:
@@ -354,11 +387,11 @@ def query_model(url, dates, rows, counts, sample=False):
         "requested_scope": REQUESTED_QUERY,
         "requested_prev_dates": spans[0] if spans else None,
         "requested_cur_dates": spans[1] if spans else None,
-        "prev": {**side, "proof": "not-applicable", "quality": None},
-        "cur": side,
+        "prev": sides[0],
+        "cur": sides[1],
         "comparison_available": not reasons, "reasons": reasons,
         "row_limit": "5000-requested",
-        "details": [f"{counts[0]} / {counts[1]}"] + (["5.000 satır sınırına ulaşıldı; sonuçlar eksik olabilir"]
+        "details": [" / ".join(str(count) if count is not None else "?" for count in counts)] + (["5.000 satır sınırına ulaşıldı; sonuçlar eksik olabilir"]
                                                        if truncated and not sample else []),
     }
     return {"kind": "query", "sample": bool(sample), "sources": [source],
@@ -382,6 +415,8 @@ def _side_text(tr, side, key, source=None):
         if side.get("quality") is None and side.get("proof") == "not-applicable":
             return tr("Önceki dönem yok")
         return _dates_text(side.get("returned_dates")) or tr("Bilinmiyor")
+    if key == "bound-dates":
+        return (_dates_text(side.get("bound_dates")) if side else None) or tr("Bilinmiyor")
     if key == "quality":
         if side is None or side.get("quality") is None:
             return tr("Uygulanamaz")
@@ -401,7 +436,9 @@ def _reason_text(tr, reason):
     if kind == "proof":
         return tr("Kapsam/tarih kanıtı doğrulanmadı") + ": " + _proof_label(tr, reason[1]) + " / " + _proof_label(tr, reason[2])
     if kind == "period":
-        return tr("Sağlayıcının döndürdüğü tarih istenen tarihle aynı değil")
+        return tr("Saklanan dönem kanıtı istenen tarihle aynı değil")
+    if kind == "values":
+        return tr("Geçerli karşılaştırılabilir değerler eksik veya tutarsız")
     if kind == "quality":
         return tr("Kalite Tam değil") + ": " + tr(str(reason[1])) + " / " + tr(str(reason[2]))
     if kind == "timezone":
@@ -437,6 +474,10 @@ def format_lines(model, tr):
         lines.append(tr("Sağlayıcının döndürdüğü tarihler") + ": " +
                      _side_text(tr, row.get("prev"), "dates") + " / " +
                      _side_text(tr, row.get("cur"), "dates"))
+        if model.get("kind") in ("weekly", "query"):
+            lines.append(tr("İstekle ilişkilendirilen dönem kanıtı") + ": " +
+                         _side_text(tr, row.get("prev"), "bound-dates") + " / " +
+                         _side_text(tr, row.get("cur"), "bound-dates"))
         lines.append(tr("Kalite") + ": " + _side_text(tr, row.get("prev"), "quality") + " / " +
                      _side_text(tr, row.get("cur"), "quality"))
         lines.append(tr("Saat dilimi") + ": " + _side_text(tr, row.get("prev"), "timezone") + " / " +
@@ -461,6 +502,10 @@ def format_lines(model, tr):
                 warnings.append(tr("Eksik/satır yok; sıfır varsayılmadı"))
             elif measurement == "no-rows":
                 warnings.append(tr("Satır dönmedi; sıfır varsayılmadı"))
+            elif measurement == "unverified-values":
+                warnings.append(tr("Değer var; kapsam veya dönem doğrulanmadı"))
+            elif measurement == "invalid-values":
+                warnings.append(tr("Değer var; geçerli ölçüm olarak yorumlanamaz"))
             quality = side.get("quality")
             if quality == "Uyarılı / doğrulanmadı":
                 warnings.append(tr("Eski/uyarılı değer doğrulanmadı; fark verilmez"))
@@ -500,6 +545,8 @@ def format_lines(model, tr):
         lines.append(tr("Teknik tarama tarihi ve kapsamı metrik döneminden bağımsızdır."))
     if "provenance-unknown" in notes:
         lines.append(tr("Yanıttan saklanmayan sağlayıcı tarih/saat dilimi bilgisi Bilinmiyor kalır; tahmin edilmez."))
+        if model.get("kind") in ("weekly", "query"):
+            lines.append(tr("GA4 ve GSC istek tarihleriyle ilişkilendirilen kanıt dönen tarih değildir; AdSense tam yanıt tarihleri ayrıca doğrulanır."))
     if "zero-not-missing" in notes:
         lines.append(tr("— / Bilinmiyor / satır yok sıfır değildir; 0 ölçülmüş gerçek sıfırdır."))
     return lines

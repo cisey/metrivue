@@ -182,6 +182,7 @@ class PageAnalysisTab(ttk.Frame):
         except ValueError as exc:
             self.status.set(str(exc))
             return
+        profile = dict(profile)
         access = resolve_resources(profile, self.app.props, self.app.sites, self.app.accts, self.app.ad_sites)
         self.reset()
         self.set_busy(True)
@@ -196,7 +197,7 @@ class PageAnalysisTab(ttk.Frame):
                     ("Eşlenmedi", "Google kaynağı erişilemiyor", "Alınamadı", "Sorgulanmadı"))
                 message = heading + " | " + " | ".join(f"{k}: {v}" for k, v in statuses.items())
                 self.messages.put(("data", rows, currency, message, (start.isoformat(), end.isoformat()), sc_prop, gsc_ok,
-                                   (profile["name"], str(start), str(end), dict(statuses))))
+                                   (profile["name"], str(start), str(end), dict(statuses), profile)))
             except Exception as exc:
                 self.messages.put(("error", f"Rapor alınamadı ({type(exc).__name__})."))
         threading.Thread(target=worker, daemon=True).start()
@@ -249,8 +250,8 @@ class PageAnalysisTab(ttk.Frame):
                 self.loaded_caption = status
                 self._scope_model = report_scope.page_model(
                     meta[3], self.loaded_period, currency=self.currency, sample=False,
-                    profile=self.app.active_profile(), rows=self.rows)
-                self.set_report_status(status, *meta)
+                    profile=meta[4] if len(meta) > 4 else None, rows=self.rows)
+                self.set_report_status(status, *meta[:4])
                 self.render()
             elif result[0] == "scan":
                 _, idx, record, text = result

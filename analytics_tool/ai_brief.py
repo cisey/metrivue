@@ -183,7 +183,7 @@ def _event_code(event, source):
     return "finding-detail-omitted"
 
 
-def _timeline(profile, dates, notes, events, sample):
+def _timeline(profile, dates, notes, events, sample, hide_money=False):
     counts = Counter()
     truncated = False
     for kind, entries in (("note", notes), ("event", events)):
@@ -214,7 +214,13 @@ def _timeline(profile, dates, notes, events, sample):
                     span = (item.get("period_start"), item.get("period_end"))
                     if span not in (tuple(dates[:2]), tuple(dates[2:])):
                         continue
-                    day = _day(span[1]); label, code = "recorded-threshold-alert", ALERT_CODES[source]
+                    code = ALERT_CODES[source]
+                    # Revenue threshold occurrence alone reveals a monetary
+                    # change crossed the user's threshold. Do not retain even
+                    # its date/count/category when the revenue is hidden.
+                    if hide_money and code == "adsense_earnings":
+                        continue
+                    day = _day(span[1]); label = "recorded-threshold-alert"
                 else:
                     continue
             if day and (dates[0] <= day <= dates[1] or dates[2] <= day <= dates[3]):
@@ -348,8 +354,8 @@ def build(profile, dates, results, *, sample=False, notes=(), events=(), change=
     lines.extend([pick("`unknown` eksik, doğrulanamayan veya tanımsız demektir; `0` ölçülmüş sıfırdır. Eski kapsamı doğrulanmamış değerler yalnız gözlemdir ve fark verilmez. Farklı para birimleri karşılaştırılmaz. Sayısal değerler ölçümlerin hassasiyetinde; hesaplanan kesirler 16 anlamlı basamağa yuvarlanabilir.",
                        "`unknown` means missing, unverified or undefined; `0` is a measured zero. Legacy unverified scope values are observations only; no deltas. Different currencies are not compared. Measured values retain precision; calculated fractions may round to 16 significant digits."), ""])
     if redact != "none" or relative_dates:
-        lines.extend([pick("`[redacted]` bilerek gizlenen değerdir; `unknown` veya `0` değildir. Gizleme tam anonimlik garantisi değildir; kalan toplamlar hâlâ hassas olabilir. Göreli tarihler tek bir dışa aktarma günü (D+0) çapasına göredir.",
-                           "`[redacted]` is intentionally omitted; it is not `unknown` or `0`. Redaction is not a guarantee of anonymity; remaining aggregates may still be sensitive. Relative dates share one export-day anchor (D+0)."), ""])
+        lines.extend([pick("`[redacted]` bilerek gizlenen değerdir; `unknown` veya `0` değildir. Gizleme tam anonimlik garantisi değildir; kalan toplamlar hâlâ hassas olabilir. Gelir gizliyse gelir eşiği uyarıları da çıkarılır. Göreli tarihler tek bir referans günü (D+0, varsayılan UTC dışa aktarma günü) çapasına göredir.",
+                           "`[redacted]` is intentionally omitted; it is not `unknown` or `0`. Redaction is not a guarantee of anonymity; remaining aggregates may still be sensitive. Revenue threshold alerts are omitted when revenue is hidden. Relative dates share one reference-day anchor (D+0, the UTC export day by default)."), ""])
     if change:
         _table(lines, ("event-field", "value"), (("event-day", rel(change.event.day)), ("date-basis", change.event.basis),
           ("event-category", "technical-event" if change.event.basis == "utc" else NOTE_CODES.get(change.event.category, "other") if isinstance(change.event.category,str) else "other"),
@@ -419,7 +425,7 @@ def build(profile, dates, results, *, sample=False, notes=(), events=(), change=
                    (("anonymous-selected-page (returned rows only; rounded display)", *selected_values),))
     lines.extend([pick("Ham URL/sorgu ve ayrıntılı sayfa listeleri dahil değildir. Seçili sayfa yalnız aynı doğrulanmış kapsam/dönem varsa, anonim tıklama gözlemi olarak yer alabilir.", "Raw URLs/queries and detailed page lists are excluded. A selected page may appear only as an anonymous click observation with verified matching scope/period."), ""])
     lines.extend(["## " + pick("Tarihli gözlemler (anonim)","Dated observations (anonymous)"), ""])
-    timeline,truncated=_timeline(profile,dates,notes,events,sample)
+    timeline,truncated=_timeline(profile,dates,notes,events,sample,hide_money=hide_money)
     timeline_rows = [(rel(day) if day != UNKNOWN else UNKNOWN, kind, code,
                       REDACTED if hide_amounts and count != UNKNOWN else count)
                      for day, kind, code, count in timeline] or [(UNKNOWN,"no-records-provided",UNKNOWN,UNKNOWN)]

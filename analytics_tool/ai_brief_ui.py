@@ -5,6 +5,8 @@ from tkinter import messagebox, ttk
 from . import ai_brief
 from .appearance import apply_palette, localize, translate
 
+PREVIEW_ERROR = "Önizleme oluşturulamadı; kaydetme devre dışı. Seçimi değiştirin veya iptal edin."
+
 NOTICE = ("Önizleme yalnız yerelde kaydedilir; hiçbir yapay zekâ API'sine veri gönderilmez. "
           "Gizleme tam anonimlik garantisi değildir; kalan toplamlar hassas olabilir. "
           "Kaydetmeden önce tam metni inceleyin.")
@@ -22,6 +24,7 @@ class AiBriefPreview(tk.Toplevel):
         self.on_saved = on_saved
         self.preview_text = text
         self.saved_path = None
+        self.preview_valid = True
         self._initializing = True
         self.title(tr("Yerel analiz dosyası önizlemesi"))
         width = min(980, max(560, self.winfo_screenwidth() - 60))
@@ -38,15 +41,17 @@ class AiBriefPreview(tk.Toplevel):
 
         controls = ttk.Frame(body)
         controls.pack(fill="x", pady=(0, 3))
-        ttk.Label(controls, text=tr("Gizleme")).pack(side="left", padx=(0, 6))
+        ttk.Label(controls, text="Gizleme").grid(row=0, column=0, sticky="w", padx=(0, 6))
         self.redact_var = tk.StringVar(self, value="money")
         self.redaction_buttons = []
-        for value, label in (("money", "Geliri gizle (varsayılan güvenli)"),
+        for index, (value, label) in enumerate((("money", "Geliri gizle (varsayılan güvenli)"),
                              ("amounts", "Tüm sayısal tutarları gizle"),
-                             ("none", "Tam dosya (gizleme yok)")):
+                             ("none", "Tam dosya (gizleme yok)"))):
             button = ttk.Radiobutton(controls, text=label, value=value, variable=self.redact_var,
                                      command=self.refresh_preview)
-            button.pack(side="left", padx=(0, 8))
+            button.grid(row=1 + index // 2, column=index % 2, sticky="w", padx=(0, 8))
+            if not callable(builder):
+                button.configure(state="disabled")
             self.redaction_buttons.append(button)
         date_row = ttk.Frame(body)
         date_row.pack(fill="x", pady=(0, 5))
@@ -54,7 +59,9 @@ class AiBriefPreview(tk.Toplevel):
         self.relative_check = ttk.Checkbutton(date_row, text="Göreli tarihler (mutlak tarih yok)",
                                               variable=self.relative_var, command=self.refresh_preview)
         self.relative_check.pack(side="left")
-        ttk.Label(body, text=tr("Önizleme (kaydedilecek tam metin)"),
+        if not callable(builder):
+            self.relative_check.configure(state="disabled")
+        ttk.Label(body, text="Önizleme (kaydedilecek tam metin)",
                   style="Muted.TLabel").pack(anchor="w", pady=(2, 2))
         frame = ttk.Frame(body)
         frame.pack(fill="both", expand=True)
@@ -100,6 +107,8 @@ class AiBriefPreview(tk.Toplevel):
 
     @property
     def preview_bytes(self):
+        if not self.preview_valid:
+            raise ValueError("invalid preview")
         return self.preview_text.encode("utf-8")
 
     def displayed_text(self):
@@ -108,13 +117,29 @@ class AiBriefPreview(tk.Toplevel):
     def refresh_preview(self):
         if not callable(self.builder):
             return
-        text = self.builder(self.redact_var.get(), bool(self.relative_var.get()))
+        # Fail closed before rebuilding: a failed redaction must never leave
+        # previously unredacted text savable under a newly selected safe option.
+        self.preview_valid = False
+        self.preview_text = None
+        self.save_button.configure(state="disabled")
+        self._show_text("")
+        try:
+            text = self.builder(self.redact_var.get(), bool(self.relative_var.get()))
+            if not isinstance(text, str) or not text:
+                raise ValueError("invalid preview")
+            self._show_text(text)
+        except Exception:
+            self._show_text(self.tr(PREVIEW_ERROR))
+            return
         self.preview_text = text
-        self._show_text(text)
+        self.preview_valid = True
+        self.save_button.configure(state="normal")
 
     def save(self):
         if self.saved_path is not None:
             return self.saved_path
+        if not self.preview_valid or self.displayed_text() != self.preview_text:
+            return None
         try:
             path = ai_brief.save(self.preview_text, self.sample)
         except OSError as exc:

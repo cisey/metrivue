@@ -16,3 +16,5 @@ Haftalık performans penceresindeki **Yapay zekâ analiz dosyası** düğmesi ar
 - Analiz rubriği: üç önemli gözlem, kaynak/tarih/sayı, güven düzeyi, alternatif hipotezler ve eksik kanıt; mevsimsellik, kapsam farkları ve zaman çakışması dikkate alınır. Nedensellik veya çözüm iddiası kurulmaz. Dosya kendi kendine analiz yapmaz, dış servise veri göndermez.
 
 English UI produces English instructions with the same stable evidence codes. The local file deliberately excludes raw identifiers and free text; it is not a guarantee that the remaining aggregates are non-sensitive.
+
+Bağımsız denetim: Gelir gizleme, gelir eşiği uyarısının tarihini, türünü ve sayısını da çıkarır. Önizleme seçili raporu sabitler; yeniden oluşturma hata verirse önceki metin temizlenir ve Kaydet (klavye kısayolu dahil) devre dışı kalır. Başarıyla yeniden oluşturulmuş salt okunur metinle dosya birebir aynıdır.

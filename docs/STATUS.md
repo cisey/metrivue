@@ -1,5 +1,15 @@
 # Durum / Status
 
+## 2026-12-27 — Bağımsız güvenlik / doğruluk kontrolü (pilot adayı)
+
+OpenCode / Evren DeepSeek V4.1 Flash yerel kapsam-önizleme paketi: \`787d2d173eb6ed49f69f9602bb594f66f028912d\`. Ayrı denetim dalında yeniden çalıştırılan tam set: 316 başarılı, 1 Windows symlink atlaması; SiteHealth 17/17. Ardından doğrulanan ve giderilen sorunlar:
+
+- GA4/GSC isteğe bağlı dönem kanıtı yanıt başlangıç/bitiş tarihleri değildir; ayrı satırda tutulur. Yalnız gerçek, doğrulanmış AdSense yanıt dönemi dönüş tarihi olarak gösterilir. Temsili veri yanıt sayılmaz.
+- Eksik/bozuk ölçüm, geçersiz para birimi, eşleşmeyen kapsam veya tarihler ve iki dönemde karşılaştırılabilir sorgu satırı yokluğu güvenilir karşılaştırma olarak sunulmaz. Ölçülmüş sıfır korunur.
+- Önizleme seçili rapor/olay bağlamını sabitler; gizleme yeniden oluşturulamazsa önceki metin temizlenir, Kaydet / Ctrl-S kapanır. Gelir gizleme gelir eşiği uyarısının tarih/tür/sayısını da çıkarır. Kaydedilen dosya önizleme baytlarıyla birebir eşleşir.
+- Sayfa analizi kapsamı yükleme anındaki profil eşlemesine bağlandı; dar pencere gizleme kontrolleri iki satırda, TR/EN statik etiketleri korunur.
+- Nihai çevrimdışı Windows doğrulaması: \`python -m unittest discover -s tests -v\` **320 başarılı + 1 atlama / 321** (symlink yetkisi yok); \`python -m unittest test_sitehealth -v\` **17/17**; \`tests.test_scope_preview\` + \`tests.test_ai_brief\` **22/22**. Gerçek Tk uygulama giriş noktası yerleşim testi 840×650 ve 1334×678, açık/koyu tema, altı ana bölüm başarılı. Testler gerçek Google hesabı, gerçek veri, Windows paket yayını veya canlı kullanıcı kabulü değildir.
+
 ## 2026-12-27 — Yerel kapsam/kalite paneli + AI brief gizleme önizlemesi (yerel dal)
 
 Dal: `opencode-scope-share-preview-20261227` (taban `d94b97c36a2976ff6c12097303a1926b0bd8b129`).

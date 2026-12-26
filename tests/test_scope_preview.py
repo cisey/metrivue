@@ -8,7 +8,7 @@ import tkinter as tk
 import unittest
 from unittest.mock import MagicMock, patch
 
-from analytics_tool import (ai_brief, alerts, change_comparison, goals, report_scope,
+from analytics_tool import (ai_brief, ai_brief_ui, alerts, change_comparison, goals, report_scope,
                             weekly, weekly_report)
 from analytics_tool.appearance import PALETTES, apply_palette, localize, translate
 from analytics_tool.google_api import GoogleClient
@@ -91,6 +91,17 @@ class ScopeContractTests(unittest.TestCase):
     def test_weekly_scope_evidence_separates_requested_and_returned(self):
         p = profile()
         model = report_scope.weekly_model(p, DATES, real_results())
+        by_source = {row["source"]: row for row in model["sources"]}
+        for source in ("GA4", "GSC"):
+            self.assertIsNone(by_source[source]["prev"]["returned_dates"])
+            self.assertIsNone(by_source[source]["cur"]["returned_dates"])
+            self.assertEqual(by_source[source]["prev"]["bound_dates"], DATES[:2])
+            self.assertEqual(by_source[source]["cur"]["bound_dates"], DATES[2:])
+        self.assertEqual(by_source["AdSense"]["prev"]["returned_dates"], DATES[:2])
+        self.assertEqual(by_source["AdSense"]["cur"]["returned_dates"], DATES[2:])
+        sample = report_scope.weekly_model({}, DATES, weekly.demo(DATES), sample=True)
+        self.assertTrue(all(side["returned_dates"] is None for row in sample["sources"]
+                            for side in (row["prev"], row["cur"])))
         for language in ("tr", "en"):
             tr = lambda text: translate(text, language)
             text = "\n".join(report_scope.format_lines(model, tr))
@@ -100,6 +111,8 @@ class ScopeContractTests(unittest.TestCase):
                 self.assertIn("account calendar", text)
                 self.assertIn("Requested dates: 2024-03-03 – 2024-03-09 / 2024-03-10 – 2024-03-16", text)
                 self.assertIn("Provider-returned dates: 2024-03-03 – 2024-03-09 / 2024-03-10 – 2024-03-16", text)
+                self.assertIn("Provider-returned dates: Unknown / Unknown", text)
+                self.assertIn("Retained request-bound period evidence: 2024-03-03 – 2024-03-09 / 2024-03-10 – 2024-03-16", text)
                 self.assertIn("Warnings: None", text)
                 self.assertIn("Comparison: Available", text)
                 self.assertIn("do not add or equate", text)
@@ -126,7 +139,8 @@ class ScopeContractTests(unittest.TestCase):
         bad["GSC"] = (a, replace(b, period=DATES[:2]))
         text = "\n".join(report_scope.format_lines(report_scope.weekly_model(p, DATES, bad), en))
         self.assertIn("Period mismatch", text)
-        self.assertIn("Provider-returned dates: 2024-03-03 – 2024-03-09 / 2024-03-03 – 2024-03-09", text)
+        self.assertIn("Provider-returned dates: Unknown / Unknown", text)
+        self.assertIn("Retained request-bound period evidence: 2024-03-03 – 2024-03-09 / 2024-03-03 – 2024-03-09", text)
 
         bad = real_results()
         a, b = bad["AdSense"]
@@ -166,6 +180,44 @@ class ScopeContractTests(unittest.TestCase):
                                                    lambda x: translate(x, "en")))
         self.assertIn("Missing/no rows; zero was not assumed", text)
         self.assertNotIn("Measured zero (0 is a real zero)", text)
+
+    def test_scope_never_verifies_invalid_or_empty_measurements(self):
+        p = profile()
+        for values in ((), (None, None, None), (True, "bad", -5), (0, None, 5)):
+            data = real_results()
+            a, b = data["GA4"]
+            data["GA4"] = (replace(a, values=values), b)
+            row = report_scope.weekly_model(p, DATES, data)["sources"][0]
+            self.assertFalse(row["comparison_available"], values)
+            self.assertIn(("values",), row["reasons"])
+        data = real_results()
+        a,b = data["GA4"]
+        data["GA4"] = (replace(a, values=(0, 0, 0)), b)
+        row = report_scope.weekly_model(p, DATES, data)["sources"][0]
+        self.assertTrue(row["comparison_available"])
+        self.assertEqual(row["prev"]["measurement"], "measured-zero")
+        self.assertFalse(report_scope.weekly_model({}, DATES, data)["sources"][0]["comparison_available"])
+        self.assertFalse(report_scope.weekly_model(p, ("bad",)*4, data)["sources"][0]["comparison_available"])
+        a, b = data["AdSense"]
+        data["AdSense"] = (a, replace(b, currency="1?X"))
+        self.assertFalse(report_scope.weekly_model(p, DATES, data)["sources"][2]["comparison_available"])
+
+    def test_query_empty_or_disjoint_rows_do_not_claim_comparison(self):
+        class Rows(list):
+            diagnosis_verified = True
+        models = [
+            report_scope.query_model("https://private.example", DATES, Rows(), (0, 0)),
+            report_scope.query_model("https://private.example", DATES, Rows([("old", (1,), (None,), (None,))]), (1, 1)),
+            report_scope.query_model("https://private.example", DATES, Rows(), (None, 1)),
+        ]
+        for model in models:
+            self.assertFalse(model["sources"][0]["comparison_available"])
+            self.assertIn(("values",), model["sources"][0]["reasons"])
+        rows = Rows([("same", (1,), (2,), (1,))])
+        source = report_scope.query_model("https://private.example", DATES, rows, (1, 1))["sources"][0]
+        self.assertTrue(source["comparison_available"])
+        self.assertEqual(source["prev"]["bound_dates"], DATES[:2])
+        self.assertIsNone(source["prev"]["returned_dates"])
 
     def test_detailed_page_publisher_query_models_are_local(self):
         p = profile()
@@ -277,6 +329,21 @@ class RedactionTests(unittest.TestCase):
                     self.assertIn("2024-03-03", money)
                     self.assertIn("2024-03-12", amounts)
 
+    def test_revenue_threshold_occurrence_is_not_exposed_by_redaction(self):
+        p = profile()
+        def event(source):
+            return {"kind": "Eşik uyarısı", "source": source,
+                    "target": alerts._resource_scope_id(p, alerts.LABEL_TO_SOURCE[source]),
+                    "period_start": DATES[2], "period_end": DATES[3]}
+        events = [event("AdSense · Tahmini gelir"), event("GA4 · Oturum")]
+        for language in ("tr", "en"):
+            for redact in ("none", "money", "amounts"):
+                text = ai_brief.build(p, DATES, real_results(), events=events,
+                                      language=language, redact=redact)
+                rows = [line for line in text.splitlines() if "recorded-threshold-alert" in line]
+                self.assertTrue(any("ga\\_sessions" in row for row in rows), redact)
+                self.assertEqual(any("adsense\\_earnings" in row for row in rows), redact == "none")
+
     def test_relative_dates_change_event_and_export_anchor(self):
         p = self.p
         event = change_comparison.Event(("note", "secret-id"), "2024-03-10", "user",
@@ -368,17 +435,52 @@ class ScopePreviewUiTests(unittest.TestCase):
                 apply_palette(preview, theme)
                 localize(preview, lang)
                 preview.update()
-                for button in (preview.save_button, preview.cancel_button):
+                for button in (preview.save_button, preview.cancel_button, *preview.redaction_buttons, preview.relative_check):
                     self.assertTrue(button.winfo_ismapped())
                     self.assertLessEqual(button.winfo_rootx() - preview.winfo_rootx() + button.winfo_width(),
                                          preview.winfo_width())
                 self.assertEqual(preview.redact_var.get(), "money")
                 self.assertIn("[redacted]", preview.preview_text)
                 self.assertEqual(preview.displayed_text(), preview.preview_text)
+        # A change in the parent after opening cannot change the preview snapshot.
+        initial = preview.preview_text
+        sample.change_plan = object()
+        preview.redaction_buttons[1].invoke()
+        self.assertTrue(preview.preview_valid)
+        self.assertIn("[redacted]", preview.preview_text)
+        self.assertNotIn("event-window", "\n".join(
+            line for line in preview.preview_text.splitlines() if line.startswith("| comparison |")))
+        self.assertNotEqual(initial, preview.preview_text)
         preview.cancel_button.invoke()
         app.client.assert_not_called()
         self.assertEqual(app.client.mock_calls, [])
         sample.destroy()
+
+    def test_preview_failure_cannot_save_stale_unredacted_bytes(self):
+        app, _ = self.make_app()
+        secret = "SENSITIVE-UNREDACTED-1234"
+        def builder(mode, relative):
+            if mode == "money":
+                raise ValueError("injected")
+            return secret if mode == "none" else "[redacted]"
+        preview = ai_brief_ui.AiBriefPreview(app, secret, False, app.tr, builder=builder)
+        preview.redact_var.set("none")
+        preview.refresh_preview()
+        self.assertTrue(preview.preview_valid)
+        self.assertEqual(preview.displayed_text(), secret)
+        with patch.object(ai_brief, "save") as save:
+            preview.redact_var.set("money")
+            preview.refresh_preview()
+            self.assertFalse(preview.preview_valid)
+            self.assertNotIn(secret, preview.displayed_text())
+            self.assertEqual(str(preview.save_button["state"]), "disabled")
+            self.assertIsNone(preview.save())
+            save.assert_not_called()
+            preview.redact_var.set("amounts")
+            preview.refresh_preview()
+            self.assertTrue(preview.preview_valid)
+            self.assertEqual(preview.displayed_text(), "[redacted]")
+        preview.cancel()
 
     def test_detailed_scope_buttons_use_loaded_local_data(self):
         app, p = self.make_app()

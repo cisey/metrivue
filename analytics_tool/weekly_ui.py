@@ -1,4 +1,5 @@
 """On-demand comparison and local profile annotations."""
+from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
 import queue
@@ -721,6 +722,10 @@ class WeeklyWindow(tk.Toplevel):
 
     def export_ai_brief(self):
         """Export only the selected, already-loaded report; no provider calls."""
+        existing = getattr(self, "ai_brief_preview", None)
+        if existing is not None and existing.winfo_exists():
+            existing.lift()
+            return existing
         if not self.sample and not self.sync_profile():
             return
         dates = self.dates_text()
@@ -744,12 +749,23 @@ class WeeklyWindow(tk.Toplevel):
                 return
             profile, notes, events = dict(self.profile), list(self.records.values()), list(self.event_records)
             saved_goals = dict(self.goal_records)
+        sample = self.sample
+        change_plan = self.change_plan
+        # Fixed report context for the lifetime of this preview. A later
+        # parent selection or change-window toggle must not change its data.
+        dates = tuple(dates)
+        results = {key: tuple(pair) if isinstance(pair, (tuple, list)) else pair
+                   for key, pair in results.items()}
+        notes = tuple(tuple(note) if isinstance(note, (tuple, list)) else note for note in notes)
+        events = tuple(dict(event) if isinstance(event, Mapping) else event for event in events)
+        saved_goals = {key: dict(value) if isinstance(value, Mapping) else value
+                       for key, value in saved_goals.items()}
         selected_page = search_change.selected_page(getattr(self.app, "traffic_tab", None),
-                                                    profile, dates, sample=self.sample)
+                                                    profile, dates, sample=sample)
 
         def builder(redact="money", relative_dates=False):
-            return ai_brief.build(profile, dates, results, sample=self.sample,
-                                  notes=notes, events=events, change=self.change_plan,
+            return ai_brief.build(profile, dates, results, sample=sample,
+                                  notes=notes, events=events, change=change_plan,
                                   saved_goals=saved_goals, selected_page=selected_page,
                                   language=getattr(self.app, "ui_preferences", {}).get("language", "tr"),
                                   redact=redact, relative_dates=relative_dates)
@@ -766,7 +782,7 @@ class WeeklyWindow(tk.Toplevel):
             self.set_status(PERIOD_ERROR)
             return
         self.ai_brief_preview = ai_brief_ui.AiBriefPreview(
-            self, initial, self.sample, self.tr, builder=builder, on_saved=saved)
+            self, initial, sample, self.tr, builder=builder, on_saved=saved)
         return self.ai_brief_preview
 
     def reload_events(self, sync_rules=True):
