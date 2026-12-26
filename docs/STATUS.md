@@ -196,6 +196,57 @@ dil tespiti veya dış URL doğrulaması olmadan yeni yerel kanıt alanları ekl
   tam suite bu pakette tekrar çalıştırılmadı. `baslat.bat`/`kur.bat` CRLF
   farkları commit edilmedi.
 
+## 2026-12-26 — Paket 8: Haftalık performans raporunu yerelde güvenli dışa aktarım
+
+Dal: `opencode-day-report` (taban: HEAD `3b9b2ae`). Mevcut genel `exporters.py`
+CSV/Markdown çıktıları ve haftalık hesaplama/API akışı değiştirilmedi; yeni ağ,
+API, bağımlılık, kullanıcı verisi veya Rust kullanılmadı.
+
+- `analytics_tool/weekly_report.py`: yüklenmiş haftalık karşılaştırmadan yerel
+  Markdown + CSV çifti üretir. Profil, kaynak/kapsam kimliği, iki tarih dönemi,
+  kalite (Tam/Eksik/Sorgu hatası/Eşleşme yok/Kapsam belirsiz/Uyarılı), eksik
+  (`—`) ile gerçek sıfır (`0`) ayrımı, AdSense para birimi/farklı para birimi
+  notu, `*` doğrulanmamış işareti ve mevcut dönem notları ile kapsamı doğrulanmış
+  eşik/teknik olaylar aktarılır. Eşik olaylarında özel kaynak kimlikleri tabloda
+  gösterilmez.
+- Temsili çıktı `TEMSİLİ` başlığı, `TEMSİLİ veri` etiketi ve `TEMSILI_` dosya ön
+  ekiyle gerçek veriden ayrılır; temsili mod gerçek veritabanına dokunmaz.
+  Tarih veya profil kapsamı değiştiğinde eski `last_results` temizlendiği için
+  stale veri dışa aktarılmaz; yüklü veri yoksa veya dönemler uyuşmuyorsa işlem
+  reddedilir.
+- Güvenlik: CSV hücrelerinde formül başlangıçları (`=`, `+`, `-`, `@`, sekme,
+  satır sonu) kaçışlanır (güvenli sayısal değerler korunur); Markdown hücrelerinde
+  HTML kaçışı, Markdown özel karakterleri, parantez/köşeli parantez ve otomatik
+  bağlantıyı kıran `://` kaçışı uygulanır. Çıktılar `x` moduyla benzersiz
+  `metrivue_haftalik_*` adıyla yazılır, üzerine yazılmaz, hata halinde kısmi
+  dosyalar geri kaldırılır. UTF-8 BOM'lu `;` ayraçlı CSV mevcut dışa aktarım
+  biçimiyle uyumludur.
+- `analytics_tool/weekly_ui.py`: yalnız küçük bir `Haftalık raporu kaydet`
+  düğmesi/`export_report` hook'u eklendi; onay ve bilgi pencereleri kullanılır,
+  kayıttan sonra rapor kütüphanesi yenilenir. `overview_ui.py` rapor kütüphanesi
+  artık `.csv` dosyalarını da listeler (`.md`/`.html` korunur).
+  `tools/build_pilot.py` izin listesine `weekly_report.py` eklendi; TR/EN
+  etiketleri `appearance.py` sözlüğüne eklendi.
+- **P6 olası çakışma notu:** P6 da `weekly.py`/`weekly_ui.py` üzerinde çalışırsa
+  çakışma yüzeyi yalnız `weekly_ui.py` içindeki import, üst bilgi satırındaki
+  düğme/`export_report` eklemeleri ve `appearance.py` sonundaki yeni EN
+  anahtarlarıdır; çekirdek haftalık karşılaştırma mantığı (`weekly.py`) ve
+  `WeeklyWindow` tablo/olay/not akışı değiştirilmedi.
+- Doğrulama (yalnız hedefli sentetik testler; tam paket çalıştırılmadı):
+  - `python -m unittest tests.test_weekly_report -v`: **7/7 OK** (gerçek/temsili
+    ayrımı, kalite/eksik/gerçek sıfır/para birimi, not/olay kapsamı, CSV formül
+    ve Markdown HTML/link enjeksiyonu, benzersiz çıktı, TR/EN, stale guard ve
+    rapor kütüphanesi `.csv` uyumu).
+  - `WeeklyWindow` gerçek Tk yerleşimi aynı testte **1334x678** ve **840x650**,
+    açık/koyu tema, TR/EN için düğme sınırı ve 13 metrik satırıyla doğrulandı.
+  - Mevcut `tests.test_weekly`: 13/14 geçti; `NotesTests.test_edit_delete_and_transfer`
+    bu değişiklikle ilgisiz Windows geçici klasör silme kilidi (`WinError 32`)
+    nedeniyle hata verdi.
+- Bilinen sınırlar: gerçek Windows masaüstü etkileşimi, gerçek Google hesabıyla
+  uçtan uca dışa aktarım ve Excel'de açma kullanıcı kabulü bu ortamda
+  **yapılmadı**; rapor içeriği yalnız yüklenmiş/temsili veriyle sınırlıdır.
+  Paylaşılan dosyalar özel trafik/gelir bilgisi içerebilir.
+
 ## 2026-12-25 — Paket 4: Ücretsiz yerel toplu SEO denetimi
 
 ### PR #7 bağımsız denetim düzeltmeleri (P1–P4)
