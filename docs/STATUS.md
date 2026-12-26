@@ -1,5 +1,85 @@
 # Durum / Status
 
+## 2026-12-26 — Paket 5–9 entegrasyonu (yalnız yeni yerel dal)
+
+Dal: `opencode-integration-5-9-merge` (taban: `opencode-integration-5-9` @
+`1349e0c699e4cdd209da14246ebcf7c0ed59cbc7`, Paket 9/PR12 head'i). Kayıtlı
+public kaynak `D:\Github\metrivue-opencode-report`, `origin`
+`https://github.com/cisey/metrivue.git` üzerinden dört dal ayrı ayrı fetch
+edildi ve gerçek SHA'ları doğrulandı; ardından yalnız bu yeni yerel dalda
+sırayla `merge --no-ff` yapıldı. Push, PR, pilot/main/eski dal, release veya
+EXE üretimi yapılmadı; gerçek Google/site taraması, kullanıcı profili, kimlik
+bilgisi, Rust veya bağımlılık yükleme kullanılmadı. `baslat.bat`/`kur.bat`
+CRLF farklarına dokunulmadı ve stage edilmedi.
+
+- **Getirilen ve doğrulanan SHA'lar (her biri HEAD'in atası, `merge-base
+  --is-ancestor` = 0):**
+  - `1349e0c699e4cdd209da14246ebcf7c0ed59cbc7` — Paket 9/PR12 head (taban).
+  - `43061d79dc2dc8a1cc0d1d7a7c787397caa1ac98` — PR8 `opencode-night-url-list`
+    (Paket 5: URL listesi/duraklatma); merge `96f07ba`.
+  - `18d63550c36b2ef7a2d174c5a5da252b4ec3f31b` — PR9 `opencode-night-kpi`
+    (Paket 6: KPI hedefleri/tarih işaretleri); merge `dac5e70`.
+  - `8521e90fff4f5d3260b8117f8e3d870fb91d1554` — PR10
+    `opencode-night-language` (Paket 7: dil/viewport); merge `bf2dca1`.
+  - `ea531551a1d545a540c90d9e19fd1530f16e6534` — PR11 `opencode-day-report`
+    (Paket 8: haftalık CSV+MD rapor); merge `632c11e`.
+  - Dört dal da `3b9b2ae` tabanından gelir; birleştirme sonu (doküman
+    güncellemesi öncesi) `632c11e`.
+- **Çakışmalar ve anlamlı çözümler (ours/theirs toptan seçilmedi):**
+  - `docs/STATUS.md` (4 merge): tüm paket bölümleri korunarak P9, P5, P6,
+    P7, P8 sırasıyla birleştirildi; hiçbir test/kanıt bölümü atılmadı.
+  - `analytics_tool/appearance.py`: P5 URL listesi/durum çeviri blokları ile
+    P6 KPI/işaret sayaç blokları ve P8 haftalık rapor EN anahtarları birlikte
+    korundu; sözlük virgülü düzeltildi.
+  - `analytics_tool/technical_ui.py`: `bulk_seo, language_audit, url_list`
+    importları birleştirildi; P4 toplu SEO, P5 liste/duraklatma ve P7
+    dil/viewport UI akışları aynı sekmede korundu.
+  - `analytics_tool/weekly_ui.py`: `alerts, goals, weekly, weekly_report` ve
+    `markers` importları birleştirildi; P6 KPI/tarih işaretleri ve P11 dışa
+    aktarım düğmesi aynı pencerede, `resize` hem durum hem işaret etiketini
+    saracak şekilde korundu.
+  - `tools/build_pilot.py`: izin listesi tüm yeni modülleri içerecek şekilde
+    birleştirildi (`goals.py`, `markers.py`, `language_audit.py`,
+    `url_list.py`, `weekly_report.py`).
+  - `docs/ROADMAP.md`: PR8 notu korunarak P5–P8 entegrasyon durumu güncellendi.
+- **Korunan özellikler:** KPI hedefleri + haftalık güvenli CSV/Markdown
+  raporu, TR/EN ve viewport/hreflang statik kanıtı, URL toplu liste
+  içe aktarma/duraklat/devam/iptal, Windows SQLite bağlantı kapatma ve Tk
+  `update()` düzeltmeleri, `TrackingPage` `<template>/<title>/<textarea>`
+  kapanış regresyonu, temsili/gerçek veri ayrımı, TR/EN UI ve ZIP manifest
+  güvenliği.
+- **Doğrulama (Windows, Python 3.11.9, tek görev):**
+  - `python -B -m unittest test_sitehealth -v`: **17/17 OK**.
+  - `python -B -m unittest discover -s tests -v`: **246 OK + 1 atlama**
+    (toplam 247 test; symlink ortamı yok). P9 tabanındaki 208 testin üzerine 39 yeni test:
+    `test_url_list` 13, `test_goals_markers` 13, `test_language_audit` 6,
+    `test_weekly_report` 7. ZIP manifest/güvenlik testi
+    (`test_appearance.test_package_manifest_and_no_private_files`) bu pakette
+    geçti: deterministik ZIP, SHA256SUMS, özel dosya yokluğu, izole içe aktarma.
+  - `tools/check_pilot_layout.py` bu depoda yok; mevcut komut biçimi
+    `.github/workflows/windows-portable.yml` içinden doğrulandı:
+    `python -c "from analytics_tool.app import App; from metrivue import
+    check_pilot_layout; app=App(); check_pilot_layout(app); app.destroy()"`.
+    `1334x678` ve `840x650`, açık/koyu tema, Genel Bakış açık/kapalı ve tüm
+    sekmeler (traffic, pages, technical, income, tracking, metrics):
+    **LAYOUT_OK**.
+- **Değişen dosyalar (`1349e0c..632c11e`, 21 dosya):** `README.md`,
+  `analytics_tool/appearance.py`, `analytics_tool/bulk_seo.py`,
+  `analytics_tool/goals.py` (yeni), `analytics_tool/language_audit.py`
+  (yeni), `analytics_tool/markers.py` (yeni), `analytics_tool/overview_ui.py`,
+  `analytics_tool/technical.py`, `analytics_tool/technical_ui.py`,
+  `analytics_tool/tracking.py`, `analytics_tool/url_list.py` (yeni),
+  `analytics_tool/weekly_report.py` (yeni), `analytics_tool/weekly_ui.py`,
+  `docs/ROADMAP.md`, `docs/STATUS.md`, `tests/test_bulk_seo.py`,
+  `tests/test_goals_markers.py` (yeni), `tests/test_language_audit.py` (yeni),
+  `tests/test_url_list.py` (yeni), `tests/test_weekly_report.py` (yeni),
+  `tools/build_pilot.py`.
+- **Kalan sınırlar:** gerçek Google hesabı/API, canlı site taraması, gerçek
+  Windows görsel kullanıcı kabulü ve Excel doğrulaması yapılmadı; entegrasyon
+  yalnız sentetik çevrimdışı testlerle doğrulandı. Bu bölümün eklendiği
+  doküman commit'i aynı yeni yerel dalın son commit'idir; nihai SHA raporda
+  ayrıca bildirilir.
+
 ## 2026-12-26 — Paket 9: Windows pilot regresyonları
 
 Dal: `opencode-day-regression` (taban: `3b9b2ae`). Gerçek Windows ortamında
