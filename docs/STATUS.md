@@ -1,5 +1,17 @@
 # Durum / Status
 
+## 2026-12-26 - PR #13: tarama sonucu ve KPI dil değişimi
+
+- Gerçek istek reddi tespit edildiğinde teknik tarama kısmi gösterilir.
+  Bağlantı ve robots.txt yönlendirmelerinde bütçe kesintisi, kırık bağlantı
+  veya tamamlanmış tarama olarak sayılmaz; açık iptal ayrı gösterilir.
+- Haftalık KPI düzenleyicisi çeviri metni yerine sabit metrik sırasını kullanır.
+  Açık pencerenin dili değiştiğinde hedef değeri ve yönü korunur; kaydetme ve
+  silme seçili metriğe uygulanır.
+- Windows: SiteHealth 17/17, Metrivue 253 başarılı ve 1 symlink atlaması
+  (254 test). Gerçek Tk penceresi ile geçici SQLite kullanıldı; canlı Google
+  hesabı, yayın ve paketleme yapılmadı.
+
 ## 2026-12-26 — PR #13 denetim düzeltmeleri: CSV sayısal hücre ve RCDATA kanıtı
 
 Dal: `opencode-integration-5-9-merge` @

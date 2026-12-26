@@ -384,8 +384,10 @@ class Crawl:
         self.transport = transport
         self.on_request = on_request
         self.calls = 0
+        self.budget_limited = False
         self.cache = {}
         self.robots = {}
+        self._robots_interruptions = {}
         self.sitemap_evidence = None
 
     def wait_if_paused(self):
@@ -415,6 +417,7 @@ class Crawl:
         if url in self.cache:
             return self.cache[url]
         if self.calls >= self.budget:
+            self.budget_limited = True
             return None, {}, b"", "İstek sınırı"
         if self.calls and not self._delay_wait():
             return None, {}, b"", "İptal"
@@ -440,7 +443,11 @@ class Crawl:
                 return None, {}, b"", chain, "Yönlendirme döngüsü"
             visited.add(url)
             if respect_robots and not self.allowed(url):
-                return None, {}, b"", chain, "robots.txt engeli veya okunamadı"
+                parsed = urlsplit(url)
+                origin = parsed.scheme + "://" + parsed.netloc
+                return None, {}, b"", chain, self._robots_interruptions.get(
+                    origin, "robots.txt engeli veya okunamadı",
+                )
             status, headers, body, error = self.raw(url)
             chain.append((url, status))
             if error or status not in REDIRECTS:
@@ -456,6 +463,8 @@ class Crawl:
         origin = p.scheme + "://" + p.netloc
         if origin not in self.robots:
             status, _, body, _, error = self.follow(origin + "/robots.txt", False)
+            if error in ("İptal", "İstek sınırı"):
+                self._robots_interruptions[origin] = error
             parser = None
             if not error and status in (200, 404, 410):
                 parser = RobotFileParser()
@@ -688,6 +697,8 @@ class Crawl:
                                     for target in [scoped(self.base, resolve(link_base, a["href"]))] if target)
             for target in targets if check_links else ():
                 if self.stop.is_set() or self.calls >= self.budget and target not in self.cache:
+                    if not self.stop.is_set():
+                        self.budget_limited = True
                     links.append((target, None, "İptal/istek sınırı"))
                     continue
                 code, _, _, path, reason = self.follow(target)

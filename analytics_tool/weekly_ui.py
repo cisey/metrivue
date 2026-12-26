@@ -9,6 +9,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from . import alerts, goals, weekly, weekly_report
+from .appearance import translate
 from .markers import build_markers, format_marker
 from .site_profiles import FIELDS
 from .tracking import CATEGORIES, identity
@@ -206,6 +207,7 @@ class WeeklyWindow(tk.Toplevel):
             values=[self.tr(label) for label in self.goal_labels], width=18,
         )
         self.goal_metric_box.pack(side="left", padx=(3, 6))
+        self.goal_metric_box._mv_relocalize = self.relabel_goal_metrics
         self.goal_direction_box = ttk.Combobox(
             goal_bar, textvariable=self.goal_direction, state=ledger_state,
             values=("≥", "≤"), width=3,
@@ -666,9 +668,16 @@ class WeeklyWindow(tk.Toplevel):
         return True
 
     def selected_goal_metric(self):
-        values = [self.tr(label) for label in self.goal_labels]
-        current = self.goal_metric.get()
-        return goals.SPECS[values.index(current)][0] if current in values else goals.SPECS[0][0]
+        index = self.goal_metric_box.current()
+        return goals.SPECS[index][0] if 0 <= index < len(goals.SPECS) else None
+
+    def relabel_goal_metrics(self, language):
+        index = self.goal_metric_box.current()
+        values = tuple(translate(label, language) for label in self.goal_labels)
+        if tuple(self.goal_metric_box.cget("values")) != values:
+            self.goal_metric_box.configure(values=values)
+            if index >= 0:
+                self.goal_metric_box.current(index)
 
     def current_adsense_currency(self):
         pair = (self.last_results or {}).get("AdSense")
@@ -685,6 +694,8 @@ class WeeklyWindow(tk.Toplevel):
 
     def load_goal_editor(self):
         metric = self.selected_goal_metric()
+        if metric is None:
+            return
         spec = goals.BY_KEY[metric]
         saved = self.goal_records.get(metric)
         if saved:
@@ -706,14 +717,16 @@ class WeeklyWindow(tk.Toplevel):
         metric = selection[0]
         if metric not in goals.BY_KEY:
             return
-        label = self.tr(goals.BY_KEY[metric][3])
-        self.goal_metric.set(label)
+        index = next(index for index, spec in enumerate(goals.SPECS) if spec[0] == metric)
+        self.goal_metric_box.current(index)
         self.load_goal_editor()
 
     def save_goal(self):
         if self.sample or not self.sync_profile() or not self.db:
             return
         metric = self.selected_goal_metric()
+        if metric is None:
+            return
         spec = goals.BY_KEY[metric]
         direction = "at_least" if self.goal_direction.get() == "≥" else "at_most"
         currency = ""
@@ -747,6 +760,8 @@ class WeeklyWindow(tk.Toplevel):
         if self.sample or not self.sync_profile() or not self.db:
             return
         metric = self.selected_goal_metric()
+        if metric is None:
+            return
         try:
             self.db.save_kpi_goal(self.profile, metric, "", None, "")
         except (ValueError, OSError, sqlite3.Error):
