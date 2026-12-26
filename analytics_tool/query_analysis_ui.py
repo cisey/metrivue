@@ -4,6 +4,7 @@ from tkinter import ttk
 
 from .appearance import apply_palette, localize
 from .layout import wrapped_label
+from . import report_scope
 from .query_analysis import NOTICE, values
 from . import search_change
 from .traffic_loss import GOOGLE_LIMIT
@@ -70,6 +71,9 @@ def show_queries(app, url, dates, rows, counts, sample=False):
         tree.selection_set("0")
         tree.focus("0")
     show_diagnosis()
+    dialog.scope_panel = report_scope.ScopePanel(
+        frame, report_scope.query_model(url, dates, rows, counts, sample=sample), tr=app.tr, height=3)
+    dialog.scope_panel.pack(fill="x", pady=(2, 2))
     ttk.Button(frame, text="Kapat", command=dialog.destroy).pack(anchor="e", pady=(6, 0))
     apply_palette(dialog, app.ui_preferences["theme"])
     localize(dialog, app.ui_preferences["language"])

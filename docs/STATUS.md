@@ -1,5 +1,47 @@
 # Durum / Status
 
+## 2026-12-27 — Yerel kapsam/kalite paneli + AI brief gizleme önizlemesi (yerel dal)
+
+Dal: `opencode-scope-share-preview-20261227` (taban `d94b97c36a2976ff6c12097303a1926b0bd8b129`).
+Yalnız yerel kaynak/test/doküman; push, PR, merge, deploy, Rust, yeni bağımlılık, ücretli servis veya
+yeni Google/API çağrısı yoktur. Sağlayıcı katmanı ve 13 metrik/rapor/CLI tanımı değiştirilmedi.
+
+- **Kapsam / kalite / tutarlılık paneli (`analytics_tool/report_scope.py`):** Haftalık pencerede
+  **Kapsam / kalite** alt sekmesi; Sayfa analizi, AdSense merkezi ve sorgu ayrıntısında yerel
+  `Kapsam / kalite` düğmesi/paneli. GA4 (mülk · tüm trafik · mülk saat dilimi), GSC
+  (mülk · web · final · byProperty · Pasifik Time) ve AdSense (site · hesap takvimi ·
+  ACCOUNT_TIME_ZONE adı dönmez · yanıttan para birimi) için istenen tarihler ile sağlayıcıdan
+  gelen/doğrulanan tarih kanıtı ayrıdır; yerel profil eşlemesi yalnız yereldir. Eksik
+  provenance/metadata `Bilinmiyor` kalır; `0` ölçülmüş sıfır, `—`/satır yok sıfır değildir.
+  Kapsam/dönem/saat dilimi/para birimi/kısmi uyuşmazlığında karşılaştırma nedeniyle birlikte
+  kullanılamaz gösterilir; farklı kaynak toplamları eklenmez/eşitlenmez. Eski doğrulanmamış
+  kayıtlar doğrulanmamış kalır; haftalık toplamlarda satır sınırı kanıtı saklanmadığı belirtilir,
+  ayrıntılı raporlarda 5.000 istek sınırı ve durum/uyarı kanıtı gösterilir. Yeni ağ çağrısı yok.
+- **AI brief yerel önizleme (`analytics_tool/ai_brief_ui.py`, `ai_brief.py`):** Haftalık
+  `Yapay zekâ analiz dosyası` artık `askyesno` yerine kaydırılabilir salt okunur önizleme açar.
+  Önizleme metni **Kaydet** ile yazılan baytların aynısıdır; kaydetme yeniden hesaplama yapmaz.
+  **İptal**/kapatma/Escape dosya, pano veya ağ yazmaz. Varsayılan güvenli **geliri gizle** modu
+  gelir/RPM, AdSense faktör/katkı/fark/yüzde ve para birimi KPI hedef/güncel/durumunu
+  `[redacted]` yapar; **tüm sayısal tutarları gizle** modu mutlak metrik/faktör/KPI/seçili sayfa
+  ve zaman çizelgesi sayılarını da kaldırır, gelir dışı yalnız güvenli eğilim etiketi bırakır.
+  **Göreli tarihler** dönem/olay/zaman çizelgesi/dışa aktarma tarihlerini tek `D+0` çapasına
+  çevirir; mutlak tarih kalmaz. `[redacted]` bilinmiyor/sıfırdan ayrıdır; `metrivue-ai-brief/v1`
+  ve varsayılan `build()` uyumluluğu korunur. Yerel dosya yine de hassas toplamlar içerebilir;
+  tam anonimlik garantisi yoktur. TR/EN, açık/koyu tema, 840×650 ve 1334×678 ölçüleri, klavye
+  odağı ve yerel `build()` parametreleri (`redact="none"|"money"|"amounts"`, `relative_dates`)
+  korunur.
+- **Dokümanlar:** Yeni sınırlar `docs/SCOPE_QUALITY.md` ve `docs/AI_BRIEF.md` içinde; paket
+  izin listesine iki yeni modül ve doküman eklendi. `baslat.bat`/`kur.bat` CRLF yalnız-Git
+  farklarına dokunulmadı/stage edilmedi.
+- **Doğrulama (Windows, sentetik/çevrimdışı):** `python -m unittest discover -s tests -v`:
+  **316 başarılı + 1 atlama (317 test, OK)**; `python -m unittest test_sitehealth -v`: **17/17 OK**;
+  hedefli `tests.test_scope_preview` + `tests.test_ai_brief`: **18/18 OK**. Yeni panel/önizleme
+  regresyonları yanlış kapsam/para birimi/dönem/eksik provenance, sıfır-unknown ayrımı, tüm
+  gizleme modları iki dilde, göreli tarihler, anonimlik sızıntı kontrolleri, önizleme=saklanan
+  bayt, iptal/Escape yazmama ve gerçek Tk giriş noktası ölçü/tema/dil kontrollerini kapsar.
+  `git diff --check` temiz. Gerçek Google hesabı, canlı veri, resmi panel mutabakatı ve fiziksel
+  Windows görsel kullanıcı kabulü yapılmadı; bu bir yayın/pilot kabulü değildir.
+
 ## Windows rapor sözleşmeleri — 307687d tabanlı denetim dalı
 
 - AdSense toplamında eşleşmeyen tarih, çelişkili toplam ve sıfır eşleşme

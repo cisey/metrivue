@@ -24,6 +24,8 @@ SHARE_NOTICE = ("Analiz dosyası yalnız yerelde kaydedilecek; yapay zekâya gö
 MAX_TIMELINE_INPUT = 10000
 MAX_TIMELINE_ROWS = 60
 UNKNOWN = "unknown"
+REDACTED = "[redacted]"
+REDACTIONS = ("none", "money", "amounts")
 QUALITY = {"Tam": "complete", "Eksik": "incomplete", "Uyarılı / doğrulanmadı": "warning-unverified",
            "Kapsam belirsiz": "scope-uncertain", "Eşleşme yok": "unmapped", "Sorgu hatası": "query-error"}
 METRICS = {
@@ -158,7 +160,8 @@ def _safe_values(source, total, proof):
 
 def _table(lines, headings, rows):
     def row(values):
-        return "| " + " | ".join(weekly_report.md_cell(v) for v in values) + " |"
+        return "| " + " | ".join(
+            weekly_report.md_cell(v).replace("\\[redacted\\]", REDACTED) for v in values) + " |"
     lines.extend([row(headings), "| " + " | ".join("---" for _ in headings) + " |"])
     lines.extend(row(values) for values in rows)
     lines.append("")
@@ -225,7 +228,7 @@ def _analysis_status(status, module):
             module.SCOPE: "scope-or-currency-unverified", module.INVALID: "inconsistent-values", module.ZERO: "undefined-denominator-zero"}.get(status, UNKNOWN)
 
 
-def _factors(lines, result, source):
+def _factors(lines, result, source, redact="none"):
     if source == "AdSense":
         names = ("page-views", "ad-impressions-per-page", "ad-impression-rpm")
         old, new = result.previous, result.current
@@ -233,17 +236,58 @@ def _factors(lines, result, source):
         names = ("impressions", "ctr-percent")
         old = (result.old[1], result.old[2] * 100 if result.old[2] is not None else None) if result.old else ()
         new = (result.new[1], result.new[2] * 100 if result.new[2] is not None else None) if result.new else ()
-    rows = [(name, _number(old[i] if old else None), _number(new[i] if new else None),
-             _number(result.contributions[i] if result.contributions else None)) for i,name in enumerate(names)]
-    rows.append(("total-delta", UNKNOWN, UNKNOWN, _number(result.delta)))
+    hide = redact == "amounts" or (redact == "money" and source == "AdSense")
+    rows = [(name, REDACTED if hide else _number(old[i] if old else None),
+             REDACTED if hide else _number(new[i] if new else None),
+             REDACTED if hide else _number(result.contributions[i] if result.contributions else None))
+            for i, name in enumerate(names)]
+    rows.append(("total-delta", REDACTED if hide else UNKNOWN, REDACTED if hide else UNKNOWN,
+                 REDACTED if hide else _number(result.delta)))
     _table(lines, ("factor", "previous", "current", "contribution"), rows)
 
 
+def _relative_day(anchor, text):
+    day = _day(text)
+    if day is None:
+        return UNKNOWN
+    return f"D{(date.fromisoformat(day) - anchor).days:+d}"
+
+
 def build(profile, dates, results, *, sample=False, notes=(), events=(), change=None, saved_goals=None,
-          selected_page=None, language="tr"):
+          selected_page=None, language="tr", redact="none", relative_dates=False, relative_anchor=None,
+          redaction=None, hide_revenue=None, hide_amounts=None):
     """Produce a bounded shareable Markdown report; raw identifiers never serialized."""
     if not isinstance(profile, Mapping) or not isinstance(results, Mapping) or not isinstance(dates, (list, tuple)):
         raise ValueError("invalid snapshot")
+    if hide_amounts:
+        redact = "amounts"
+    elif hide_revenue and redact in ("none", None, False):
+        redact = "money"
+    if redaction is not None:
+        redact = redaction
+    if redact is True:
+        redact = "money"
+    if redact is False or redact is None:
+        redact = "none"
+    if redact == "revenue":
+        redact = "money"
+    if redact not in REDACTIONS:
+        raise ValueError("invalid redaction mode")
+    created = datetime.now(timezone.utc)
+    anchor = created.date()
+    if relative_anchor is not None:
+        try:
+            raw = relative_anchor
+            anchor = raw.date() if isinstance(raw, datetime) else date.fromisoformat(raw) if isinstance(raw, str) else raw
+            if not isinstance(anchor, date):
+                raise ValueError
+        except (TypeError, ValueError):
+            raise ValueError("invalid relative anchor") from None
+    hide_money = redact in ("money", "amounts")
+    hide_amounts = redact == "amounts"
+    rel = lambda value: _relative_day(anchor, value) if relative_dates else value
+    rel_range = lambda first, last: (_relative_day(anchor, first) + " .. " + _relative_day(anchor, last)
+                                     if relative_dates else first + " .. " + last)
     dates = tuple(dates)
     spans = weekly.periods(dates)
     if not sample and not profile:
@@ -276,17 +320,38 @@ def build(profile, dates, results, *, sample=False, notes=(), events=(), change=
              pick("4. Her bulgu için güven düzeyi ve eksik kanıtı belirt. Önce doğrulanacak en fazla 3 somut kontrol öner; mevcut olmayan sayfa/sorgu/demografik veri üretme. Üstten sınırlı satırlar site toplamı değildir; eksik satır sıfır değildir.",
                   "4. Give confidence and missing evidence for each finding. Propose at most three concrete verification steps; do not invent absent page/query/demographic data. Top-limited rows are not site totals; an absent row is not zero."), "",
              pick("Cevap biçimi: Kısa özet | Kanıt tablosu (gözlem / hipotez / güven / eksik kanıt) | Öncelikli doğrulama adımları. Yalnız aşağıdaki veriyi kullan.",
-                  "Output format: short summary | evidence table (observation / hypothesis / confidence / missing evidence) | prioritized validation steps. Use only the evidence below."), "",
+                  "Output format: short summary | evidence table (observation / hypothesis / confidence / missing evidence) | prioritized validation steps. Use only the evidence below."),
+             *([pick("Gizleme: gelirle ilgili değerler [redacted] ile kaldırıldı; bunları tahmin etme veya yeniden hesaplama. [redacted] bilinmiyor veya sıfır değildir.",
+                     "Redaction: revenue-related values are omitted as [redacted]; do not infer or recompute them. [redacted] is not unknown or zero.")] if redact == "money" else
+               [pick("Gizleme: mutlak sayısal değerler [redacted] ile kaldırıldı; yalnız güvenli eğilim etiketlerini kullan, sayı uydurma. [redacted] bilinmiyor veya sıfır değildir.",
+                     "Redaction: absolute numeric values are omitted as [redacted]; use only safe trend labels and do not invent numbers. [redacted] is not unknown or zero.")] if redact == "amounts" else
+               []), "",
              "## " + pick("Kanıt — kapsam ve tarihler", "Evidence — scope and dates"), ""]
-    _table(lines, ("field", "value"), (("data-kind", "synthetic-sample" if sample else "real-selected-report"),
-        ("profile", "anonymous-selected-profile"), ("previous-inclusive", dates[0] + " .. " + dates[1]),
-        ("current-inclusive", dates[2] + " .. " + dates[3]), ("days-per-period", str((spans[0][1]-spans[0][0]).days+1)),
-        ("date-cutoff", "UTC today minus 4 days"), ("export-created-UTC", datetime.now(timezone.utc).isoformat(timespec="seconds")),
-        ("provider-fetch-time", UNKNOWN), ("comparison", "event-window" if change else "selected-equal-periods")))
+    evidence_rows = [("data-kind", "synthetic-sample" if sample else "real-selected-report"),
+        ("profile", "anonymous-selected-profile"),
+        ("previous-inclusive", rel_range(dates[0], dates[1])),
+        ("current-inclusive", rel_range(dates[2], dates[3])),
+        ("days-per-period", str((spans[0][1]-spans[0][0]).days+1)),
+        ("date-cutoff", "UTC today minus 4 days")]
+    if redact != "none":
+        evidence_rows.append(("redaction-mode", redact))
+    if relative_dates:
+        export_offset = (created.date() - anchor).days
+        evidence_rows.extend((("relative-dates", "yes"),
+                              ("relative-date-anchor", "reference-day (UTC) = D+0"),
+                              ("export-created-UTC", f"D{export_offset:+d} {created.strftime('%H:%M:%S')} UTC")))
+    else:
+        evidence_rows.append(("export-created-UTC", created.isoformat(timespec="seconds")))
+    evidence_rows.extend((("provider-fetch-time", UNKNOWN),
+                          ("comparison", "event-window" if change else "selected-equal-periods")))
+    _table(lines, ("field", "value"), evidence_rows)
     lines.extend([pick("`unknown` eksik, doğrulanamayan veya tanımsız demektir; `0` ölçülmüş sıfırdır. Eski kapsamı doğrulanmamış değerler yalnız gözlemdir ve fark verilmez. Farklı para birimleri karşılaştırılmaz. Sayısal değerler ölçümlerin hassasiyetinde; hesaplanan kesirler 16 anlamlı basamağa yuvarlanabilir.",
                        "`unknown` means missing, unverified or undefined; `0` is a measured zero. Legacy unverified scope values are observations only; no deltas. Different currencies are not compared. Measured values retain precision; calculated fractions may round to 16 significant digits."), ""])
+    if redact != "none" or relative_dates:
+        lines.extend([pick("`[redacted]` bilerek gizlenen değerdir; `unknown` veya `0` değildir. Gizleme tam anonimlik garantisi değildir; kalan toplamlar hâlâ hassas olabilir. Göreli tarihler tek bir dışa aktarma günü (D+0) çapasına göredir.",
+                           "`[redacted]` is intentionally omitted; it is not `unknown` or `0`. Redaction is not a guarantee of anonymity; remaining aggregates may still be sensitive. Relative dates share one export-day anchor (D+0)."), ""])
     if change:
-        _table(lines, ("event-field", "value"), (("event-day", change.event.day), ("date-basis", change.event.basis),
+        _table(lines, ("event-field", "value"), (("event-day", rel(change.event.day)), ("date-basis", change.event.basis),
           ("event-category", "technical-event" if change.event.basis == "utc" else NOTE_CODES.get(change.event.category, "other") if isinstance(change.event.category,str) else "other"),
           ("excluded-event-day", "yes"), ("post-event-buffer-days", str(change.buffer)), ("event-window-days", str(change.days))))
         lines.extend([pick("Olay günü hariç, bekleme sonraki döneme eklenir. Kaynak takvimleri dönüştürülmez; kullanıcı tarihi/UTC günü aynı takvim günü olarak yorumlanır. Olay metni çıkarıldı.",
@@ -311,10 +376,23 @@ def build(profile, dates, results, *, sample=False, notes=(), events=(), change=
             a,b=vals[0][i],vals[1][i]
             delta = Fraction(b)-Fraction(a) if comparable and a is not None and b is not None else None
             relative = delta*100/Fraction(a) if delta is not None and a > 0 else None
-            metric_rows.append((key,unit,_number(a),_number(b),_number(delta),_number(relative)))
+            money_metric = source == "AdSense" and unit in ("currency", "currency-per-1000-page-views")
+            if hide_amounts:
+                if money_metric:
+                    trend = REDACTED
+                elif comparable and a is not None and b is not None:
+                    trend = pick("artış", "increase") if b > a else pick("azalış", "decrease") if b < a else pick("değişmedi", "unchanged")
+                else:
+                    trend = UNKNOWN
+                metric_rows.append((key,unit,REDACTED,REDACTED,REDACTED,trend))
+            elif hide_money and money_metric:
+                metric_rows.append((key,unit,REDACTED,REDACTED,REDACTED,REDACTED))
+            else:
+                metric_rows.append((key,unit,_number(a),_number(b),_number(delta),_number(relative)))
     _table(lines,("source","requested-scope","previous-proof","current-proof","previous-quality","current-quality","previous-timezone","current-timezone","previous-currency","current-currency","comparable-source"),source_rows)
     lines.extend(["## " + pick("Metrik toplamları", "Metric totals"), ""])
-    _table(lines,("metric-id","unit","previous","current","absolute-delta","relative-delta-percent"),metric_rows)
+    _table(lines,("metric-id","unit","previous","current","absolute-delta",
+                  "relative-trend" if hide_amounts else "relative-delta-percent"),metric_rows)
     # Derivations reuse existing strict provenance checks. Only special windows use their stricter projection.
     diagnosis_results=reports
     try:
@@ -327,19 +405,25 @@ def build(profile, dates, results, *, sample=False, notes=(), events=(), change=
         sc=search_change.Analysis(search_change.INVALID)
     lines.extend(["## AdSense " + pick("matematiksel katkı", "mathematical contribution"), "", "Status: " + _analysis_status(rev.status,revenue_change) + " | Currency: " + _currency(rev.currency), "",
                   pick("Gelir = sayfa gösterimi × reklam gösterimi/sayfa × reklam gösterimi RPM / 1000. Shapley, tüm sıralamaları eşit ağırlıklandırır; neden değildir.","Earnings = page views × ad impressions/page × ad-impression RPM / 1000. Shapley weights all orderings equally; not causal."), ""])
-    _factors(lines,rev,"AdSense")
+    _factors(lines,rev,"AdSense",redact)
     lines.extend(["## GSC " + pick("matematiksel katkı", "mathematical contribution"), "", "Status: " + _analysis_status(sc.status,search_change), "",
                   pick("Tıklama = gösterim × CTR. Simetrik katkı; ortalama sıra katkı değil gözlemdir.", "Clicks = impressions × CTR. Symmetric attribution; average position is observational, not a contribution."), ""])
-    _factors(lines,sc,"GSC")
+    _factors(lines,sc,"GSC",redact)
     if not sample and isinstance(selected_page,(tuple,list)) and len(selected_page)==4:
         old,new = (_numeric(v,"count") for v in selected_page[1:3])
         delta = _numeric(selected_page[3],"signed-count")
         if old is not None and new is not None and delta is not None and delta == delta.to_integral_value():
-            _table(lines,("context","previous-clicks","current-clicks","delta"),(("anonymous-selected-page (returned rows only; rounded display)",_number(old),_number(new),_number(delta)),))
+            selected_values = ((REDACTED, REDACTED, REDACTED) if hide_amounts
+                               else (_number(old), _number(new), _number(delta)))
+            _table(lines,("context","previous-clicks","current-clicks","delta"),
+                   (("anonymous-selected-page (returned rows only; rounded display)", *selected_values),))
     lines.extend([pick("Ham URL/sorgu ve ayrıntılı sayfa listeleri dahil değildir. Seçili sayfa yalnız aynı doğrulanmış kapsam/dönem varsa, anonim tıklama gözlemi olarak yer alabilir.", "Raw URLs/queries and detailed page lists are excluded. A selected page may appear only as an anonymous click observation with verified matching scope/period."), ""])
     lines.extend(["## " + pick("Tarihli gözlemler (anonim)","Dated observations (anonymous)"), ""])
     timeline,truncated=_timeline(profile,dates,notes,events,sample)
-    _table(lines,("day","kind","category","observed-count"),timeline or [(UNKNOWN,"no-records-provided",UNKNOWN,UNKNOWN)])
+    timeline_rows = [(rel(day) if day != UNKNOWN else UNKNOWN, kind, code,
+                      REDACTED if hide_amounts and count != UNKNOWN else count)
+                     for day, kind, code, count in timeline] or [(UNKNOWN,"no-records-provided",UNKNOWN,UNKNOWN)]
+    _table(lines,("day","kind","category","observed-count"),timeline_rows)
     lines.extend([pick("Kayıt yok, tarama yapılmış veya sorun yok demek değildir. Kullanıcı notunun yalnız tarih/kategorisi; teknik olayın yalnız sınıflandırılmış türü ve güvenli bilinen bulgu kodu dahil edilir. Teknik günler UTC; notlar kullanıcı günüdür. Kayıtlı eşik uyarısı önceki bir veri yüklemesine ait olabilir; güncel toplamlarla yeniden doğrulanmalıdır.","No record supplied does not mean a scan occurred or no issue exists. Notes include only date/category; technical events include only classified kind and safe known finding codes. Technical dates are UTC; note days are user dates. Recorded alerts may refer to an earlier load; verify against the current totals."), "Timeline limited: " + ("yes" if truncated else "no"), ""])
     lines.extend(["## KPI " + pick("hedefleri", "targets"), ""])
     goal_rows=[]
@@ -351,7 +435,14 @@ def build(profile, dates, results, *, sample=False, notes=(), events=(), change=
             kind=goals.BY_KEY[key][4];unit="currency" if kind=="currency" else kind
             reached=row.get("reached")
             status="reached" if reached is True else "not-reached" if reached is False else GOAL_STATUS.get(row.get("status"),UNKNOWN)
-            goal_rows.append((key,row.get("direction") if row.get("direction") in goals.DIRECTIONS else UNKNOWN,_number(_numeric(row.get("target"),unit)),_number(_numeric(row.get("current"),unit)),_currency(row.get("currency")) if kind=="currency" else "not-applicable",status))
+            target=_number(_numeric(row.get("target"),unit))
+            current=_number(_numeric(row.get("current"),unit))
+            currency_cell=_currency(row.get("currency")) if kind=="currency" else "not-applicable"
+            if hide_amounts:
+                target = current = status = REDACTED
+            elif hide_money and kind == "currency":
+                target = current = status = REDACTED
+            goal_rows.append((key,row.get("direction") if row.get("direction") in goals.DIRECTIONS else UNKNOWN,target,current,currency_cell,status))
     _table(lines,("metric","direction","target","current","currency","status"),goal_rows or [(UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,"not-included-for-event-window" if change else "no-targets-provided")])
     lines.extend(["## " + pick("Paylaşım ve eksik kanıt sınırı", "Sharing and missing evidence"), "",
                   pick("Profil adı, alan adı, ham URL (sorgu ve fragment dahil), kaynak/hesap kimlikleri, serbest not/uyarı/teknik metni, e-posta, kimlik bilgileri, token ve yerel dosya yolları dışarı alınmaz. Sadece allowlist sayıları, sabit kodlar, geçerli tarih/para birimi/saat dilimi çıkarılır. Teknik gözlem arşivinin tümü, HTML içerik farkları, sayfa/sorgu ayrıntıları ve harici olaylar bu dosyanın kapsamı değildir. Dosya yeni veri çekmez, mevcut gözlemlerin güncel olduğunu garanti etmez. Paylaşım tamamen kullanıcıya aittir.",

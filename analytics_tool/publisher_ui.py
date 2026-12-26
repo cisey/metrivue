@@ -5,7 +5,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk
 
-from . import report_display as view
+from . import report_display as view, report_scope
 from .layout import wrapped_label, notice_button, set_indeterminate
 from .page_analysis import period
 from .publisher import collect, demo, NOTICE, validate_closed_period
@@ -18,6 +18,8 @@ class PublisherTab(ttk.Frame):
         self.app = app
         self.data = None
         self.sample = False
+        self._scope_model = None
+        self.scope_dialog = None
         self.messages = queue.Queue()
         today = date.today()
         self.start = tk.StringVar(value=(today - timedelta(days=10)).isoformat())
@@ -35,6 +37,8 @@ class PublisherTab(ttk.Frame):
         self.demo_button = ttk.Button(bar, text="Temsili örnek", command=self.example)
         self.demo_button.pack(side="left")
         notice_button(bar, NOTICE, tr=lambda text: view.label(text, self.status.language)).pack(side="right")
+        self.scope_button = ttk.Button(bar, text="Kapsam / kalite", command=self.show_scope)
+        self.scope_button.pack(side="right", padx=(0, 4))
         wrapped_label(self, textvariable=self.summary, font=("Segoe UI", 11, "bold")).pack(fill="x", pady=2)
         wrapped_label(self, textvariable=self.status).pack(fill="x", pady=2)
         self.progress = ttk.Progressbar(self, mode="determinate", value=0)
@@ -87,8 +91,16 @@ class PublisherTab(ttk.Frame):
         frame.columnconfigure(0, weight=1)
         return tree
 
+    def show_scope(self):
+        if self._scope_model is None:
+            return None
+        self.scope_dialog = report_scope.open_scope_dialog(
+            self.app, self._scope_model, parent=self)
+        return self.scope_dialog
+
     def reset(self):
         self.data = None
+        self._scope_model = None
         self._result_status = None
         self.sample = False
         for tree in (self.policy, self.breakdown):
@@ -100,6 +112,8 @@ class PublisherTab(ttk.Frame):
         self.reset()
         self.data = data
         self.sample = sample
+        self._scope_model = report_scope.publisher_model(
+            data, sample=sample, profile=self.app.active_profile())
         self.summary.set(data["comparison"])
         self._result_status = data["caption"] + "\nPolitika sorgusu UTC: " + data["fetched"] + "\n" + \
                               " | ".join(f"{k}: {v}" for k, v in data["statuses"].items())

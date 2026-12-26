@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from .config import OUT
-from . import report_display as view
+from . import report_display as view, report_scope
 from .layout import wrapped_label, notice_button, result_split, set_indeterminate
 from .index_inspection_ui import open_inspection
 from .page_analysis import collect, demo, period, row_values, NOTICE
@@ -29,6 +29,8 @@ class PageAnalysisTab(ttk.Frame):
         self.loaded_period = None
         self.loaded_sc_property = None
         self.loaded_gsc_ok = False
+        self._scope_model = None
+        self.scope_dialog = None
         self.messages = queue.Queue()
         today = date.today()
         self.start = tk.StringVar(value=(today - timedelta(days=10)).isoformat())
@@ -54,6 +56,8 @@ class PageAnalysisTab(ttk.Frame):
         self.progress = ttk.Progressbar(self, mode="determinate", value=0)
         self.progress.pack(fill="x", pady=(0, 3))
         notice_button(inspect_controls, NOTICE, tr=lambda text: view.label(text, self.status.language)).pack(side="right")
+        self.scope_button = ttk.Button(inspect_controls, text="Kapsam / kalite", command=self.show_scope)
+        self.scope_button.pack(side="right", padx=(0, 4))
         wrapped_label(self, textvariable=self.status).pack(fill="x", anchor="w", pady=2)
         frame, details = result_split(self)
         cols = ("url", "clicks", "impressions", "ctr", "position", "views", "revenue", "http", "scanned")
@@ -119,6 +123,7 @@ class PageAnalysisTab(ttk.Frame):
         self.loaded_period = None
         self.loaded_sc_property = None
         self.loaded_gsc_ok = False
+        self._scope_model = None
         self._report_status = None
         self.tree.delete(*self.tree.get_children())
         self.scan_button.config(state="disabled")
@@ -147,11 +152,21 @@ class PageAnalysisTab(ttk.Frame):
             self.scan_button.config(state="disabled")
             self.index_button.config(state="disabled")
 
+    def show_scope(self):
+        if self._scope_model is None:
+            return None
+        self.scope_dialog = report_scope.open_scope_dialog(
+            self.app, self._scope_model, parent=self)
+        return self.scope_dialog
+
     def example(self):
         if self.app.busy or self.busy:
             return
         self.rows, statuses, self.currency = demo()
         self.sample = True
+        self._scope_model = report_scope.page_model(
+            statuses, ("2026-11-08", "2026-11-14"), currency=self.currency,
+            sample=True, profile=None, rows=self.rows)
         self.status.set("TEMSİLİ · 2026-11-08 – 2026-11-14 · Google ve canlı tarama yok.")
         self.render()
 
@@ -232,6 +247,9 @@ class PageAnalysisTab(ttk.Frame):
             if result[0] == "data":
                 _, self.rows, self.currency, status, self.loaded_period, self.loaded_sc_property, self.loaded_gsc_ok, meta = result
                 self.loaded_caption = status
+                self._scope_model = report_scope.page_model(
+                    meta[3], self.loaded_period, currency=self.currency, sample=False,
+                    profile=self.app.active_profile(), rows=self.rows)
                 self.set_report_status(status, *meta)
                 self.render()
             elif result[0] == "scan":

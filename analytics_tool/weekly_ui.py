@@ -9,7 +9,7 @@ from types import MappingProxyType
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from . import ai_brief, alerts, change_comparison, goals, revenue_change, search_change, weekly, weekly_report
+from . import ai_brief, ai_brief_ui, alerts, change_comparison, goals, report_scope, revenue_change, search_change, weekly, weekly_report
 from .appearance import translate, localize
 from .markers import build_markers, format_marker
 from .site_profiles import FIELDS
@@ -72,6 +72,9 @@ class WeeklyWindow(tk.Toplevel):
         self.change_results = None
         self.change_results_dates = None
         self._display_results = None
+        self._scope_model = None
+        self._scope_results = None
+        self._scope_dates = None
         self._status_key = ""
         self._alert_status_key = ""
         self._goal_status_key = ""
@@ -163,6 +166,12 @@ class WeeklyWindow(tk.Toplevel):
         self._search_dates = None
         self.show_search()
         self.bottom_tabs.bind("<<NotebookTabChanged>>", lambda _: self.show_search(), add="+")
+        scope_tab = ttk.Frame(self.bottom_tabs, padding=4)
+        self.scope_tab = scope_tab
+        self.bottom_tabs.add(scope_tab, text="Kapsam / kalite")
+        self.scope_panel = report_scope.ScopePanel(scope_tab, None, tr=self.tr, height=4)
+        self.scope_panel.pack(fill="both", expand=True)
+        self.show_scope()
         revenue_tab = ttk.Frame(self.bottom_tabs, padding=4)
         self.bottom_tabs.add(revenue_tab, text=revenue_change.LABEL)
         self.revenue_status = tk.StringVar(self)
@@ -360,6 +369,20 @@ class WeeklyWindow(tk.Toplevel):
         self.show_markers()
         self.show_revenue()
         self.show_search()
+        self.show_scope()
+
+    def show_scope(self, results=None, dates=None):
+        if results is not None:
+            self._scope_results = results
+            self._scope_dates = tuple(dates) if dates is not None else self.dates_text()
+        if self._scope_results is not None:
+            profile = {} if self.sample else self.profile
+            self._scope_model = report_scope.weekly_model(
+                profile, self._scope_dates or self.dates_text(), self._scope_results, sample=self.sample)
+        elif self._scope_model is None:
+            self._scope_model = {"kind": "weekly", "sample": self.sample, "sources": [], "notes": []}
+        if hasattr(self, "scope_panel"):
+            self.scope_panel.set_model(self._scope_model, tr=self.tr)
 
     def refresh_change_options(self):
         if not hasattr(self,"change_box"):
@@ -493,6 +516,9 @@ class WeeklyWindow(tk.Toplevel):
         self.change_results = None
         self.change_results_dates = None
         self._display_results = None
+        self._scope_model = None
+        self._scope_results = None
+        self._scope_dates = None
         self.goal_results = []
         self.metrics.delete(*self.metrics.get_children())
         self._revenue = revenue_change.Analysis(revenue_change.PENDING)
@@ -506,6 +532,7 @@ class WeeklyWindow(tk.Toplevel):
         self.show_events()
         self.show_goals()
         self.show_markers()
+        self.show_scope()
         self.show_change_status()
 
     def load(self):
@@ -617,6 +644,7 @@ class WeeklyWindow(tk.Toplevel):
                                                  sample=self.sample)
         self.show_revenue()
         self.render_metrics(results)
+        self.show_scope(results, dates or self.dates_text())
         if change_mode:
             # Experiment results never enter normal KPI/alert caches.
             self.change_results=results
@@ -716,27 +744,30 @@ class WeeklyWindow(tk.Toplevel):
                 return
             profile, notes, events = dict(self.profile), list(self.records.values()), list(self.event_records)
             saved_goals = dict(self.goal_records)
-        try:
-            text = ai_brief.build(profile, dates, results, sample=self.sample,
+        selected_page = search_change.selected_page(getattr(self.app, "traffic_tab", None),
+                                                    profile, dates, sample=self.sample)
+
+        def builder(redact="money", relative_dates=False):
+            return ai_brief.build(profile, dates, results, sample=self.sample,
                                   notes=notes, events=events, change=self.change_plan,
-                                  saved_goals=saved_goals,
-                                  selected_page=search_change.selected_page(getattr(self.app, "traffic_tab", None),
-                                                                            profile, dates, sample=self.sample),
-                                  language=getattr(self.app, "ui_preferences", {}).get("language", "tr"))
+                                  saved_goals=saved_goals, selected_page=selected_page,
+                                  language=getattr(self.app, "ui_preferences", {}).get("language", "tr"),
+                                  redact=redact, relative_dates=relative_dates)
+
+        def saved(path):
+            refresh = getattr(getattr(self.app, "overview_tab", None), "refresh_library", None)
+            if callable(refresh):
+                refresh()
+            self.set_status("Kaydedildi: " + path.name)
+
+        try:
+            initial = builder("money", False)
         except (ValueError, TypeError, ArithmeticError):
             self.set_status(PERIOD_ERROR)
             return
-        if not messagebox.askyesno(self.tr("Yerel rapor"), self.tr(ai_brief.SHARE_NOTICE), parent=self):
-            return
-        try:
-            path = ai_brief.save(text, self.sample)
-        except OSError as exc:
-            messagebox.showerror(self.title(), self.tr("Rapor kaydedilemedi") + ": " + str(exc), parent=self)
-            return
-        refresh = getattr(getattr(self.app, "overview_tab", None), "refresh_library", None)
-        if callable(refresh):
-            refresh()
-        messagebox.showinfo(self.title(), self.tr("Kaydedildi: ") + path.name, parent=self)
+        self.ai_brief_preview = ai_brief_ui.AiBriefPreview(
+            self, initial, self.sample, self.tr, builder=builder, on_saved=saved)
+        return self.ai_brief_preview
 
     def reload_events(self, sync_rules=True):
         if self.sample or not self.db or not self.profile:
