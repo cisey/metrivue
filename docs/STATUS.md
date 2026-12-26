@@ -1,5 +1,29 @@
 # Durum / Status
 
+## 2026-12-26 — İngilizce arayüz, paket 1: Genel Bakış ve Haftalık
+
+- Genel Bakış'ta sabit/dinamik başlıklar, filtre seçenekleri, öncelikler,
+  temsili eylemlerin kanıtları/önerileri, dönem ve kaynak etiketleri,
+  grafik metrikleri ve sayaçları EN/TR olarak yeniden gösterilir.
+  Filtre ve kaynak/eylem seçimi sabit kimliklerle korunur; İngilizce
+  veya Türkçe kanıt metni aranabilir. Gerçek profil isimleri ve URL'ler
+  olduğu gibi kalır. Dar görünümde ilk üç sütun daha az yer kaplar.
+- Haftalık pencerede yüklü ölçümler, kalite, tarihler, not kategorileri,
+  olay/işaret başlıkları, KPI durumu yeniden gösterilir. Açık not/KPI
+  taslağı, seçim ve sayısal değerler korunur. Dil/tema geçişi Google
+  isteği, SQLite yazımı veya yeni uyarı değerlendirmesi başlatmaz.
+- Elle site seçimi üst menüde çevrilir; aynı adlı gerçek profil
+  yanlışlıkla seçilmez. Kaynak verisi, dışa aktarım ve hesaplamalar aynı.
+- Bu paket bütün uygulamanın tam İngilizce çevirisi değildir: canlı site
+  ve API kanıtları, kullanıcı notları, teknik detay/rapor metinleri özgün
+  dilinde kalabilir. Temsili Genel Bakış ve Haftalık görselleri Windows
+  Tk üzerinde sentetik verilerle kontrol edildi.
+- Windows kaynak doğrulaması: SiteHealth 17/17, Metrivue 258 başarılı
+  ve 1 Windows symlink atlaması (259); yeni dil regresyonları 4/4.
+  24 panel yerleşimi ve 4 Genel Bakış karşılaştırması (1334×678,
+  840×650, açık/koyu) başarılı. Canlı hesap, ücretli servis, EXE yayını
+  ve ana dal birleştirmesi yapılmadı.
+
 ## 2026-12-26 - PR #13: Excel haftalık CSV ondalık biçimi
 
 - Yalnız haftalık CSV metrik hücreleri Windows kullanıcısının ondalık

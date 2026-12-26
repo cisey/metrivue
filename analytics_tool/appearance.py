@@ -527,6 +527,34 @@ EN = {
 }
 
 
+EN.update({
+    'Yüksek': 'High',
+    'İncele': 'Review',
+    'Fırsat / kontrol': 'Opportunity / check',
+    'GSC CTR fırsatı': 'GSC CTR opportunity',
+    'Analiz sorusu panoya kopyalandı. Raporu paylaşmadan önce özel bilgileri kontrol edin.': 'Analysis prompt copied. Review private information before sharing the report.',
+    'Bu filtrede eylem yok; kaynak durumlarını kontrol edin.': 'No actions match this filter; check source status.',
+    'Kaynak sekmesine geçmek için gerçek bir eylem seçin.': 'Select a real action to go to its source.',
+    'İki dosya yerelde kaydedilecek. Trafik, gelir ve URL bilgilerini paylaşmadan önce kontrol edin. Devam edilsin mi?': 'Two files will be saved locally. Review traffic, revenue and URLs before sharing. Continue?',
+    'Kaynakta temsili veri açık; gerçek sonuçları yeniden yükleyin.': 'The source displays sample data; reload real results.',
+    'URL güncel kaynak tablosunda yok; kaynak dönemini kontrol edin.': 'The URL is not in the current source table; check the source period.',
+    'Yerel rapor kütüphanesi okunamadı.': 'Could not read the local report library.',
+    'Klasör açılamadı': 'Could not open folder',
+    'Teknik bulgular kesin neden değildir.': 'Technical findings do not prove the cause.',
+    'Önerilen adım': 'Suggested action',
+    'Kaynak / dönem': 'Source / period',
+    'Kaynak metinleri özgün dilinde kalabilir.': 'Source evidence may remain in its original language.',
+    'yüksek': 'high',
+    'inceleme': 'review',
+    'fırsat/kontrol': 'opportunity/check',
+    'eylem': 'actions',
+    'seçili dönem': 'selected period',
+    'önceki dönem': 'previous period',
+    'İlk 300 ekranda, tümü raporda.': 'First 300 shown; all are in the report.',
+    '(Manuel seçim)': '(Manual selection)',
+})
+
+
 def translate(text, language):
     if language != "en":
         return text
