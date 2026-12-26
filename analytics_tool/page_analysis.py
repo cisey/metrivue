@@ -8,7 +8,7 @@ import sqlite3
 from urllib.parse import urlsplit
 
 from SiteHealth import validate_http_url
-from .formatting import format_position, google_api_error_reason
+from .formatting import adsense_period_matches, currency_code, format_position, google_api_error_reason
 from .traffic_loss import property_contains
 
 LIMIT = 5000
@@ -191,7 +191,14 @@ def collect(client, profile, access, start, end, history_path):
             reportingTimeZone="ACCOUNT_TIME_ZONE").execute()
         result = r.get("rows", [])
         headers = r.get("headers", [])
-        currency = next((h.get("currencyCode") for h in headers if h.get("name") == "ESTIMATED_EARNINGS"), None)
+        if result and not adsense_period_matches(r, start, end):
+            return [], "AdSense dönemi doğrulanamadı"
+        if result and headers and [h.get("name") for h in headers] != ["PAGE_URL", "ESTIMATED_EARNINGS"]:
+            return [], "AdSense sütunları doğrulanamadı"
+        if result and int(r.get("totalMatchedRows", len(result))) < len(result):
+            return [], "AdSense satır sayısı doğrulanamadı"
+        currency = next((currency_code(h.get("currencyCode")) for h in headers
+                         if h.get("name") == "ESTIMATED_EARNINGS"), None)
         notes = []
         if not result:
             notes.append("Sayfa geliri bilinmiyor. AdSense düşük trafik nedeniyle gösterim eşiğine "

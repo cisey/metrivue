@@ -43,6 +43,11 @@ class WeeklyTests(unittest.TestCase):
         self.ads_result = dict(headers=[dict(name=m) for m in weekly.ADS],
                                totals=dict(cells=[dict(value=v) for v in ("1.25", "100", "250", "0")]))
         self.ads_result["headers"][0]["currencyCode"] = "TRY"
+        def respond(**kwargs):
+            for key in ("startDate", "endDate"):
+                self.ads_result[key] = {part: kwargs[key + "_" + part] for part in ("year", "month", "day")}
+            return self.ads.return_value
+        self.ads.side_effect = respond
         self.ads.return_value.execute.return_value = self.ads_result
 
     def collect(self):

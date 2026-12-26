@@ -46,6 +46,8 @@ class PublisherTests(unittest.TestCase):
             header = {"name": "ESTIMATED_EARNINGS", "currencyCode": "USD"}
             data = {"headers": [{"name": dim[0]}, header], "rows": [{"cells": [{"value": "Group"}, {"value": "0"}]}]} if dim else {
                 "headers": [header], "totals": {"cells": [{"value": "6" if kwargs["startDate_day"] == 8 else "10"}]}}
+            for key in ("startDate", "endDate"):
+                data[key] = {part: kwargs[key + "_" + part] for part in ("year", "month", "day")}
             return SimpleNamespace(execute=lambda: data)
         generate.side_effect = response
         result = collect(self.client, PROFILE, (None, None, "account", "pilot.example"), START, END)
@@ -65,6 +67,8 @@ class PublisherTests(unittest.TestCase):
     def test_empty_and_incomplete_aggregate(self):
         generate = self.accounts.reports.return_value.generate
         generate.return_value.execute.return_value = {"headers": [{"name": "ESTIMATED_EARNINGS", "currencyCode": "USD"}], "rows": []}
+        generate.return_value.execute.return_value.update(
+            startDate=dict(year=2026, month=11, day=8), endDate=dict(year=2026, month=11, day=14))
         value, _ = report(self.client, PROFILE, START, END)
         self.assertEqual(value, (None, "USD", False))
         generate.return_value.execute.return_value["totals"] = {"cells": [{"value": "0"}]}

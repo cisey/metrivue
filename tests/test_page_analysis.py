@@ -13,6 +13,13 @@ from analytics_tool.site_profiles import make_profile
 from analytics_tool.traffic_loss import remember_scan, sample_scan
 
 
+def dated(response, today):
+    for key, days in (("startDate", 10), ("endDate", 5)):
+        day = today - timedelta(days=days)
+        response[key] = dict(year=day.year, month=day.month, day=day.day)
+    return response
+
+
 class PageAnalysisTests(unittest.TestCase):
     def setUp(self):
         self.profile = make_profile("Example", "https://pilot.example/rehber", "sc-domain:pilot.example",
@@ -57,6 +64,7 @@ class PageAnalysisTests(unittest.TestCase):
             "headers": [{"name": "PAGE_URL"}, {"name": "ESTIMATED_EARNINGS", "currencyCode": "TRY"}],
             "totalMatchedRows": "1",
         }
+        dated(ads.return_value.execute.return_value, today)
         with tempfile.TemporaryDirectory() as d:
             rows, statuses, currency = collect(client, self.profile, ("g", "s", "a", "pilot.example"),
                                               today - timedelta(days=10), today - timedelta(days=5),
@@ -76,7 +84,7 @@ class PageAnalysisTests(unittest.TestCase):
         today = datetime.now(timezone.utc).date()
         client = Mock()
         generate = client.ads.accounts.return_value.reports.return_value.generate
-        generate.return_value.execute.return_value = response
+        generate.return_value.execute.return_value = dated(response, today)
         with tempfile.TemporaryDirectory() as directory:
             rows, statuses, _ = collect(
                 client, self.profile, (None, None, "a", "pilot.example"),

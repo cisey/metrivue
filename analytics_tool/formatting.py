@@ -65,6 +65,19 @@ def resolve_range(label, cs="", ce="", today=None):
     return s, e
 
 
+def adsense_period_matches(response, start, end):
+    """A CUSTOM ReportResult must identify both inclusive dates."""
+    def matches(raw, day):
+        return isinstance(raw, dict) and all(
+            type(raw.get(key)) is int and raw[key] == getattr(day, key)
+            for key in ("year", "month", "day"))
+    return matches(response.get("startDate"), start) and matches(response.get("endDate"), end)
+
+
+def currency_code(value):
+    return value if isinstance(value, str) and re.fullmatch("[A-Z]{3}", value) else None
+
+
 def sc_safe_range(label, start, end, today=None):
     """Common complete-period buffer when Search Console is selected."""
     cutoff = (today or dt.date.today()) - dt.timedelta(days=4)

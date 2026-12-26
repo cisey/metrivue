@@ -1,8 +1,10 @@
 """Read-only, explicitly site-scoped AdSense publisher reports."""
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal
+import re
 from urllib.parse import urlsplit
 
+from .formatting import adsense_period_matches, currency_code
 from .page_analysis import number
 
 DIMENSIONS = {"Trafik kaynağı": "TRAFFIC_SOURCE_NAME", "Tarayıcı": "BROWSER_TYPE_NAME",
@@ -59,6 +61,17 @@ def report_args(profile, start, end, metrics):
                 reportingTimeZone="ACCOUNT_TIME_ZONE")
 
 
+def conflicting_total(response):
+    """Without dimensions, a returned row and its total must agree."""
+    rows = response.get("rows", [])
+    totals = response.get("totals", {}).get("cells", [])
+    if not rows or not totals:
+        return False
+    cells = rows[0].get("cells", [])
+    return len(cells) != len(totals) or any(
+        number(a.get("value")) != number(b.get("value")) for a, b in zip(cells, totals))
+
+
 def report(client, profile, start, end, dimension=None):
     args = report_args(profile, start, end, ["ESTIMATED_EARNINGS"])
     if dimension:
@@ -66,10 +79,26 @@ def report(client, profile, start, end, dimension=None):
     response = client.ads.accounts().reports().generate(**args).execute()
     headers = response.get("headers", [])
     names = [h.get("name") for h in headers]
+    expected = ["ESTIMATED_EARNINGS"] + ([dimension] if dimension else [])
+    unknown = [] if dimension else (None, None, True)
+    if not adsense_period_matches(response, start, end):
+        return unknown, "AdSense dönemi doğrulanamadı"
+    if len(names) != len(expected) or set(names) != set(expected):
+        return unknown, "AdSense sütunları doğrulanamadı"
     index = names.index("ESTIMATED_EARNINGS")
-    currency = headers[index].get("currencyCode")
+    currency = currency_code(headers[index].get("currencyCode"))
     rows = response.get("rows", [])
-    incomplete = bool(response.get("warnings")) or int(response.get("totalMatchedRows", len(rows))) > len(rows)
+    matched = str(response.get("totalMatchedRows", len(rows)))
+    if not re.fullmatch("[0-9]{1,19}", matched):
+        return unknown, "AdSense satır sayısı doğrulanamadı"
+    matched = int(matched)
+    if matched < len(rows) or (not dimension and len(rows) > 1):
+        return unknown, "AdSense satır sayısı doğrulanamadı"
+    if "totalMatchedRows" in response and matched == 0:
+        return unknown, "Satır yok; sıfır varsayılmadı"
+    if any(len(row.get("cells", [])) != len(names) for row in rows):
+        return unknown, "AdSense sütunları doğrulanamadı"
+    incomplete = bool(response.get("warnings")) or matched > len(rows) or not currency
     note = " · API uyarısı veya eksik sonuç" if incomplete else ""
     if response.get("warnings"):
         note += ": " + "; ".join(" ".join(str(w).split())[:500] for w in response["warnings"])
@@ -77,11 +106,13 @@ def report(client, profile, start, end, dimension=None):
         key = names.index(dimension)
         return [(row["cells"][key]["value"], number(row["cells"][index].get("value")), currency)
                 for row in rows], (f"{len(rows)} satır" if rows else "Satır yok; sıfır varsayılmadı") + note
+    if conflicting_total(response):
+        return unknown, "AdSense toplamı satırla uyuşmuyor"
     # Aggregate queried directly, never obtained by summing breakdowns.
     cells = response.get("totals", {}).get("cells", [])
     if not cells and len(rows) == 1:
         cells = rows[0].get("cells", [])
-    value = number(cells[index].get("value")) if len(cells) > index else None
+    value = number(cells[index].get("value")) if len(cells) == len(names) else None
     return (value, currency, incomplete), ("Toplam alındı" if value is not None else "Toplam bilinmiyor") + note
 
 

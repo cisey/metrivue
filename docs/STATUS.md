@@ -1,5 +1,17 @@
 # Durum / Status
 
+## Windows rapor sözleşmeleri — 307687d tabanlı denetim dalı
+
+- AdSense toplamında eşleşmeyen tarih, çelişkili toplam ve sıfır eşleşme
+  güvenilir gelir veya düşüş olarak kaydedilmez. Tarihi eksik eski haftalık
+  tutarlar uyarıyla gösterilir. Geçerli sıfır karşılaştırılabilir.
+- Ayrıntılı GA4, GSC ve AdSense tablolarında eksik boyut, yanlış dönem,
+  yinelenen anahtar ve satır genişliği denetlenir. Belirsiz satırlar
+  çıkarılır ve kısmi raporlarda değişim hesaplanmaz.
+- Çevrimdışı regresyonlar `tests/test_windows_report_contracts.py` içinde.
+  Google hesap kabulü ve resmî panellerle mutabakat açık. Bu dal bir
+  Windows yayını değildir.
+
 Güncel belgelenen kaynak pilotu: `a582220d6d4d32d018dfdc40966f3c6bdb2db5c0`. PR #23–25 kaynakta birleştirildi; güncel yayın veya fiziksel kullanıcı/canlı hesap kabulü iddiası yok. PR #23 aynı haftalık AdSense site dönemlerinden gelir farkı katkılarını hesaplar (sayfa görüntülemesi × gösterim/sayfa × gösterim RPM / 1000). Altı faktör sırasının ortalaması farkla eşleşir; eksik/uyarı/negatif/tutarsız değer veya kapsam/para birimi uyuşmazlığı katkıyı engeller. Matematiksel ayrım nedensellik kanıtı değildir. [Gelir farkı teknik notu](https://github.com/cisey/metrivue/blob/pilot-onceligi/docs/REVENUE_CHANGE.md).
 
 ## 2026-12-26 - Değişiklik öncesi / sonrası — pilot kaynakta (PR #25)
