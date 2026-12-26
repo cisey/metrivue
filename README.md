@@ -10,6 +10,23 @@ Website health, SEO, traffic and publisher revenue in one local desktop applicat
 
 Metrivue is a Python desktop application for website owners and independent publishers. It combines technical website checks with optional Google Analytics 4, Search Console and AdSense reports, so you can investigate performance changes from one place.
 
+### Pilot screenshots
+
+These are actual Metrivue desktop screenshots from development pilot `a582220` (PR #25), using **synthetic sample data**, not real Google account results. The screenshots show a development pilot, not a claim that the default branch or currently published Windows package includes every shown feature. Verify the release/commit before testing. English localization is still in beta.
+
+![Metrivue dark-theme sample: AdSense earnings change and contributing factors](docs/assets/pilot-a582220-revenue-attribution-dark-en.png)
+
+<details>
+<summary>More pilot screenshots: Search Console and event comparison</summary>
+
+![Metrivue dark-theme sample: Search Console click change and impression/CTR contributions](docs/assets/pilot-a582220-search-attribution-dark-en.png)
+
+![Metrivue dark-theme sample: before and after event-period comparison](docs/assets/pilot-a582220-before-after-dark-en.png)
+
+</details>
+
+[View the full bilingual product preview](https://cisey.github.io/metrivue/).
+
 ### Features
 
 | Area | Initial main branch | Pilot development |
@@ -38,6 +55,23 @@ Credentials, settings and reports remain local. Do not upload tokens, OAuth file
 ## Türkçe
 
 Metrivue, site sahipleri ve bağımsız yayıncılar için geliştirilmekte olan bir Python masaüstü uygulamasıdır. Teknik site kontrollerini isteğe bağlı Google Analytics 4, Search Console ve AdSense raporlarıyla birleştirerek performans değişikliklerini tek yerden incelemenizi sağlar.
+
+### Pilot ekran görüntüleri
+
+Geliştirme pilotu `a582220` (PR #25) üzerinden alınmış gerçek Metrivue masaüstü ekranlarıdır. **Temsili (sentetik) veriler** kullanılmıştır; gerçek Google hesabı sonuçları değildir. Bu ekranlar geliştirme pilotunu gösterir; main dalının veya yayımlanan Windows paketinin gösterilen tüm özellikleri içerdiği anlamına gelmez. Denemeden önce sürüm/commit bilgisini kontrol edin. İngilizce çeviri henüz beta aşamasındadır.
+
+![Metrivue koyu tema temsili ekranı: AdSense gelir farkı ve katkıda bulunan etkenler](docs/assets/pilot-a582220-revenue-attribution-dark-tr.png)
+
+<details>
+<summary>Diğer pilot ekranları: Search Console ve olay karşılaştırması</summary>
+
+![Metrivue koyu tema temsili ekranı: Search Console tıklama farkı, gösterim ve CTR katkıları](docs/assets/pilot-a582220-search-attribution-dark-tr.png)
+
+![Metrivue koyu tema temsili ekranı: olay öncesi ve sonrası dönem karşılaştırması](docs/assets/pilot-a582220-before-after-dark-tr.png)
+
+</details>
+
+[İki dilde ürün tanıtımının tamamını görüntüleyin](https://cisey.github.io/metrivue/).
 
 ### Özellikler
 
