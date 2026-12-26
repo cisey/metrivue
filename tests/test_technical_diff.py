@@ -193,12 +193,22 @@ class TechnicalDiffTests(unittest.TestCase):
         self.assertEqual(evidence(unclosed_in_tpl)["Title"], "Real")
         self.assertEqual(evidence(unclosed_in_tpl)["H1"], ["Real H1"])
 
+        valid_rcdata = self.audit(
+            b'<html><body><template><title>Tpl</title><textarea>Text</textarea></template>'
+            b'<title>Real</title><h1>Real H1</h1></body></html>'
+        )
+        self.assertTrue(valid_rcdata["html_complete"])
+        self.assertEqual(evidence(valid_rcdata)["Title"], "Real")
+        self.assertEqual(evidence(valid_rcdata)["H1"], ["Real H1"])
+
         for partial_body in (
             b'<html><title>Part</title><h1>H</h1>',
             b'<html><body><title>unclosed</body></html>',
             b'<html><body><h1>unclosed</body></html>',
             b'<html><body><p>ok</p></body><template>unclosed',
             b'<html><body><template><title>unclosed</template><title>Real</title><h1>Real H1</h1></body></html>',
+            b'<html><body><template><title>unclosed</textarea></template></body></html>',
+            b'<html><body><template><textarea>unclosed</title></template></body></html>',
         ):
             partial = self.audit(partial_body)
             self.assertFalse(partial["html_complete"], partial_body)

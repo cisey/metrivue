@@ -23,7 +23,11 @@ gerçek Google verisi, kişisel veri veya Rust kullanılmadı.
   sanıyordu; gerçek HTML'de açık `<title>`/`<textarea>` içindeki
   `</template>` metindir ve şablon açık kalır. Şablon içi ham/rcdata durumu
   izlenerek yarım belge `html_complete=False` ve alanlar bilinmiyor kalır;
-  eski `SiteHealth.Page` ve geçerli şablon davranışı korunur.
+  eski `SiteHealth.Page` ve geçerli şablon davranışı korunur. Dar regresyon
+  (`2678413`): açık `title`/`textarea` yalnız kendi eşleşen kapanışıyla çıkar;
+  çapraz `</textarea>` / `</title>` kapanışları yok sayılır (iki yönlü sentetik
+  test ve geçerli title/textarea kontrolü eklendi; hedefli `test_technical_diff`
+  11/11 OK).
 - Doğrulama (gerçek Windows, Python 3.11.9):
   - Hedefli `tests.test_tracking`, `tests.test_local_transfer`,
     `tests.test_technical_diff`, `tests.test_alerts`, `tests.test_weekly`:
