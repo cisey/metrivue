@@ -120,7 +120,7 @@ def _measurement(source, total, proof):
     raw = total.values if isinstance(total.values, (tuple, list)) else ()
     exists = any(value is not None for value in raw[:required])
     complete = len(base) == required and all(value is not None for value in base)
-    note = ("unverified-values" if exists and proof in ("scope-mismatch", "period-mismatch")
+    note = ("unverified-values" if exists and proof != "verified"
             else "measured-zero" if any(value == 0 for value in base)
             else "invalid-values" if exists and (not base or all(value is None for value in base))
             else "missing-not-zero" if not base or all(value is None for value in base) else None)

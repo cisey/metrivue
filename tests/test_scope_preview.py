@@ -196,6 +196,11 @@ class ScopeContractTests(unittest.TestCase):
         row = report_scope.weekly_model(p, DATES, data)["sources"][0]
         self.assertTrue(row["comparison_available"])
         self.assertEqual(row["prev"]["measurement"], "measured-zero")
+        a, b = data["GA4"]
+        data["GA4"] = (replace(a, scope=(), period=()), b)
+        row = report_scope.weekly_model(p, DATES, data)["sources"][0]
+        self.assertEqual(row["prev"]["measurement"], "unverified-values")
+        self.assertFalse(row["comparison_available"])
         self.assertFalse(report_scope.weekly_model({}, DATES, data)["sources"][0]["comparison_available"])
         self.assertFalse(report_scope.weekly_model(p, ("bad",)*4, data)["sources"][0]["comparison_available"])
         a, b = data["AdSense"]
