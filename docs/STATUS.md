@@ -1,5 +1,11 @@
 # Durum / Status
 
+## 2026-12-26 - PR #20 evidence provenance correction
+
+- Live multiline HTML evidence remains verbatim; only controlled sample and exact UI-only status text is translated.
+- Page report presentation uses structured profile, dates and source labels; provider values are opaque, including delimiter-like text.
+- Synthetic real-parser/Tk/temporary SQLite and provider-payload regressions passed. 25 targeted, SiteHealth 17/17, main suite 263 pass + one expected Windows symlink skip (264). No real Google account or release.
+
 ## 2026-12-26 — İngilizce arayüz, paket 2: Raporlar ve Takip
 
 - Trafik kaybı / Sayfa performansı raporlarında yüklü dönem durumları,

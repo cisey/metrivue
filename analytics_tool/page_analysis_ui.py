@@ -33,7 +33,8 @@ class PageAnalysisTab(ttk.Frame):
         today = date.today()
         self.start = tk.StringVar(value=(today - timedelta(days=10)).isoformat())
         self.end = tk.StringVar(value=(today - timedelta(days=4)).isoformat())
-        self.status = view.LocalizedVar(self, app, value="Site seçin ve Google'a bağlanın veya temsili örneği açın.")
+        self._report_status = None
+        self.status = view.LocalizedVar(self, app, value="Site seçin ve Google'a bağlanın veya temsili örneği açın.", formatter=self.display_status)
         controls = ttk.Frame(self)
         controls.pack(fill="x", pady=6)
         ttk.Label(controls, text="Başlangıç").pack(side="left")
@@ -82,6 +83,16 @@ class PageAnalysisTab(ttk.Frame):
         self._mv_relocalize = self.relocalize
         self.after(100, self.poll)
 
+    def display_status(self, raw, language):
+        if self._report_status and raw == self._report_status[0]:
+            _, name, start, end, statuses = self._report_status
+            return view.page_report_status(name, start, end, statuses, language)
+        return view.status_text(raw, language)
+
+    def set_report_status(self, raw, name, start, end, statuses=None):
+        self._report_status = (raw, name, start, end, statuses)
+        self.status.set(raw)
+
     def relocalize(self, language):
         self.status.relocalize(language)
         for i, row in enumerate(self.rows):
@@ -108,6 +119,7 @@ class PageAnalysisTab(ttk.Frame):
         self.loaded_period = None
         self.loaded_sc_property = None
         self.loaded_gsc_ok = False
+        self._report_status = None
         self.tree.delete(*self.tree.get_children())
         self.scan_button.config(state="disabled")
         self.index_button.config(state="disabled")
@@ -159,7 +171,7 @@ class PageAnalysisTab(ttk.Frame):
         self.reset()
         self.set_busy(True)
         heading = f"{profile['name']} · {start} – {end} · Tüm GA4 trafiği, GSC web araması."
-        self.status.set(heading + " Raporlar alınıyor...")
+        self.set_report_status(heading + " Raporlar alınıyor...", profile["name"], str(start), str(end))
         sc_prop = profile["sc"] if access[1] else None
         def worker():
             try:
@@ -168,7 +180,8 @@ class PageAnalysisTab(ttk.Frame):
                 gsc_ok = bool(sc_prop) and not gsc_status.startswith(
                     ("Eşlenmedi", "Google kaynağı erişilemiyor", "Alınamadı", "Sorgulanmadı"))
                 message = heading + " | " + " | ".join(f"{k}: {v}" for k, v in statuses.items())
-                self.messages.put(("data", rows, currency, message, (start.isoformat(), end.isoformat()), sc_prop, gsc_ok))
+                self.messages.put(("data", rows, currency, message, (start.isoformat(), end.isoformat()), sc_prop, gsc_ok,
+                                   (profile["name"], str(start), str(end), dict(statuses))))
             except Exception as exc:
                 self.messages.put(("error", f"Rapor alınamadı ({type(exc).__name__})."))
         threading.Thread(target=worker, daemon=True).start()
@@ -217,9 +230,9 @@ class PageAnalysisTab(ttk.Frame):
         else:
             self.set_busy(False)
             if result[0] == "data":
-                _, self.rows, self.currency, status, self.loaded_period, self.loaded_sc_property, self.loaded_gsc_ok = result
+                _, self.rows, self.currency, status, self.loaded_period, self.loaded_sc_property, self.loaded_gsc_ok, meta = result
                 self.loaded_caption = status
-                self.status.set(status)
+                self.set_report_status(status, *meta)
                 self.render()
             elif result[0] == "scan":
                 _, idx, record, text = result

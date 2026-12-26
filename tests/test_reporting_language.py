@@ -1,5 +1,11 @@
 """English report UI regressions, with real Tk and synthetic fixtures only."""
+from contextlib import closing
 from copy import deepcopy
+from email.message import Message
+from pathlib import Path
+import json
+import sqlite3
+import tempfile
 import tkinter as tk
 from tkinter import ttk
 import unittest
@@ -8,6 +14,7 @@ from unittest.mock import MagicMock
 from analytics_tool.appearance import PALETTES, apply_palette, localize, translate, walk
 from analytics_tool import report_display as view
 from analytics_tool.traffic_loss_ui import TrafficLossTab
+from analytics_tool.traffic_loss import inspect_url, technical_text, remember_scan
 from analytics_tool.page_analysis_ui import PageAnalysisTab
 from analytics_tool.publisher_ui import PublisherTab
 from analytics_tool.tracking_ui import TrackingTab, TECH_PREFIX
@@ -122,6 +129,62 @@ class ReportingLanguageTests(unittest.TestCase):
         self.assertIn("Technical finding count", tab.combo.get())
         self.assertIn("Unknown", tab.point_table.item(tab.point_table.get_children()[-1], "values"))
         self.app.client.assert_not_called()
+
+    def test_real_parser_multiline_evidence_is_not_treated_as_ui_headings(self):
+        url = "https://example.invalid/"
+        response = {
+            "html": '<link rel="canonical" href="https://example.invalid/a\nBilinmiyor">'
+                    '<meta name="robots" content="index\nSon URL: raw-evidence">',
+            "final": url, "status": 200, "hdr": Message(),
+        }
+        record = inspect_url(url, fetcher=lambda _: response, timestamp="2026-12-15T12:00:00+00:00")
+        original = deepcopy(record)
+        raw = technical_text(record)
+        self.assertIn("https://example.invalid/a\nBilinmiyor", raw)
+        self.assertIn("index\nSon URL: raw-evidence", raw)
+        for language in ("en", "tr"):
+            self.assertEqual(view.technical_detail(raw, language, sample=False), raw)
+        # Actual report detail widget must preserve the same raw content on repaint.
+        for tab in (self.app.traffic_tab, self.app.page_tab):
+            execute = tab.set_detail if isinstance(tab, TrafficLossTab) else tab.detail_text
+            execute(raw)
+            self.switch("en")
+            self.assertEqual(tab.detail.get("1.0", "end-1c"), raw)
+            self.switch("tr")
+            self.assertEqual(tab.detail.get("1.0", "end-1c"), raw)
+        self.assertEqual(record, original)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "history.sqlite3"
+            remember_scan(path, record)
+            with closing(sqlite3.connect(path)) as db:
+                stored = json.loads(db.execute("SELECT payload FROM scans").fetchone()[0])
+            self.assertEqual(stored["canonical"], list(record["canonical"]))
+            self.assertEqual(stored["robots"], list(record["robots"]))
+            self.assertEqual(technical_text(stored), raw)
+
+    def test_live_page_provider_tail_uses_structured_source_boundaries(self):
+        tab = self.app.page_tab
+        name = "İstanbul · Tüm GA4 trafiği, GSC web araması."
+        start, end = "2026-01-01", "2026-01-07"
+        provider = "kapsam özgün | AdSense: Bilinmiyor | Teknik: Geçmiş yok"
+        statuses = {"GA4": provider, "Teknik": "gerçek kaynak durumu"}
+        raw = view.page_report_status(name, start, end, statuses, "tr")
+        expected = (f"{name} · {start} – {end} · All GA4 traffic, GSC web search. | "
+                    f"GA4: {provider} | Technical: gerçek kaynak durumu")
+        # Simulate actual worker result with a synthetic adversarial provider message.
+        tab.messages.put(("data", [], None, raw, (start, end), None, False,
+                          (name, start, end, statuses)))
+        tab.poll()
+        for lang in ("en", "tr", "en"):
+            self.switch(lang)
+            self.assertEqual(tab.loaded_caption, raw)
+            self.assertEqual(tab.status.get(), raw)
+            self.assertEqual(tab.status.display(lang), expected if lang == "en" else raw)
+            self.assert_status_displayed(tab, lang)
+        self.assertEqual(statuses["GA4"], provider)
+        # A legacy flattened caption cannot know where provider text ends.
+        opaque = " | GA4: " + provider
+        self.assertEqual(view.page_status_tail(opaque, "en"), opaque)
 
     def test_exact_status_templates_preserve_user_and_provider_values(self):
         raw = "İstanbul özel · 2026-01-01 – 2026-01-07 · Tüm GA4 trafiği, GSC web araması. | GA4: sağlayıcı özgün ileti"

@@ -102,7 +102,7 @@ def status_text(text, language):
         (r"Seçili site: (.+)\. CSV dosyalarını seçin\.", r"Selected site: \1. Select CSV files."),
         (r"Google raporu alınamadı \(HTTP (\d+)\)\.", r"Could not retrieve Google report (HTTP \1)."),
         (r"Rapor alınamadı \(([^)]+)\)\.", r"Could not retrieve report (\1)."),
-        (r"(.+) · Tüm GA4 trafiği, GSC web araması\.(.*)", lambda m: m[1] + " · All GA4 traffic, GSC web search." + page_status_tail(m[2], language)),
+        (r"(.+?) · Tüm GA4 trafiği, GSC web araması\.(.*)", lambda m: m[1] + " · All GA4 traffic, GSC web search." + page_status_tail(m[2], language)),
         (r"(.+) · Teknik takip taraması sürüyor\.\.\.", r"\1 · Technical monitoring scan running…"),
         (r"(\d+) bilinen dönem değeri kaydedildi/güncellendi\. Temsili ve eksik veriler kaydedilmedi\.",
          r"\1 known period values saved/updated. Sample and missing data were not saved."),
@@ -120,11 +120,23 @@ def status_text(text, language):
 
 
 def page_status_tail(tail, language):
-    if tail == " Raporlar alınıyor...":
+    """A flattened live tail is opaque; its separators may belong to providers."""
+    if tail == " Raporlar alınıyor..." and language == "en":
         return " Retrieving reports…"
-    if not tail.startswith(" | "):
-        return tail
-    return " | " + " | ".join(source_status(part, language) for part in tail[3:].split(" | "))
+    return tail
+
+
+def page_report_status(name, start, end, statuses, language):
+    """Render trusted app headings from structured fields; values are opaque."""
+    scope = "All GA4 traffic, GSC web search." if language == "en" else "Tüm GA4 trafiği, GSC web araması."
+    heading = f"{name} · {start} – {end} · {scope}"
+    if statuses is None:
+        return heading + (" Retrieving reports…" if language == "en" else " Raporlar alınıyor...")
+    # The mapping identifies genuine app-source boundaries. Never split or
+    # translate provider text, even if it contains a lookalike source label.
+    return heading + " | " + " | ".join(
+        f"{label(source, language)}: {value}" for source, value in statuses.items()
+    )
 
 
 def source_status(part, language):
@@ -154,6 +166,30 @@ def revenue_status(data, language, sample):
 def technical_detail(text, language, sample=False):
     """Translate known headings, never rewrite raw technical evidence values."""
     if language != "en":
+        return text
+    if not sample:
+        # Live technical_text contains unrestricted multiline HTML attribute
+        # values and error text. There is no trustworthy line delimiter for
+        # distinguishing those from app headings. Keep the whole evidence exact.
+        # Only recognize the complete, app-generated no-record/status templates.
+        fixed = (
+            "Önce iki dönemi karşılaştırın.",
+            "Karşılaştırılabilir negatif tıklama farkı bulunmadı.",
+            "Teknik denetim henüz yapılmadı.",
+            "Bu URL için teknik tarama kaydı yok. Temsili veri.",
+            "Bu URL için teknik tarama kaydı yok. İsterseniz denetleyin.",
+        )
+        if text in fixed:
+            return label(text, language)
+        if re.fullmatch(r"Teknik denetim(?: çalışıyor)?: [^\r\n]+", text):
+            return status_text(text, language)
+        match = re.fullmatch(
+            r"Seçili URL: ([^\r\n]+) \(fark: ([^\r\n]+) tıklama\)\n"
+            r"Bu URL için yerel teknik tarama kaydı yok\. Hızlı URL kontrolü ile denetleyebilirsiniz\.",
+            text)
+        if match:
+            return (f"Selected URL: {match[1]} (change: {label(match[2], language)} clicks)\n"
+                    "No local technical scan record for this URL. Run Quick URL check to audit it.")
         return text
     exact = status_text(text, language)
     if exact != text:
