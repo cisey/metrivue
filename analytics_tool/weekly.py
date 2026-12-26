@@ -113,7 +113,10 @@ def search(client, profile, start, end):
     values = (count(clicks), count(impressions),
               ctr * 100 if ctr is not None and 0 <= ctr <= 1 else None,
               position if position is not None and position >= 1 else None)
-    return total(values, response.get("warnings") or response.get("metadata"))
+    result = total(values, response.get("warnings") or response.get("metadata"))
+    verified = response.get("responseAggregationType") == "byProperty"
+    return Total(result.values, result.quality, scope=(profile["sc"], "web", "final", "byProperty", "PT", "overall") if verified else (),
+                 period=(start.isoformat(), end.isoformat()) if verified else ())
 
 
 def adsense(client, profile, start, end):
@@ -222,7 +225,9 @@ def demo(dates=None):
     scope = ("sample", "sample", "ACCOUNT_TIME_ZONE")
     return {
         "GA4": (total((800, 920, 1500)), total((900, 1020, 1700))),
-        "GSC": (total((200, 5000, 4, 8.43)), total((250, 5000, 5, 7.52))),
+        "GSC": tuple(Total(values, scope=("sample", "web", "final", "byProperty", "PT", "overall"),
+                           period=tuple(day.isoformat() for day in span))
+                     for values, span in zip(((200, 5000, 4, 8.43), (250, 5000, 5, 7.52)), spans)),
         "AdSense": tuple(Total(values, currency="USD", scope=scope,
                                period=tuple(day.isoformat() for day in span))
                          for values, span in zip(((12, 1200, 2400, 20, 10, 2),

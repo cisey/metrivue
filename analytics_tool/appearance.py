@@ -588,6 +588,9 @@ EN.update({
 })
 
 
+EN.update({'Arama farkı analizi': 'Search clicks change', 'Matematiksel gösterim ve CTR katkıları neden kanıtı değildir; ortalama sıra yalnız gözlemdir. Gösterilen değerler yuvarlanmıştır.': 'Mathematical impression and CTR contributions are not proof of causation; average position is only an observation. Displayed values are rounded.', 'Eksik veya uyarılı Search Console verisi; katkı hesaplanamadı.': 'Incomplete or warned Search Console data; contribution unavailable.', 'Search Console mülkü veya dönem doğrulanamadı; katkı hesaplanamadı.': 'Search Console property or period unverified; contribution unavailable.', 'Tutarsız tıklama, gösterim veya CTR; katkı hesaplanamadı.': 'Inconsistent clicks, impressions or CTR; contribution unavailable.', 'Sıfır gösterim: CTR tanımsız; katkı hesaplanamadı.': 'Zero impressions: CTR undefined; contribution unavailable.', 'Ort. sıra (yalnız gözlem)': 'Avg. position (observation only)', 'Toplam tıklama farkı': 'Total clicks difference', 'Tıklamaya katkı': 'Clicks contribution', 'Aynı mülk/döneme ait seçili Google sayfa karşılaştırması yok.': 'No selected Google page comparison for the same property and periods.', 'Seçili sayfa (yalnız dönen satır; site toplamı değildir)': 'Selected page (returned row only; not site total)', 'Seçili sorgu (yalnız dönen satır; sayfa/site toplamı değildir)': 'Selected query (returned row only; not page/site total)'})
+
+
 def translate(text, language):
     if language != "en":
         return text

@@ -44,6 +44,10 @@ def compare_queries(previous, current):
     return sorted(rows, key=lambda r: (r[3][0] is None, r[3][0] or 0, r[0]))
 
 
+class QueryComparison(list):
+    diagnosis_verified = False
+
+
 def fetch_query_comparison(client, prop, url, dates, today=None):
     if not property_contains(prop, url):
         raise ValueError("URL outside property")
@@ -51,22 +55,27 @@ def fetch_query_comparison(client, prop, url, dates, today=None):
     sc_safe_range("Özel aralık", p0, p1, today)
     sc_safe_range("Özel aralık", c0, c1, today)
 
+    verified = []
     def fetch(start, end):
         body = {"startDate": start.isoformat(), "endDate": end.isoformat(),
                 "dimensions": ["query"], "type": "web", "dataState": "final",
                 "rowLimit": GOOGLE_LIMIT, "aggregationType": "auto",
                 "dimensionFilterGroups": [{"groupType": "and", "filters": [
                     {"dimension": "page", "operator": "equals", "expression": url}]}]}
-        return parse_rows(client.sc.searchanalytics().query(siteUrl=prop, body=body).execute())
+        response = client.sc.searchanalytics().query(siteUrl=prop, body=body).execute()
+        verified.append(response.get("responseAggregationType") == "byPage" and isinstance(response.get("rows", []), list) and len(response.get("rows", [])) <= GOOGLE_LIMIT and not response.get("warnings") and not response.get("metadata"))
+        return parse_rows(response)
 
     old, new = fetch(p0, p1), fetch(c0, c1)
-    return compare_queries(old, new), (len(old), len(new))
+    rows = QueryComparison(compare_queries(old, new))
+    rows.diagnosis_verified = all(verified)
+    return rows, (len(old), len(new))
 
 
 def sample_comparison():
     return compare_queries(
         {"örnek sorgu": (100, 1000, .1, 4), "eski sorgu": (15, 200, .075, 8)},
-        {"örnek sorgu": (50, 900, .055, 7), "yeni sorgu": (10, 100, .1, 5)}), (2, 2)
+        {"örnek sorgu": (50, 900, 50/900, 7), "yeni sorgu": (10, 100, .1, 5)}), (2, 2)
 
 
 def values(row, unknown="Bilinmiyor"):

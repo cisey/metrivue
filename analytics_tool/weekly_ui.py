@@ -9,7 +9,7 @@ from types import MappingProxyType
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from . import alerts, goals, revenue_change, weekly, weekly_report
+from . import alerts, goals, revenue_change, search_change, weekly, weekly_report
 from .appearance import translate, localize
 from .markers import build_markers, format_marker
 from .site_profiles import FIELDS
@@ -140,6 +140,20 @@ class WeeklyWindow(tk.Toplevel):
         self.bottom_tabs.add(notes_tab, text="Değişiklik günlüğü")
         self.bottom_tabs.add(alerts_tab, text="Uyarılar ve olay geçmişi")
         self.bottom_tabs.add(goals_tab, text="KPI hedefleri")
+        search_tab = ttk.Frame(self.bottom_tabs, padding=4)
+        self.bottom_tabs.add(search_tab, text=search_change.LABEL)
+        self.search_status = tk.StringVar(self)
+        search_note = ttk.Label(search_tab, textvariable=self.search_status, wraplength=width-55, style="Muted.TLabel")
+        search_note.pack(fill="x")
+        search_tab.bind("<Configure>", lambda e: search_note.configure(wraplength=max(300, e.width-10)))
+        search_frame = ttk.Frame(search_tab)
+        search_frame.pack(fill="both", expand=True)
+        self.search_table = self.app.overview_tab.table(search_frame, ("Metrik", "Önceki", "Güncel", search_change.CONTRIBUTION), (210, 140, 140, 180))
+        self.search_table.configure(height=4)
+        self._search = search_change.Analysis(search_change.PENDING)
+        self._search_dates = None
+        self.show_search()
+        self.bottom_tabs.bind("<<NotebookTabChanged>>", lambda _: self.show_search(), add="+")
         revenue_tab = ttk.Frame(self.bottom_tabs, padding=4)
         self.bottom_tabs.add(revenue_tab, text=revenue_change.LABEL)
         self.revenue_status = tk.StringVar(self)
@@ -318,6 +332,16 @@ class WeeklyWindow(tk.Toplevel):
         self.show_goals()
         self.show_markers()
         self.show_revenue()
+        self.show_search()
+
+    def show_search(self):
+        page = search_change.selected_page(getattr(self.app, "traffic_tab", None), self.profile, self._search_dates, sample=self.sample)
+        url = page[0] if page else ""
+        if len(url) > 120:  # The exact URL remains in the Traffic Loss result table.
+            url = url[:119] + "…"
+        context = self.tr(search_change.PAGE_UNAVAILABLE) if page is None else self.tr(search_change.PAGE_NOTICE) + ": " + url + " · " + " → ".join(page[1:3]) + " (" + page[3] + ")"
+        self.search_status.set(self.tr(self._search.status) + " · " + self.tr(search_change.NOTICE) + "\n" + context)
+        self.update_rows(self.search_table, [(f"search_{i}", (), values) for i, values in enumerate(search_change.rows(self._search, self.tr))])
 
     def show_revenue(self):
         self.revenue_status.set(self.tr(self._revenue.status) + " · " + self.tr(revenue_change.NOTICE))
@@ -373,6 +397,9 @@ class WeeklyWindow(tk.Toplevel):
         self.metrics.delete(*self.metrics.get_children())
         self._revenue = revenue_change.Analysis(revenue_change.PENDING)
         self.show_revenue()
+        self._search = search_change.Analysis(search_change.PENDING)
+        self._search_dates = None
+        self.show_search()
         self.set_status(PERIOD_ERROR)
         self.set_alert_status("")
         self.show_notes()
@@ -473,6 +500,9 @@ class WeeklyWindow(tk.Toplevel):
 
     def render(self, results, dates=None):
         self._display_results = results
+        self._search_dates = tuple(dates) if dates is not None else None
+        self._search = search_change.evaluate(results.get("GSC"), self.profile, dates, sample=self.sample)
+        self.show_search()
         self._revenue = revenue_change.evaluate(results.get("AdSense"), self.profile, dates,
                                                  sample=self.sample)
         self.show_revenue()

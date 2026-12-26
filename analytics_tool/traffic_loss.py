@@ -129,6 +129,11 @@ def default_google_periods(today=None, days=28):
     return tuple(d.isoformat() for d in (previous_start, previous_end, start, end))
 
 
+class PageComparison(list):
+    """Existing rows plus strict provenance; the legacy display still uses rows."""
+    diagnosis_scope = None
+
+
 def google_comparison(client, prop, dates, today=None):
     """Fetch at most two exact-property, final web page reports."""
     from .formatting import sc_safe_range
@@ -140,11 +145,13 @@ def google_comparison(client, prop, dates, today=None):
     else:
         property_contains(prop, prop)
     notes = []
+    verified = []
     def fetch(start, end, label):
         body = {"startDate": start.isoformat(), "endDate": end.isoformat(),
                 "dimensions": ["page"], "type": "web", "dataState": "final", "rowLimit": GOOGLE_LIMIT}
         result = client.sc.searchanalytics().query(siteUrl=prop, body=body).execute()
         rows = result.get("rows", [])
+        verified.append(result.get("responseAggregationType") == "byPage" and isinstance(rows, list) and len(rows) <= GOOGLE_LIMIT and not result.get("warnings") and not result.get("metadata"))
         notes.append(f"{label}: {len(rows)} satır" + (" (sınıra ulaşıldı)" if len(rows) >= GOOGLE_LIMIT else ""))
         pages = {}
         for row in rows:
@@ -159,7 +166,10 @@ def google_comparison(client, prop, dates, today=None):
         return pages
     previous = fetch(p0, p1, "Önceki dönem")
     current = fetch(c0, c1, "Bu dönem")
-    return compare_pages(previous, current), GOOGLE_NOTICE + " " + " · ".join(notes)
+    rows = PageComparison(compare_pages(previous, current))
+    if all(verified):
+        rows.diagnosis_scope = (prop, tuple(dates))
+    return rows, GOOGLE_NOTICE + " " + " · ".join(notes)
 
 
 def top_loss(rows):
