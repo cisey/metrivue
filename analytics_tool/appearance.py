@@ -59,6 +59,10 @@ def write_preferences(path, values):
 
 # UI text only. Existing exports, metric names, API keys, and dynamic evidence stay intact.
 EN = {
+    "Yapay zekâ analiz dosyası": "AI analysis brief",
+    ("Analiz dosyası yalnız yerelde kaydedilecek; yapay zekâya gönderilmeyecek. "
+     "Profil kimlikleri, URL ve serbest metinler çıkarılır; trafik ve gelir toplamları yine de hassas olabilir. "
+     "Paylaşmadan önce dosyayı inceleyin. Devam edilsin mi?"): "The brief will be saved locally; nothing will be sent to AI. Profile IDs, URLs and free text are excluded; traffic and revenue totals may still be sensitive. Review before sharing. Continue?",
     "Neyin değiştiğini gör. Nedenini anla.": "See what changed. Understand why.",
     "Temiz": "Clean", "Şüpheli (Direct/Unassigned)": "Suspect (Direct/Unassigned)",
     "Toplam": "Total", "Temiz (önceki dönem)": "Clean (previous period)", "Temiz değişim": "Clean change",

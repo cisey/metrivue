@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     "LICENSE", "README.md", "SiteHealth.py", "metrivue.py", "metrivue.pyw",
     "analytics_analiz.py", "analytics_analiz.pyw", "baslat.bat", "kur.bat", "requirements.txt", "Metrivue.spec",
-    "docs/CHANGE_COMPARISON.md", "docs/SEARCH_CHANGE.md", "docs/PILOT.md", "docs/STATUS.md", "docs/ROADMAP.md", "docs/SOURCES.md",
+    "docs/AI_BRIEF.md", "docs/CHANGE_COMPARISON.md", "docs/SEARCH_CHANGE.md", "docs/PILOT.md", "docs/STATUS.md", "docs/ROADMAP.md", "docs/SOURCES.md",
     "docs/GMETRICS_UPSTREAM.md", "docs/SITEHEALTH_UPSTREAM.md", "docs/SONRAKI-TESLIM.md",
 )
 MODULES = (
@@ -20,7 +20,7 @@ MODULES = (
     "__init__.py", "alerts.py", "app.py", "appearance.py", "bulk_seo.py", "config.py", "cross_signals.py", "diagnostics.py", "exporters.py", "formatting.py", "goals.py", "google_api.py", "language_audit.py",
     "index_inspection.py", "index_inspection_ui.py", "integration.py", "layout.py", "local_transfer.py", "markers.py", "overview.py", "overview_display.py", "overview_ui.py", "page_analysis.py", "page_analysis_ui.py",
     "publisher.py", "publisher_ui.py", "report_display.py", "query_analysis.py", "query_analysis_ui.py", "site_profiles.py", "site_profiles_ui.py", "technical.py",
-    "weekly.py", "weekly_ui.py", "weekly_report.py", "search_change.py", "revenue_change.py",
+    "weekly.py", "weekly_ui.py", "weekly_report.py", "ai_brief.py", "search_change.py", "revenue_change.py",
     "technical_ui.py", "tracking.py", "tracking_ui.py", "traffic_loss.py", "traffic_loss_ui.py", "url_list.py",
 )
 EXAMPLES = (

@@ -1,0 +1,10 @@
+# Yapay zekâ analiz dosyası / AI analysis brief
+
+Haftalık performans penceresindeki **Yapay zekâ analiz dosyası** düğmesi, yüklenmiş iki dönemin (veya hazır değişiklik öncesi/sonrası karşılaştırmasının) kanıtını yerel Markdown dosyası olarak kaydeder. Örnek ayrı tutulur. Mevcut Markdown/CSV raporu değişmez. Her dosya benzersiz adla `ciktilar/analiz` altında oluşturulur. Yeni Google veya AI isteği, otomatik paylaşım ve API maliyeti yoktur. Kullanıcı isterse dosyayı kendi seçtiği yapay zekâya verir.
+
+- Sabit `metrivue-ai-brief/v1` şeması: kapsam, eşit tamamlanmış tarih aralıkları, kaynak/provenance kalitesi, para birimi ve kaynak takvimi, ölçümler, güvenli farklar, mevcut AdSense/GSC matematiksel katkıları (neden değil), tarihli anonim not/olay sınıfları, varsa aynı kapsam seçili sayfanın anonim tıklaması, yerel KPI hedefleri (özel olay penceresinde hariç).
+- Eksik/uyarılı/doğrulanmamış kapsam ve para birimi uyuşmazlığı, kanıt olmadan karşılaştırılmaz. `unknown` sıfır değildir. Eski kapsamı doğrulanmamış gerçek ölçümler yalnız gözlem olarak ayrı işaretlenir. Google sorgulanma saati mevcut snapshot'ta bilinmiyorsa `unknown`; dosyanın oluşturulma saati bunun yerine geçmez.
+- Gizlilik: profil adı/URL/alan adı, hesap/mülk ID'leri, ham sorgular, token/kimlik bilgileri, yerel yollar, not ve teknik olayın serbest metni dahil değildir; tarih/kategori ve izinli bilinen bulgu kodları aktarılır. Zaman çizelgesi en çok 60 satır ve her girdi türünde 10.000 kayıt; sınır ayrıca gösterilir. Gelir ve trafik toplamları hâlâ hassas olabilir; paylaşmadan önce inceleyin. Ham veri ve tüm teknik arşiv değildir.
+- Analiz rubriği: üç önemli gözlem, kaynak/tarih/sayı, güven düzeyi, alternatif hipotezler ve eksik kanıt; mevsimsellik, kapsam farkları ve zaman çakışması dikkate alınır. Nedensellik veya çözüm iddiası kurulmaz. Dosya kendi kendine analiz yapmaz, dış servise veri göndermez.
+
+English UI produces English instructions with the same stable evidence codes. The local file deliberately excludes raw identifiers and free text; it is not a guarantee that the remaining aggregates are non-sensitive.
