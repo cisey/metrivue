@@ -14,6 +14,23 @@ teknik durumunu ve Google performans/gelir raporlarını aynı pencerede göster
 
 Bu dal güncel geliştirme pilotudur. Main ve kamuya açık Releases bölümündeki paketler daha eski olabilir; yerelde üretilen EXE otomatik olarak yayımlanmaz. İndirdiğiniz paketin sürüm/commit bilgisini kontrol edin.
 
+### Pilot ekran görüntüleri
+
+Geliştirme pilotu `a582220` (PR #25) üzerinden alınmış gerçek Metrivue masaüstü ekranlarıdır. **Temsili (sentetik) veriler** kullanılmıştır; gerçek Google hesabı sonuçları değildir. Bu ekranlar geliştirme pilotunu gösterir; main dalının veya yayımlanan Windows paketinin gösterilen tüm özellikleri içerdiği anlamına gelmez. Denemeden önce sürüm/commit bilgisini kontrol edin. İngilizce çeviri henüz beta aşamasındadır.
+
+![Metrivue koyu tema temsili ekranı: AdSense gelir farkı ve katkıda bulunan etkenler](https://raw.githubusercontent.com/cisey/metrivue/8c2818836d5b36762496a4bc3d735c8f948403fc/docs/assets/pilot-a582220-revenue-attribution-dark-tr.png)
+
+<details>
+<summary>Diğer pilot ekranları: Search Console ve olay karşılaştırması</summary>
+
+![Metrivue koyu tema temsili ekranı: Search Console tıklama farkı, gösterim ve CTR katkıları](https://raw.githubusercontent.com/cisey/metrivue/8c2818836d5b36762496a4bc3d735c8f948403fc/docs/assets/pilot-a582220-search-attribution-dark-tr.png)
+
+![Metrivue koyu tema temsili ekranı: olay öncesi ve sonrası dönem karşılaştırması](https://raw.githubusercontent.com/cisey/metrivue/8c2818836d5b36762496a4bc3d735c8f948403fc/docs/assets/pilot-a582220-before-after-dark-tr.png)
+
+</details>
+
+[İki dilde ürün tanıtımının tamamını görüntüleyin](https://cisey.github.io/metrivue/).
+
 ### İndir ve başlat
 
 **[Yayımlanmış Windows x64 pilot ZIP — Python gerekmez](https://github.com/cisey/metrivue/releases)**
@@ -393,6 +410,23 @@ HTTP 400 `INVALID_ARGUMENT` verdi. Daha sonra site filtresiyle HTTP 200/boş PAG
 Metrivue is an independent Python desktop application for website owners and independent publishers. It originated from the author’s SiteHealth and GMetrics Desk Python projects and combines technical website checks with optional Google Analytics 4, Search Console and AdSense reports. It is not affiliated with Google.
 
 This branch is the active development pilot. Main and public release assets may be older; locally built executables are not automatically published. Check the release/commit before testing a feature.
+
+### Pilot screenshots
+
+These are actual Metrivue desktop screenshots from development pilot `a582220` (PR #25), using **synthetic sample data**, not real Google account results. The screenshots show a development pilot, not a claim that the default branch or currently published Windows package includes every shown feature. Verify the release/commit before testing. English localization is still in beta.
+
+![Metrivue dark-theme sample: AdSense earnings change and contributing factors](https://raw.githubusercontent.com/cisey/metrivue/8c2818836d5b36762496a4bc3d735c8f948403fc/docs/assets/pilot-a582220-revenue-attribution-dark-en.png)
+
+<details>
+<summary>More pilot screenshots: Search Console and event comparison</summary>
+
+![Metrivue dark-theme sample: Search Console click change and impression/CTR contributions](https://raw.githubusercontent.com/cisey/metrivue/8c2818836d5b36762496a4bc3d735c8f948403fc/docs/assets/pilot-a582220-search-attribution-dark-en.png)
+
+![Metrivue dark-theme sample: before and after event-period comparison](https://raw.githubusercontent.com/cisey/metrivue/8c2818836d5b36762496a4bc3d735c8f948403fc/docs/assets/pilot-a582220-before-after-dark-en.png)
+
+</details>
+
+[View the full bilingual product preview](https://cisey.github.io/metrivue/).
 
 ### Download and start
 
