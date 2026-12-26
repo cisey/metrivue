@@ -1,17 +1,18 @@
 <!DOCTYPE html>
-<html lang="tr" data-theme="light">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f4f0e7">
-  <title data-en="Metrivue — See what changed. Understand why. | Local desktop analytics">Metrivue — Neyin değiştiğini gör. Nedenini anla. | Yerel masaüstü analitik</title>
-  <meta name="description" data-en="Metrivue connects website health, search, traffic and publisher revenue in one local desktop app. Representative product showcase with a synthetic publisher.example demo; not the product UI." content="Metrivue, web sitesi sağlığını, aramayı, trafiği ve yayıncı gelirini tek bir yerel masaüstü uygulamasında birleştirir. Temsili ürün vitrini; publisher.example için sentetik demo; gerçek ürün ekranı değil.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230f6b7a%27/%3E%3Cpath d=%27M8 23v-5m8 5V12m8 11V6%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%274%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+  <title data-en="Metrivue — See what changed. Understand why. | Local desktop analytics" data-tr="Metrivue — Neyin değiştiğini gör. Nedenini anla. | Yerel masaüstü analitik">Metrivue — See what changed. Understand why. | Local desktop analytics</title>
+  <meta name="description" data-en="Metrivue connects website health, search, traffic and publisher revenue in one local desktop app. Actual development screenshots alongside a separate synthetic publisher.example demo." content="Metrivue connects website health, search, traffic and publisher revenue in one local desktop app. Actual development screenshots alongside a separate synthetic publisher.example demo." data-tr="Metrivue, web sitesi sağlığını, aramayı, trafiği ve yayıncı gelirini tek bir yerel masaüstü uygulamasında birleştirir. Gerçek geliştirme ekranları ve publisher.example için ayrı sentetik demo.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Metrivue">
   <meta property="og:title" content="Metrivue — See what changed. Understand why.">
-  <meta property="og:description" data-en="Local desktop analytics for website health, search, traffic and publisher revenue. Draft showcase with a synthetic publisher.example demo; not the product UI." content="Web sitesi sağlığı, arama, trafik ve yayıncı geliri için yerel masaüstü analitik. publisher.example sentetik demolu taslak vitrin; gerçek ürün ekranı değil.">
+  <meta property="og:description" data-en="Local desktop analytics for website health, search, traffic and publisher revenue. Actual development screenshots and a separate synthetic publisher.example demo." content="Local desktop analytics for website health, search, traffic and publisher revenue. Actual development screenshots and a separate synthetic publisher.example demo." data-tr="Web sitesi sağlığı, arama, trafik ve yayıncı geliri için yerel masaüstü analitik. Gerçek geliştirme ekranları ve ayrı publisher.example sentetik demosu.">
   <meta name="twitter:card" content="summary">
   <style>
     :root {
@@ -135,6 +136,13 @@
     html[data-theme="dark"] .icon-moon { display: none; }
     main { display: block; }
     section { scroll-margin-top: 92px; }
+    .screenshot-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 20px; }
+    .screenshot-card { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .screenshot-card img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--border); }
+    .screenshot-card figcaption { padding: 16px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .screenshot-card figcaption a { font-size: .82rem; font-weight: 650; color: var(--accent); }
+    .screenshot-card h3 { margin: 0; font-size: 1rem; }
+    @media (max-width: 760px) { .screenshot-grid { grid-template-columns: minmax(0,1fr); gap: 14px; } }
     .section { padding: 76px 0 0; }
     .section-head { max-width: 800px; margin-bottom: 30px; }
     .eyebrow {
@@ -420,7 +428,7 @@
   </style>
 </head>
 <body>
-  <a class="skip-link" href="#main" data-en="Skip to content">İçeriğe geç</a>
+  <a class="skip-link" href="#main" data-en="Skip to content" data-tr="İçeriğe geç">Skip to content</a>
   <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="#top" aria-label="Metrivue">
@@ -429,21 +437,22 @@
         </span>
         <span>Metrivue</span>
       </a>
-      <nav class="nav-links" aria-label="Bölümler" data-en-aria="Sections">
-        <a href="#demo" data-en="Synthetic demo">Sentetik demo</a>
-        <a href="#features" data-en="What is in the pilot">Pilotta neler var?</a>
-        <a href="#status" data-en="Status">Durum</a>
-        <a href="#roadmap" data-en="Roadmap">Yol haritası</a>
+      <nav class="nav-links" aria-label="Sections" data-en-aria="Sections" data-tr-aria="Bölümler">
+        <a href="#screenshots" data-en="Screenshots" data-tr="Ekran görüntüleri">Screenshots</a>
+        <a href="#demo" data-en="Synthetic demo" data-tr="Sentetik demo">Synthetic demo</a>
+        <a href="#features" data-en="What is in the pilot" data-tr="Pilotta neler var?">What is in the pilot</a>
+        <a href="#status" data-en="Status" data-tr="Durum">Status</a>
+        <a href="#roadmap" data-en="Roadmap" data-tr="Yol haritası">Roadmap</a>
       </nav>
       <div class="header-tools">
-        <div class="seg" role="group" aria-label="Dil" data-en-aria="Language">
-          <button type="button" class="lang-btn" data-lang="tr" lang="tr" aria-pressed="true">TR</button>
-          <button type="button" class="lang-btn" data-lang="en" lang="en" aria-pressed="false">EN</button>
+        <div class="seg" role="group" aria-label="Language" data-en-aria="Language" data-tr-aria="Dil">
+          <button type="button" class="lang-btn" data-lang="tr" lang="tr" aria-pressed="false">TR</button>
+          <button type="button" class="lang-btn" data-lang="en" lang="en" aria-pressed="true">EN</button>
         </div>
-        <button type="button" class="theme-btn" id="themeToggle" aria-pressed="false" aria-label="Koyu temaya geç">
+        <button type="button" class="theme-btn" id="themeToggle" aria-pressed="false" aria-label="Switch to dark theme">
           <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
           <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-          <span id="themeLabel">Koyu tema</span>
+          <span id="themeLabel">Dark theme</span>
         </button>
       </div>
     </div>
@@ -454,25 +463,25 @@
       <div class="wrap">
         <div class="hero-grid">
           <div class="hero-copy">
-            <div class="hero-badge"><span class="dot" aria-hidden="true"></span><span data-en="Public preview · representative mockup, not the product UI">Herkese açık önizleme · temsili görsel, gerçek ürün ekranı değil</span></div>
-            <p class="eyebrow" data-en="Metrivue · local desktop analytics">Metrivue · yerel masaüstü analitik</p>
+            <div class="hero-badge"><span class="dot" aria-hidden="true"></span><span data-en="Public preview · development screenshots below" data-tr="Herkese açık önizleme · geliştirme ekranları aşağıda">Public preview · development screenshots below</span></div>
+            <p class="eyebrow" data-en="Metrivue · local desktop analytics" data-tr="Metrivue · yerel masaüstü analitik">Metrivue · local desktop analytics</p>
             <h1>See what changed.<span>Understand why.</span></h1>
-            <p class="hero-lead" data-en="Connect website health, search, traffic and publisher revenue in one local desktop app.">Web sitesi sağlığını, aramayı, trafiği ve yayıncı gelirini tek bir yerel masaüstü uygulamasında birleştirin.</p>
-            <p class="hero-sub" data-en="A local-first desktop workspace for publishers and site owners who want to investigate drops, not guess. No paid API, mandatory cloud service or telemetry.">Düşüşleri tahmin etmek değil, incelemek isteyen yayıncılar ve site sahipleri için yerel öncelikli masaüstü çalışma alanı. Ücretli API, zorunlu bulut servisi veya izleme yok.</p>
+            <p class="hero-lead" data-en="Connect website health, search, traffic and publisher revenue in one local desktop app." data-tr="Web sitesi sağlığını, aramayı, trafiği ve yayıncı gelirini tek bir yerel masaüstü uygulamasında birleştirin.">Connect website health, search, traffic and publisher revenue in one local desktop app.</p>
+            <p class="hero-sub" data-en="A local-first desktop workspace for publishers and site owners who want to investigate drops, not guess. No paid API, mandatory cloud service or telemetry." data-tr="Düşüşleri tahmin etmek değil, incelemek isteyen yayıncılar ve site sahipleri için yerel öncelikli masaüstü çalışma alanı. Ücretli API, zorunlu bulut servisi veya izleme yok.">A local-first desktop workspace for publishers and site owners who want to investigate drops, not guess. No paid API, mandatory cloud service or telemetry.</p>
             <div class="cta-row">
-              <a class="btn btn-primary" href="#demo" data-en="Try the synthetic demo">Sentetik demoyu dene</a>
-              <a class="btn btn-secondary" href="https://github.com/cisey/metrivue" target="_blank" rel="noopener noreferrer" data-en="GitHub repository">GitHub deposu</a>
-              <a class="btn btn-ghost" href="https://github.com/cisey/metrivue/releases" target="_blank" rel="noopener noreferrer" data-en="Releases">Releases</a>
+              <a class="btn btn-primary" href="#demo" data-en="Try the synthetic demo" data-tr="Sentetik demoyu dene">Try the synthetic demo</a>
+              <a class="btn btn-secondary" href="https://github.com/cisey/metrivue" target="_blank" rel="noopener noreferrer" data-en="GitHub repository" data-tr="GitHub deposu">GitHub repository</a>
+              <a class="btn btn-ghost" href="https://github.com/cisey/metrivue/releases" target="_blank" rel="noopener noreferrer" data-en="Releases" data-tr="Releases">Releases</a>
             </div>
-            <p class="micro" data-en="GitHub links open only when clicked; this page makes no network requests.">GitHub bağlantıları yalnız tıklanınca açılır; bu sayfa ağ isteği yapmaz.</p>
+            <p class="micro" data-en="GitHub links open only when clicked; screenshots are served with this site." data-tr="GitHub bağlantıları yalnız tıklanınca açılır; ekran görüntüleri bu siteden sunulur.">GitHub links open only when clicked; screenshots are served with this site.</p>
             <ul class="chips">
-              <li data-en="33 report definitions">33 rapor tanımı</li>
-              <li data-en="Local data">Yerel veri</li>
-              <li data-en="GA4 · GSC · AdSense optional">GA4 · GSC · AdSense isteğe bağlı</li>
-              <li data-en="Windows pilot + Python 3.9+">Windows pilotu + Python 3.9+</li>
-              <li data-en="TR / EN at current extent">TR / EN (mevcut ölçüde)</li>
+              <li data-en="33 report definitions" data-tr="33 rapor tanımı">33 report definitions</li>
+              <li data-en="Local data" data-tr="Yerel veri">Local data</li>
+              <li data-en="GA4 · GSC · AdSense optional" data-tr="GA4 · GSC · AdSense isteğe bağlı">GA4 · GSC · AdSense optional</li>
+              <li data-en="Windows pilot + Python 3.9+" data-tr="Windows pilotu + Python 3.9+">Windows pilot + Python 3.9+</li>
+              <li data-en="TR / EN at current extent" data-tr="TR / EN (mevcut ölçüde)">TR / EN at current extent</li>
             </ul>
-            <div class="notice draft-note" data-en-html="&lt;strong&gt;Draft PR #13 features are not integrated or released.&lt;/strong&gt; Independent review is ongoing. The public showcase is a representative product preview, not a release."><strong>Taslak PR #13 özellikleri entegre edilmedi ve yayınlanmadı.</strong> Bağımsız inceleme sürüyor. Bu halka açık vitrin temsili bir ürün önizlemesidir; sürüm değildir.</div>
+            <div class="notice draft-note" data-en-html="&lt;strong&gt;Draft PR #13 features are not integrated or released.&lt;/strong&gt; Independent review is ongoing. The public showcase is a representative product preview, not a release." data-tr-html="&lt;strong&gt;Taslak PR #13 özellikleri entegre edilmedi ve yayınlanmadı.&lt;/strong&gt; Bağımsız inceleme sürüyor. Bu halka açık vitrin temsili bir ürün önizlemesidir; sürüm değildir."><strong>Draft PR #13 features are not integrated or released.</strong> Independent review is ongoing. The public showcase is a representative product preview, not a release.</div>
           </div>
           <div class="hero-visual">
             <figure class="svg-frame">
@@ -596,16 +605,36 @@
 </svg>
 
             </figure>
-            <figcaption data-en="Representative cover mockup · synthetic data on publisher.example · not the real product UI.">Temsili kapak mockup'ı · publisher.example üzerinde sentetik veri · gerçek ürün ekranı değil.</figcaption>
+            <figcaption data-en="Representative cover mockup · synthetic data on publisher.example · not the real product UI." data-tr="Temsili kapak mockup&#x27;ı · publisher.example üzerinde sentetik veri · gerçek ürün ekranı değil.">Representative cover mockup · synthetic data on publisher.example · not the real product UI.</figcaption>
           </div>
         </div>
 
-        <div class="stat-strip" aria-label="Ürün özeti" data-en-aria="Product at a glance">
-          <div class="stat"><strong>33</strong><span data-en="existing report definitions kept intact">mevcut rapor tanımı korunur</span></div>
-          <div class="stat"><strong>0</strong><span data-en="paid APIs required by Metrivue">Metrivue'nin zorunlu tuttuğu ücretli API</span></div>
-          <div class="stat"><strong>TR / EN</strong><span data-en="current extent; full localization planned">mevcut ölçüde; tam çeviri planlı</span></div>
-          <div class="stat"><strong>Local</strong><span data-en="profiles, history, reports and settings stay on your machine">profiller, geçmiş, raporlar ve ayarlar kendi makinenizde</span></div>
-          <div class="stat"><strong>Pilot</strong><span data-en="Windows x64 portable prerelease and Python source; real acceptance pending">Windows x64 taşınabilir ön sürüm ve Python kaynağı; gerçek kabul bekliyor</span></div>
+        <div class="stat-strip" aria-label="Product at a glance" data-en-aria="Product at a glance" data-tr-aria="Ürün özeti">
+          <div class="stat"><strong>33</strong><span data-en="existing report definitions kept intact" data-tr="mevcut rapor tanımı korunur">existing report definitions kept intact</span></div>
+          <div class="stat"><strong>0</strong><span data-en="paid APIs required by Metrivue" data-tr="Metrivue&#x27;nin zorunlu tuttuğu ücretli API">paid APIs required by Metrivue</span></div>
+          <div class="stat"><strong>TR / EN</strong><span data-en="current extent; full localization planned" data-tr="mevcut ölçüde; tam çeviri planlı">current extent; full localization planned</span></div>
+          <div class="stat"><strong>Local</strong><span data-en="profiles, history, reports and settings stay on your machine" data-tr="profiller, geçmiş, raporlar ve ayarlar kendi makinenizde">profiles, history, reports and settings stay on your machine</span></div>
+          <div class="stat"><strong>Pilot</strong><span data-en="Windows x64 portable prerelease and Python source; real acceptance pending" data-tr="Windows x64 taşınabilir ön sürüm ve Python kaynağı; gerçek kabul bekliyor">Windows x64 portable prerelease and Python source; real acceptance pending</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="screenshots">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow" data-en="REAL DESKTOP SCREENSHOTS" data-tr="GERÇEK MASAÜSTÜ EKRANLARI">REAL DESKTOP SCREENSHOTS</p>
+          <h2 data-en="A workspace designed for clarity." data-tr="Sade ve anlaşılır bir çalışma alanı.">A workspace designed for clarity.</h2>
+          <p class="lead" data-en="Light and dark themes from the actual development build (PR #16). Synthetic sample data only. The English interface is in beta; some report details remain in Turkish. These visuals are not a released version." data-tr="Gerçek geliştirme sürümünden (PR #16) açık ve koyu tema. Yalnızca temsili örnek veri kullanılmıştır. İngilizce arayüz beta aşamasındadır; bazı rapor ayrıntıları Türkçedir. Bu görseller yayınlanmış bir sürüme ait değildir.">Light and dark themes from the actual development build (PR #16). Synthetic sample data only. The English interface is in beta; some report details remain in Turkish. These visuals are not a released version.</p>
+        </div>
+        <div class="screenshot-grid">
+          <figure class="screenshot-card">
+            <img src="assets/desktop-light-en.png" data-en-src="assets/desktop-light-en.png" data-tr-src="assets/desktop-light-tr.png" alt="Metrivue light theme development screenshot, synthetic data" data-en-alt="Metrivue light theme development screenshot, synthetic data" width="1334" height="678" loading="lazy" decoding="async" data-tr-alt="Metrivue Açık tema geliştirme ekranı, temsili veriler">
+            <figcaption><h3 data-en="Light theme" data-tr="Açık tema">Light theme</h3><a href="assets/desktop-light-en.png" data-en-src="assets/desktop-light-en.png" data-tr-src="assets/desktop-light-tr.png" target="_blank" rel="noopener noreferrer" data-en="Open full-size screenshot" data-tr="Tam boy ekranı aç">Open full-size screenshot</a></figcaption>
+          </figure>
+          <figure class="screenshot-card">
+            <img src="assets/desktop-dark-en.png" data-en-src="assets/desktop-dark-en.png" data-tr-src="assets/desktop-dark-tr.png" alt="Metrivue dark theme development screenshot, synthetic data" data-en-alt="Metrivue dark theme development screenshot, synthetic data" width="1334" height="678" loading="lazy" decoding="async" data-tr-alt="Metrivue Koyu tema geliştirme ekranı, temsili veriler">
+            <figcaption><h3 data-en="Dark theme" data-tr="Koyu tema">Dark theme</h3><a href="assets/desktop-dark-en.png" data-en-src="assets/desktop-dark-en.png" data-tr-src="assets/desktop-dark-tr.png" target="_blank" rel="noopener noreferrer" data-en="Open full-size screenshot" data-tr="Tam boy ekranı aç">Open full-size screenshot</a></figcaption>
+          </figure>
         </div>
       </div>
     </section>
@@ -613,140 +642,140 @@
     <section class="section" id="demo">
       <div class="wrap">
         <div class="section-head">
-          <p class="eyebrow" data-en="Sample case · synthetic data">Örnek vaka · sentetik veri</p>
-          <h2 data-en="Why did revenue drop?">Gelir neden düştü?</h2>
-          <p class="lead" data-en="Two completed, equal 14-day periods for publisher.example. Every figure is synthetic; nothing is connected to an account, a real website or real revenue.">publisher.example için iki tamamlanmış, eşit 14 günlük dönem. Tüm sayılar sentetik; hiçbir hesaba, gerçek siteye veya gerçek gelire bağlı değil.</p>
+          <p class="eyebrow" data-en="Sample case · synthetic data" data-tr="Örnek vaka · sentetik veri">Sample case · synthetic data</p>
+          <h2 data-en="Why did revenue drop?" data-tr="Gelir neden düştü?">Why did revenue drop?</h2>
+          <p class="lead" data-en="Two completed, equal 14-day periods for publisher.example. Every figure is synthetic; nothing is connected to an account, a real website or real revenue." data-tr="publisher.example için iki tamamlanmış, eşit 14 günlük dönem. Tüm sayılar sentetik; hiçbir hesaba, gerçek siteye veya gerçek gelire bağlı değil.">Two completed, equal 14-day periods for publisher.example. Every figure is synthetic; nothing is connected to an account, a real website or real revenue.</p>
         </div>
 
         <div class="demo-shell" aria-labelledby="demoHeading">
-          <h3 id="demoHeading" class="sr-only" data-en="Interactive synthetic dashboard demo">Etkileşimli sentetik dashboard demosu</h3>
+          <h3 id="demoHeading" class="sr-only" data-en="Interactive synthetic dashboard demo" data-tr="Etkileşimli sentetik dashboard demosu">Interactive synthetic dashboard demo</h3>
           <div class="demo-top">
             <span class="dot" aria-hidden="true"></span>
-            <strong data-en="Interactive dashboard prototype">Etkileşimli dashboard prototipi</strong>
-            <span class="tag synth" data-en="SYNTHETIC DEMO">SENTETİK DEMO</span>
+            <strong data-en="Interactive dashboard prototype" data-tr="Etkileşimli dashboard prototipi">Interactive dashboard prototype</strong>
+            <span class="tag synth" data-en="SYNTHETIC DEMO" data-tr="SENTETİK DEMO">SYNTHETIC DEMO</span>
             <span class="tag">publisher.example</span>
-            <span class="tag warn" data-en="NOT CONNECTED">BAĞLI DEĞİL</span>
-            <span class="micro demo-note" data-en="Not the product UI · no real data">Gerçek ürün ekranı değil · gerçek veri yok</span>
+            <span class="tag warn" data-en="NOT CONNECTED" data-tr="BAĞLI DEĞİL">NOT CONNECTED</span>
+            <span class="micro demo-note" data-en="Not the product UI · no real data" data-tr="Gerçek ürün ekranı değil · gerçek veri yok">Not the product UI · no real data</span>
           </div>
           <div class="demo-body">
             <div class="period-row">
               <div class="period-card">
-                <span class="period-kicker" data-en="Previous period · completed">Önceki dönem · tamamlandı</span>
-                <strong data-en="1–14 Nov 2026">1–14 Kas 2026</strong>
-                <span class="small" data-en="14 days · equal length">14 gün · eşit uzunluk</span>
+                <span class="period-kicker" data-en="Previous period · completed" data-tr="Önceki dönem · tamamlandı">Previous period · completed</span>
+                <strong data-en="1–14 Nov 2026" data-tr="1–14 Kas 2026">1–14 Nov 2026</strong>
+                <span class="small" data-en="14 days · equal length" data-tr="14 gün · eşit uzunluk">14 days · equal length</span>
               </div>
               <div class="period-arrow" aria-hidden="true">→</div>
               <div class="period-card current">
-                <span class="period-kicker" data-en="Current period · completed">Güncel dönem · tamamlandı</span>
-                <strong data-en="15–28 Nov 2026">15–28 Kas 2026</strong>
-                <span class="small" data-en="14 days · equal length · synthetic">14 gün · eşit uzunluk · sentetik</span>
+                <span class="period-kicker" data-en="Current period · completed" data-tr="Güncel dönem · tamamlandı">Current period · completed</span>
+                <strong data-en="15–28 Nov 2026" data-tr="15–28 Kas 2026">15–28 Nov 2026</strong>
+                <span class="small" data-en="14 days · equal length · synthetic" data-tr="14 gün · eşit uzunluk · sentetik">14 days · equal length · synthetic</span>
               </div>
             </div>
 
-            <div class="kpi-grid" aria-label="Site toplamları, sentetik demo" data-en-aria="Site totals, synthetic demo">
+            <div class="kpi-grid" aria-label="Site totals, synthetic demo" data-en-aria="Site totals, synthetic demo" data-tr-aria="Site toplamları, sentetik demo">
               <div class="kpi">
-                <span class="kpi-label" data-en="AdSense estimated earnings (site total)">AdSense tahmini geliri (site toplamı)</span>
+                <span class="kpi-label" data-en="AdSense estimated earnings (site total)" data-tr="AdSense tahmini geliri (site toplamı)">AdSense estimated earnings (site total)</span>
                 <div class="kpi-nums"><span class="from">$420.00</span><span class="arrow" aria-hidden="true">→</span><strong>$262.50</strong></div>
                 <div class="kpi-delta neg">▼ 37.5% · −$157.50</div>
-                <span class="kpi-note" data-en="Site-level · USD · synthetic demo">Site düzeyi · USD · sentetik demo</span>
+                <span class="kpi-note" data-en="Site-level · USD · synthetic demo" data-tr="Site düzeyi · USD · sentetik demo">Site-level · USD · synthetic demo</span>
               </div>
               <div class="kpi">
-                <span class="kpi-label" data-en="Search Console clicks">Search Console tıklama</span>
+                <span class="kpi-label" data-en="Search Console clicks" data-tr="Search Console tıklama">Search Console clicks</span>
                 <div class="kpi-nums"><span class="from">12,400</span><span class="arrow" aria-hidden="true">→</span><strong>8,680</strong></div>
                 <div class="kpi-delta neg">▼ 30.0% · −3,720</div>
-                <span class="kpi-note" data-en="Site total · synthetic demo">Site toplamı · sentetik demo</span>
+                <span class="kpi-note" data-en="Site total · synthetic demo" data-tr="Site toplamı · sentetik demo">Site total · synthetic demo</span>
               </div>
               <div class="kpi">
-                <span class="kpi-label" data-en="Search Console CTR">Search Console CTR</span>
+                <span class="kpi-label" data-en="Search Console CTR" data-tr="Search Console CTR">Search Console CTR</span>
                 <div class="kpi-nums"><span class="from">2.95%</span><span class="arrow" aria-hidden="true">→</span><strong>2.19%</strong></div>
-                <div class="kpi-delta neg">▼ 0.76 <span data-en="pp">puan</span></div>
-                <span class="kpi-note" data-en="Clicks / impressions · synthetic demo">Tıklama / gösterim · sentetik demo</span>
+                <div class="kpi-delta neg">▼ 0.76 <span data-en="pp" data-tr="puan">pp</span></div>
+                <span class="kpi-note" data-en="Clicks / impressions · synthetic demo" data-tr="Tıklama / gösterim · sentetik demo">Clicks / impressions · synthetic demo</span>
               </div>
               <div class="kpi">
-                <span class="kpi-label" data-en="GA4 page views">GA4 sayfa görüntüleme</span>
+                <span class="kpi-label" data-en="GA4 page views" data-tr="GA4 sayfa görüntüleme">GA4 page views</span>
                 <div class="kpi-nums"><span class="from">17,600</span><span class="arrow" aria-hidden="true">→</span><strong>15,100</strong></div>
                 <div class="kpi-delta neg">▼ 14.2% · −2,500</div>
-                <span class="kpi-note" data-en="Site total · synthetic demo">Site toplamı · sentetik demo</span>
+                <span class="kpi-note" data-en="Site total · synthetic demo" data-tr="Site toplamı · sentetik demo">Site total · synthetic demo</span>
               </div>
             </div>
 
             <div class="chart-card">
               <div class="chart-wrap" id="chart"></div>
-              <noscript><p class="tiny" data-en="The chart and the interactive table need JavaScript. This page makes no network requests.">Grafik ve etkileşimli tablo için JavaScript gerekir. Bu sayfa ağ isteği yapmaz.</p></noscript>
+              <noscript><p class="tiny" data-en="The chart and the interactive table need JavaScript. Screenshots are hosted on this site." data-tr="Grafik ve etkileşimli tablo için JavaScript gerekir. Ekran görüntüleri bu sitede barındırılır.">The chart and the interactive table need JavaScript. Screenshots are hosted on this site.</p></noscript>
             </div>
 
-            <div class="filters" role="group" aria-label="Sayfaları filtrele" data-en-aria="Filter pages">
-              <span class="filters-label" data-en="Filter pages">Sayfaları filtrele</span>
-              <button type="button" class="chip" data-filter="all" aria-pressed="true"><span data-en="All pages">Tüm sayfalar</span><span class="count" data-count="all">7</span></button>
-              <button type="button" class="chip" data-filter="clickDrop" aria-pressed="false"><span data-en="Click loss ≥20%">Tıklama kaybı ≥%20</span><span class="count" data-count="clickDrop">4</span></button>
-              <button type="button" class="chip" data-filter="tech" aria-pressed="false"><span data-en="Technical flag">Teknik bulgu</span><span class="count" data-count="tech">3</span></button>
-              <button type="button" class="chip" data-filter="adUnknown" aria-pressed="false"><span data-en="Page AdSense unknown">Sayfa AdSense bilinmiyor</span><span class="count" data-count="adUnknown">5</span></button>
+            <div class="filters" role="group" aria-label="Filter pages" data-en-aria="Filter pages" data-tr-aria="Sayfaları filtrele">
+              <span class="filters-label" data-en="Filter pages" data-tr="Sayfaları filtrele">Filter pages</span>
+              <button type="button" class="chip" data-filter="all" aria-pressed="true"><span data-en="All pages" data-tr="Tüm sayfalar">All pages</span><span class="count" data-count="all">7</span></button>
+              <button type="button" class="chip" data-filter="clickDrop" aria-pressed="false"><span data-en="Click loss ≥20%" data-tr="Tıklama kaybı ≥%20">Click loss ≥20%</span><span class="count" data-count="clickDrop">4</span></button>
+              <button type="button" class="chip" data-filter="tech" aria-pressed="false"><span data-en="Technical flag" data-tr="Teknik bulgu">Technical flag</span><span class="count" data-count="tech">3</span></button>
+              <button type="button" class="chip" data-filter="adUnknown" aria-pressed="false"><span data-en="Page AdSense unknown" data-tr="Sayfa AdSense bilinmiyor">Page AdSense unknown</span><span class="count" data-count="adUnknown">5</span></button>
             </div>
 
             <div class="table-summary">
-              <span id="rowCount" aria-live="polite" data-en="Showing 7 pages">7 sayfa gösteriliyor</span>
-              <span data-en="Site totals: GSC clicks 12,400 → 8,680 (−30.0%) · GA4 views 17,600 → 15,100 (−14.2%) · site earnings $420.00 → $262.50 (−37.5%). Page-level AdSense is not summed to site total.">Site toplamı: GSC tıklama 12,400 → 8,680 (−30.0%) · GA4 görüntüleme 17,600 → 15,100 (−14.2%) · site geliri $420.00 → $262.50 (−37.5%). Sayfa düzeyi AdSense site toplamına eklenmez.</span>
+              <span id="rowCount" aria-live="polite" data-en="Showing 7 pages" data-tr="7 sayfa gösteriliyor">Showing 7 pages</span>
+              <span data-en="Site totals: GSC clicks 12,400 → 8,680 (−30.0%) · GA4 views 17,600 → 15,100 (−14.2%) · site earnings $420.00 → $262.50 (−37.5%). Page-level AdSense is not summed to site total." data-tr="Site toplamı: GSC tıklama 12,400 → 8,680 (−30.0%) · GA4 görüntüleme 17,600 → 15,100 (−14.2%) · site geliri $420.00 → $262.50 (−37.5%). Sayfa düzeyi AdSense site toplamına eklenmez.">Site totals: GSC clicks 12,400 → 8,680 (−30.0%) · GA4 views 17,600 → 15,100 (−14.2%) · site earnings $420.00 → $262.50 (−37.5%). Page-level AdSense is not summed to site total.</span>
             </div>
 
-            <div class="table-scroll" role="region" aria-label="Sayfa karşılaştırma tablosu" data-en-aria="Page comparison table" tabindex="0">
+            <div class="table-scroll" role="region" aria-label="Page comparison table" data-en-aria="Page comparison table" tabindex="0" data-tr-aria="Sayfa karşılaştırma tablosu">
               <table>
-                <caption class="sr-only" data-en="Synthetic demo: page comparison for publisher.example with previous and current period values">Sentetik demo: publisher.example için önceki ve güncel dönem sayfa karşılaştırması</caption>
+                <caption class="sr-only" data-en="Synthetic demo: page comparison for publisher.example with previous and current period values" data-tr="Sentetik demo: publisher.example için önceki ve güncel dönem sayfa karşılaştırması">Synthetic demo: page comparison for publisher.example with previous and current period values</caption>
                 <thead>
                   <tr>
-                    <th scope="col" data-en="Page (select for detail)">Sayfa (ayrıntı için seç)</th>
-                    <th scope="col" data-en="GSC clicks · prev → curr">GSC tıklama · önceki → güncel</th>
-                    <th scope="col" data-en="GSC impressions · prev → curr">GSC gösterim · önceki → güncel</th>
-                    <th scope="col" data-en="GSC CTR · prev → curr">GSC CTR · önceki → güncel</th>
-                    <th scope="col" data-en="GA4 views · prev → curr">GA4 görüntüleme · önceki → güncel</th>
-                    <th scope="col" data-en="Page AdSense · prev → curr">Sayfa AdSense · önceki → güncel</th>
-                    <th scope="col" data-en="Technical flag · scan UTC">Teknik bulgu · tarama UTC</th>
+                    <th scope="col" data-en="Page (select for detail)" data-tr="Sayfa (ayrıntı için seç)">Page (select for detail)</th>
+                    <th scope="col" data-en="GSC clicks · prev → curr" data-tr="GSC tıklama · önceki → güncel">GSC clicks · prev → curr</th>
+                    <th scope="col" data-en="GSC impressions · prev → curr" data-tr="GSC gösterim · önceki → güncel">GSC impressions · prev → curr</th>
+                    <th scope="col" data-en="GSC CTR · prev → curr" data-tr="GSC CTR · önceki → güncel">GSC CTR · prev → curr</th>
+                    <th scope="col" data-en="GA4 views · prev → curr" data-tr="GA4 görüntüleme · önceki → güncel">GA4 views · prev → curr</th>
+                    <th scope="col" data-en="Page AdSense · prev → curr" data-tr="Sayfa AdSense · önceki → güncel">Page AdSense · prev → curr</th>
+                    <th scope="col" data-en="Technical flag · scan UTC" data-tr="Teknik bulgu · tarama UTC">Technical flag · scan UTC</th>
                   </tr>
                 </thead>
                 <tbody id="pageBody"></tbody>
               </table>
             </div>
             <div class="table-legend">
-              <span><span class="unknown" data-en="Unknown">Bilinmiyor</span> <span data-en="= missing or unavailable, never filled with zero">= eksik veya alınamadı; asla sıfır sayılmaz</span></span>
-              <span><span class="zero">0</span> <span data-en="= real zero">= gerçek sıfır</span></span>
-              <span data-en="Page-level AdSense can be partial or unknown; site earnings come from the site-total report.">Sayfa düzeyi AdSense kısmi veya bilinmiyor olabilir; site geliri site toplamı raporundan gelir.</span>
+              <span><span class="unknown" data-en="Unknown" data-tr="Bilinmiyor">Unknown</span> <span data-en="= missing or unavailable, never filled with zero" data-tr="= eksik veya alınamadı; asla sıfır sayılmaz">= missing or unavailable, never filled with zero</span></span>
+              <span><span class="zero">0</span> <span data-en="= real zero" data-tr="= gerçek sıfır">= real zero</span></span>
+              <span data-en="Page-level AdSense can be partial or unknown; site earnings come from the site-total report." data-tr="Sayfa düzeyi AdSense kısmi veya bilinmiyor olabilir; site geliri site toplamı raporundan gelir.">Page-level AdSense can be partial or unknown; site earnings come from the site-total report.</span>
             </div>
 
             <section class="detail-panel" id="detail" aria-labelledby="detailHeading" aria-live="polite" aria-atomic="true">
-              <div class="sr-only" id="detailHeading" data-en="Selected page detail">Seçili sayfa ayrıntısı</div>
-              <noscript><p class="tiny" data-en="Select a page row to see search, traffic, revenue, technical health and a possible-cause hypothesis. JavaScript is required.">Ayrıntı için bir sayfa satırı seçin. JavaScript gerekir.</p></noscript>
+              <div class="sr-only" id="detailHeading" data-en="Selected page detail" data-tr="Seçili sayfa ayrıntısı">Selected page detail</div>
+              <noscript><p class="tiny" data-en="Select a page row to see search, traffic, revenue, technical health and a possible-cause hypothesis. JavaScript is required." data-tr="Ayrıntı için bir sayfa satırı seçin. JavaScript gerekir.">Select a page row to see search, traffic, revenue, technical health and a possible-cause hypothesis. JavaScript is required.</p></noscript>
             </section>
           </div>
         </div>
-        <p class="micro" data-en="Synthetic demo only. This prototype is not wired to Metrivue, Google APIs, local databases or any real data. Missing values are shown as Unknown; a hypothesis is never evidence.">Yalnız sentetik demo. Bu prototip Metrivue'ya, Google API'lerine, yerel veritabanlarına veya herhangi bir gerçek veriye bağlı değildir. Eksik değerler Bilinmiyor olarak gösterilir; hipotez kanıt değildir.</p>
+        <p class="micro" data-en="Synthetic demo only. This prototype is not wired to Metrivue, Google APIs, local databases or any real data. Missing values are shown as Unknown; a hypothesis is never evidence." data-tr="Yalnız sentetik demo. Bu prototip Metrivue&#x27;ya, Google API&#x27;lerine, yerel veritabanlarına veya herhangi bir gerçek veriye bağlı değildir. Eksik değerler Bilinmiyor olarak gösterilir; hipotez kanıt değildir.">Synthetic demo only. This prototype is not wired to Metrivue, Google APIs, local databases or any real data. Missing values are shown as Unknown; a hypothesis is never evidence.</p>
       </div>
     </section>
     <section class="section" id="honesty">
       <div class="wrap">
         <div class="section-head">
-          <p class="eyebrow" data-en="Data honesty">Veri dürüstlüğü</p>
-          <h2 data-en="What changed is not automatically why.">Değişen şey, otomatik olarak nedeni değildir.</h2>
-          <p class="lead" data-en="Metrivue keeps evidence, gaps and possible explanations separate. The demo follows the same rules.">Metrivue kanıtı, boşlukları ve olası açıklamaları ayrı tutar. Demo da aynı kuralları izler.</p>
+          <p class="eyebrow" data-en="Data honesty" data-tr="Veri dürüstlüğü">Data honesty</p>
+          <h2 data-en="What changed is not automatically why." data-tr="Değişen şey, otomatik olarak nedeni değildir.">What changed is not automatically why.</h2>
+          <p class="lead" data-en="Metrivue keeps evidence, gaps and possible explanations separate. The demo follows the same rules." data-tr="Metrivue kanıtı, boşlukları ve olası açıklamaları ayrı tutar. Demo da aynı kuralları izler.">Metrivue keeps evidence, gaps and possible explanations separate. The demo follows the same rules.</p>
         </div>
         <div class="honesty-grid">
           <div class="honesty-card">
             <span class="big">MISSING ≠ 0</span>
-            <h3 data-en="Missing is not zero">Eksik, sıfır değildir</h3>
-            <p data-en="A missing or unavailable value stays Unknown. A real zero is shown as zero. Missing values are never silently filled in.">Eksik veya alınamayan değer Bilinmiyor kalır. Gerçek sıfır, sıfır olarak gösterilir. Eksik değerler sessizce doldurulmaz.</p>
+            <h3 data-en="Missing is not zero" data-tr="Eksik, sıfır değildir">Missing is not zero</h3>
+            <p data-en="A missing or unavailable value stays Unknown. A real zero is shown as zero. Missing values are never silently filled in." data-tr="Eksik veya alınamayan değer Bilinmiyor kalır. Gerçek sıfır, sıfır olarak gösterilir. Eksik değerler sessizce doldurulmaz.">A missing or unavailable value stays Unknown. A real zero is shown as zero. Missing values are never silently filled in.</p>
           </div>
           <div class="honesty-card">
             <span class="big">SCAN TIME ≠ PERIOD</span>
-            <h3 data-en="Scan time is separate">Tarama zamanı ayrıdır</h3>
-            <p data-en="Local technical scans have UTC timestamps. Google reports have their own dates and calendars. They are shown side by side, never merged into one timestamp.">Yerel teknik taramaların UTC zamanı vardır. Google raporlarının kendi tarih ve takvimleri vardır. Yan yana gösterilir; tek zaman damgasında birleştirilmez.</p>
+            <h3 data-en="Scan time is separate" data-tr="Tarama zamanı ayrıdır">Scan time is separate</h3>
+            <p data-en="Local technical scans have UTC timestamps. Google reports have their own dates and calendars. They are shown side by side, never merged into one timestamp." data-tr="Yerel teknik taramaların UTC zamanı vardır. Google raporlarının kendi tarih ve takvimleri vardır. Yan yana gösterilir; tek zaman damgasında birleştirilmez.">Local technical scans have UTC timestamps. Google reports have their own dates and calendars. They are shown side by side, never merged into one timestamp.</p>
           </div>
           <div class="honesty-card">
             <span class="big">OVERLAP ≠ CAUSE</span>
-            <h3 data-en="A hypothesis is not evidence">Hipotez, kanıt değildir</h3>
-            <p data-en="A change that overlaps with a drop is a lead to check, not a proven cause. The demo labels every possible explanation as a hypothesis.">Düşüşle çakışan bir değişiklik, kontrol edilecek bir ipucudur; kanıtlanmış neden değildir. Demo, her olası açıklamayı hipotez olarak etiketler.</p>
+            <h3 data-en="A hypothesis is not evidence" data-tr="Hipotez, kanıt değildir">A hypothesis is not evidence</h3>
+            <p data-en="A change that overlaps with a drop is a lead to check, not a proven cause. The demo labels every possible explanation as a hypothesis." data-tr="Düşüşle çakışan bir değişiklik, kontrol edilecek bir ipucudur; kanıtlanmış neden değildir. Demo, her olası açıklamayı hipotez olarak etiketler.">A change that overlaps with a drop is a lead to check, not a proven cause. The demo labels every possible explanation as a hypothesis.</p>
           </div>
           <div class="honesty-card">
             <span class="big">PAGE ADSENSE = ?</span>
-            <h3 data-en="Page-level revenue may be unknown">Sayfa düzeyi gelir bilinmeyebilir</h3>
-            <p data-en="AdSense page-level queries can return no usable data, and the real pilot saw an API error for one query. Site-level totals and page-level values are kept distinct.">AdSense sayfa düzeyi sorguları kullanılabilir veri döndürmeyebilir; gerçek pilotta bir sorgu API hatası verdi. Site düzeyi toplamlar ile sayfa düzeyi değerler ayrı tutulur.</p>
+            <h3 data-en="Page-level revenue may be unknown" data-tr="Sayfa düzeyi gelir bilinmeyebilir">Page-level revenue may be unknown</h3>
+            <p data-en="AdSense page-level queries can return no usable data, and the real pilot saw an API error for one query. Site-level totals and page-level values are kept distinct." data-tr="AdSense sayfa düzeyi sorguları kullanılabilir veri döndürmeyebilir; gerçek pilotta bir sorgu API hatası verdi. Site düzeyi toplamlar ile sayfa düzeyi değerler ayrı tutulur.">AdSense page-level queries can return no usable data, and the real pilot saw an API error for one query. Site-level totals and page-level values are kept distinct.</p>
           </div>
         </div>
       </div>
@@ -755,9 +784,9 @@
     <section class="section" id="how">
       <div class="wrap">
         <div class="section-head">
-          <p class="eyebrow" data-en="One local workspace">Tek yerel çalışma alanı</p>
-          <h2 data-en="How the pieces fit together">Parçalar nasıl birleşir?</h2>
-          <p class="lead" data-en="Website checks work without Google credentials. GA4, Search Console and AdSense are optional, explicitly mapped, and owned by the user.">Site kontrolleri Google kimlik bilgisi olmadan çalışır. GA4, Search Console ve AdSense isteğe bağlıdır, açıkça eşleştirilir ve kullanıcıya aittir.</p>
+          <p class="eyebrow" data-en="One local workspace" data-tr="Tek yerel çalışma alanı">One local workspace</p>
+          <h2 data-en="How the pieces fit together" data-tr="Parçalar nasıl birleşir?">How the pieces fit together</h2>
+          <p class="lead" data-en="Website checks work without Google credentials. GA4, Search Console and AdSense are optional, explicitly mapped, and owned by the user." data-tr="Site kontrolleri Google kimlik bilgisi olmadan çalışır. GA4, Search Console ve AdSense isteğe bağlıdır, açıkça eşleştirilir ve kullanıcıya aittir.">Website checks work without Google credentials. GA4, Search Console and AdSense are optional, explicitly mapped, and owned by the user.</p>
         </div>
         <figure class="svg-frame">
           <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="660" viewBox="0 0 1200 660" role="img" aria-labelledby="diagram-title diagram-desc">
@@ -907,64 +936,64 @@
 </svg>
 
         </figure>
-        <figcaption data-en="Illustrative diagram, not the app UI. publisher.example is synthetic and not connected.">Temsili diyagram, uygulama ekranı değil. publisher.example sentetiktir ve bağlı değildir.</figcaption>
+        <figcaption data-en="Illustrative diagram, not the app UI. publisher.example is synthetic and not connected." data-tr="Temsili diyagram, uygulama ekranı değil. publisher.example sentetiktir ve bağlı değildir.">Illustrative diagram, not the app UI. publisher.example is synthetic and not connected.</figcaption>
       </div>
     </section>
 
     <section class="section" id="features">
       <div class="wrap">
         <div class="section-head">
-          <p class="eyebrow" data-en="Current pilot and source baseline">Mevcut pilot ve kaynak durumu</p>
-          <h2 data-en="What the current pilot includes">Mevcut pilotta neler var?</h2>
-          <p class="lead" data-en="This showcase describes the current pilot/source baseline at its real extent. The draft PR #13 integration is not included as shipped capability.">Bu vitrin mevcut pilot/kaynak durumunu gerçek kapsamıyla anlatır. Taslak PR #13 entegrasyonu yayınlanmış özellik olarak gösterilmez.</p>
+          <p class="eyebrow" data-en="Current pilot and source baseline" data-tr="Mevcut pilot ve kaynak durumu">Current pilot and source baseline</p>
+          <h2 data-en="What the current pilot includes" data-tr="Mevcut pilotta neler var?">What the current pilot includes</h2>
+          <p class="lead" data-en="This showcase describes the current pilot/source baseline at its real extent. The draft PR #13 integration is not included as shipped capability." data-tr="Bu vitrin mevcut pilot/kaynak durumunu gerçek kapsamıyla anlatır. Taslak PR #13 entegrasyonu yayınlanmış özellik olarak gösterilmez.">This showcase describes the current pilot/source baseline at its real extent. The draft PR #13 integration is not included as shipped capability.</p>
         </div>
         <div class="feature-grid">
           <article class="feature-card">
-            <div class="feature-top"><h3 data-en="One local desktop workspace">Tek yerel masaüstü çalışma alanı</h3><span class="tag synth" data-en="PILOT">PİLOT</span></div>
-            <p data-en="Site profiles, local SQLite history, saved reports and UI settings live on your machine. Site mappings are explicit; unmatched Google sources are not silently guessed.">Site profilleri, yerel SQLite geçmişi, kayıtlı raporlar ve arayüz ayarları kendi makinenizde kalır. Site eşleştirmeleri açıktır; eşleşmeyen Google kaynakları sessizce tahmin edilmez.</p>
+            <div class="feature-top"><h3 data-en="One local desktop workspace" data-tr="Tek yerel masaüstü çalışma alanı">One local desktop workspace</h3><span class="tag synth" data-en="PILOT" data-tr="PİLOT">PILOT</span></div>
+            <p data-en="Site profiles, local SQLite history, saved reports and UI settings live on your machine. Site mappings are explicit; unmatched Google sources are not silently guessed." data-tr="Site profilleri, yerel SQLite geçmişi, kayıtlı raporlar ve arayüz ayarları kendi makinenizde kalır. Site eşleştirmeleri açıktır; eşleşmeyen Google kaynakları sessizce tahmin edilmez.">Site profiles, local SQLite history, saved reports and UI settings live on your machine. Site mappings are explicit; unmatched Google sources are not silently guessed.</p>
             <ul>
-              <li data-en="No mandatory cloud service or paid API">Zorunlu bulut servisi veya ücretli API yok</li>
-              <li data-en="Local files excluded from Git by the repository rules">Yerel dosyalar depo kurallarıyla Git dışında tutulur</li>
+              <li data-en="No mandatory cloud service or paid API" data-tr="Zorunlu bulut servisi veya ücretli API yok">No mandatory cloud service or paid API</li>
+              <li data-en="Local files excluded from Git by the repository rules" data-tr="Yerel dosyalar depo kurallarıyla Git dışında tutulur">Local files excluded from Git by the repository rules</li>
             </ul>
           </article>
           <article class="feature-card">
-            <div class="feature-top"><h3 data-en="33 report definitions kept intact">33 rapor tanımı korunur</h3><span class="tag synth" data-en="PILOT">PİLOT</span></div>
-            <p data-en="The original GMetrics Desk report definitions and exports remain: GA4, Search Console and AdSense reports, period comparisons, filters, CSV and Markdown export.">Özgün GMetrics Desk rapor tanımları ve dışa aktarımları korunur: GA4, Search Console ve AdSense raporları, dönem karşılaştırmaları, filtreler, CSV ve Markdown dışa aktarımı.</p>
+            <div class="feature-top"><h3 data-en="33 report definitions kept intact" data-tr="33 rapor tanımı korunur">33 report definitions kept intact</h3><span class="tag synth" data-en="PILOT" data-tr="PİLOT">PILOT</span></div>
+            <p data-en="The original GMetrics Desk report definitions and exports remain: GA4, Search Console and AdSense reports, period comparisons, filters, CSV and Markdown export." data-tr="Özgün GMetrics Desk rapor tanımları ve dışa aktarımları korunur: GA4, Search Console ve AdSense raporları, dönem karşılaştırmaları, filtreler, CSV ve Markdown dışa aktarımı.">The original GMetrics Desk report definitions and exports remain: GA4, Search Console and AdSense reports, period comparisons, filters, CSV and Markdown export.</p>
             <ul>
-              <li data-en="Existing report output formats are preserved">Mevcut rapor çıktı biçimleri korunur</li>
-              <li data-en="Raw API rows, currency and missing-data notes are exported">Ham API satırları, para birimi ve eksik veri notları dışa aktarılır</li>
+              <li data-en="Existing report output formats are preserved" data-tr="Mevcut rapor çıktı biçimleri korunur">Existing report output formats are preserved</li>
+              <li data-en="Raw API rows, currency and missing-data notes are exported" data-tr="Ham API satırları, para birimi ve eksik veri notları dışa aktarılır">Raw API rows, currency and missing-data notes are exported</li>
             </ul>
           </article>
           <article class="feature-card">
-            <div class="feature-top"><h3 data-en="GA4, GSC and AdSense are optional">GA4, GSC ve AdSense isteğe bağlı</h3><span class="tag synth" data-en="OPTIONAL">İSTEĞE BAĞLI</span></div>
-            <p data-en="Google metrics use your own desktop OAuth client and your own Google Cloud project. Without credentials, website checks still run and CSV / sample paths remain available.">Google metrikleri kendi masaüstü OAuth istemcinizi ve kendi Google Cloud projenizi kullanır. Kimlik bilgisi olmadan site kontrolleri yine çalışır; CSV ve temsili örnek yolları kullanılabilir kalır.</p>
+            <div class="feature-top"><h3 data-en="GA4, GSC and AdSense are optional" data-tr="GA4, GSC ve AdSense isteğe bağlı">GA4, GSC and AdSense are optional</h3><span class="tag synth" data-en="OPTIONAL" data-tr="İSTEĞE BAĞLI">OPTIONAL</span></div>
+            <p data-en="Google metrics use your own desktop OAuth client and your own Google Cloud project. Without credentials, website checks still run and CSV / sample paths remain available." data-tr="Google metrikleri kendi masaüstü OAuth istemcinizi ve kendi Google Cloud projenizi kullanır. Kimlik bilgisi olmadan site kontrolleri yine çalışır; CSV ve temsili örnek yolları kullanılabilir kalır.">Google metrics use your own desktop OAuth client and your own Google Cloud project. Without credentials, website checks still run and CSV / sample paths remain available.</p>
             <ul>
-              <li data-en="No paid service is required by Metrivue">Metrivue ücretli servis gerektirmez</li>
-              <li data-en="OAuth tokens and reports stay local">OAuth tokenları ve raporlar yerelde kalır</li>
+              <li data-en="No paid service is required by Metrivue" data-tr="Metrivue ücretli servis gerektirmez">No paid service is required by Metrivue</li>
+              <li data-en="OAuth tokens and reports stay local" data-tr="OAuth tokenları ve raporlar yerelde kalır">OAuth tokens and reports stay local</li>
             </ul>
           </article>
           <article class="feature-card">
-            <div class="feature-top"><h3 data-en="Static technical health checks">Statik teknik sağlık kontrolleri</h3><span class="tag synth" data-en="PILOT">PİLOT</span></div>
-            <p data-en="Single-page and multi-URL checks cover HTTP status, redirect chains, canonical, title, meta description, H1, noindex signals, same-host link results and sitemap discovery.">Tek sayfa ve çoklu URL kontrolleri HTTP durumu, yönlendirme zinciri, canonical, title, meta description, H1, noindex sinyalleri, aynı host bağlantı sonuçları ve sitemap keşfini kapsar.</p>
+            <div class="feature-top"><h3 data-en="Static technical health checks" data-tr="Statik teknik sağlık kontrolleri">Static technical health checks</h3><span class="tag synth" data-en="PILOT" data-tr="PİLOT">PILOT</span></div>
+            <p data-en="Single-page and multi-URL checks cover HTTP status, redirect chains, canonical, title, meta description, H1, noindex signals, same-host link results and sitemap discovery." data-tr="Tek sayfa ve çoklu URL kontrolleri HTTP durumu, yönlendirme zinciri, canonical, title, meta description, H1, noindex sinyalleri, aynı host bağlantı sonuçları ve sitemap keşfini kapsar.">Single-page and multi-URL checks cover HTTP status, redirect chains, canonical, title, meta description, H1, noindex signals, same-host link results and sitemap discovery.</p>
             <ul>
-              <li data-en="Static HTML only; JavaScript is not executed">Yalnız statik HTML; JavaScript çalıştırılmaz</li>
-              <li data-en="robots.txt handling is approximate; not a Google index verdict">robots.txt değerlendirmesi yaklaşıktır; Google dizin kararı değildir</li>
+              <li data-en="Static HTML only; JavaScript is not executed" data-tr="Yalnız statik HTML; JavaScript çalıştırılmaz">Static HTML only; JavaScript is not executed</li>
+              <li data-en="robots.txt handling is approximate; not a Google index verdict" data-tr="robots.txt değerlendirmesi yaklaşıktır; Google dizin kararı değildir">robots.txt handling is approximate; not a Google index verdict</li>
             </ul>
           </article>
           <article class="feature-card">
-            <div class="feature-top"><h3 data-en="Search, traffic and revenue in one review">Arama, trafik ve gelir tek incelemede</h3><span class="tag synth" data-en="PILOT">PİLOT</span></div>
-            <p data-en="Page review combines exact-URL GA4, Search Console and AdSense page values with signals, source and period labels. Site-level totals are separate; page-level AdSense can be unknown.">Sayfa incelemesi tam URL bazında GA4, Search Console ve AdSense sayfa değerlerini sinyaller, kaynak ve dönem etiketleriyle birleştirir. Site düzeyi toplamlar ayrıdır; sayfa düzeyi AdSense bilinmeyebilir.</p>
+            <div class="feature-top"><h3 data-en="Search, traffic and revenue in one review" data-tr="Arama, trafik ve gelir tek incelemede">Search, traffic and revenue in one review</h3><span class="tag synth" data-en="PILOT" data-tr="PİLOT">PILOT</span></div>
+            <p data-en="Page review combines exact-URL GA4, Search Console and AdSense page values with signals, source and period labels. Site-level totals are separate; page-level AdSense can be unknown." data-tr="Sayfa incelemesi tam URL bazında GA4, Search Console ve AdSense sayfa değerlerini sinyaller, kaynak ve dönem etiketleriyle birleştirir. Site düzeyi toplamlar ayrıdır; sayfa düzeyi AdSense bilinmeyebilir.">Page review combines exact-URL GA4, Search Console and AdSense page values with signals, source and period labels. Site-level totals are separate; page-level AdSense can be unknown.</p>
             <ul>
-              <li data-en="Different queries, mobile URLs and hosts are not merged">Farklı sorgular, mobil URL'ler ve hostlar birleştirilmez</li>
-              <li data-en="Two complete, equal periods; no percentage when the previous value is zero">İki tamamlanmış, eşit dönem; önceki değer sıfırsa yüzde hesaplanmaz</li>
+              <li data-en="Different queries, mobile URLs and hosts are not merged" data-tr="Farklı sorgular, mobil URL&#x27;ler ve hostlar birleştirilmez">Different queries, mobile URLs and hosts are not merged</li>
+              <li data-en="Two complete, equal periods; no percentage when the previous value is zero" data-tr="İki tamamlanmış, eşit dönem; önceki değer sıfırsa yüzde hesaplanmaz">Two complete, equal periods; no percentage when the previous value is zero</li>
             </ul>
           </article>
           <article class="feature-card">
-            <div class="feature-top"><h3 data-en="TR / EN, light / dark, Windows pilot">TR / EN, açık / koyu, Windows pilotu</h3><span class="tag" data-en="CURRENT EXTENT">MEVCUT ÖLÇÜDE</span></div>
-            <p data-en="Turkish and English UI selection, light and dark theme, a portable Windows x64 pilot ZIP and Python 3.9+ / Tkinter source are present. English is a preview at the current extent.">Türkçe ve İngilizce arayüz seçimi, açık ve koyu tema, taşınabilir Windows x64 pilot ZIP'i ve Python 3.9+ / Tkinter kaynağı mevcuttur. İngilizce, mevcut ölçüde bir önizlemedir.</p>
+            <div class="feature-top"><h3 data-en="TR / EN, light / dark, Windows pilot" data-tr="TR / EN, açık / koyu, Windows pilotu">TR / EN, light / dark, Windows pilot</h3><span class="tag" data-en="CURRENT EXTENT" data-tr="MEVCUT ÖLÇÜDE">CURRENT EXTENT</span></div>
+            <p data-en="Turkish and English UI selection, light and dark theme, a portable Windows x64 pilot ZIP and Python 3.9+ / Tkinter source are present. English is a preview at the current extent." data-tr="Türkçe ve İngilizce arayüz seçimi, açık ve koyu tema, taşınabilir Windows x64 pilot ZIP&#x27;i ve Python 3.9+ / Tkinter kaynağı mevcuttur. İngilizce, mevcut ölçüde bir önizlemedir.">Turkish and English UI selection, light and dark theme, a portable Windows x64 pilot ZIP and Python 3.9+ / Tkinter source are present. English is a preview at the current extent.</p>
             <ul>
-              <li data-en="Some dynamic messages, report names and findings may stay Turkish">Bazı dinamik mesajlar, rapor adları ve bulgular Türkçe kalabilir</li>
-              <li data-en="The Windows zip is an unsigned prerelease; real acceptance is pending">Windows ZIP imzasız bir ön sürümdür; gerçek kabul bekliyor</li>
+              <li data-en="Some dynamic messages, report names and findings may stay Turkish" data-tr="Bazı dinamik mesajlar, rapor adları ve bulgular Türkçe kalabilir">Some dynamic messages, report names and findings may stay Turkish</li>
+              <li data-en="The Windows zip is an unsigned prerelease; real acceptance is pending" data-tr="Windows ZIP imzasız bir ön sürümdür; gerçek kabul bekliyor">The Windows zip is an unsigned prerelease; real acceptance is pending</li>
             </ul>
           </article>
         </div>
@@ -974,30 +1003,30 @@
     <section class="section" id="status">
       <div class="wrap">
         <div class="section-head">
-          <p class="eyebrow" data-en="Pilot status">Pilot durumu</p>
-          <h2 data-en="Honest status, including what is not verified">Doğrulananlar ve doğrulanmayanlar</h2>
-          <p class="lead" data-en="Metrivue is an early local desktop integration. It is not a finished release, and nothing here claims real customer, Google certification or award validation.">Metrivue erken aşamada bir yerel masaüstü birleşimidir. Tamamlanmış bir sürüm değildir; burada gerçek müşteri, Google sertifikası veya ödül doğrulaması iddia edilmez.</p>
+          <p class="eyebrow" data-en="Pilot status" data-tr="Pilot durumu">Pilot status</p>
+          <h2 data-en="Honest status, including what is not verified" data-tr="Doğrulananlar ve doğrulanmayanlar">Honest status, including what is not verified</h2>
+          <p class="lead" data-en="Metrivue is an early local desktop integration. It is not a finished release, and nothing here claims real customer, Google certification or award validation." data-tr="Metrivue erken aşamada bir yerel masaüstü birleşimidir. Tamamlanmış bir sürüm değildir; burada gerçek müşteri, Google sertifikası veya ödül doğrulaması iddia edilmez.">Metrivue is an early local desktop integration. It is not a finished release, and nothing here claims real customer, Google certification or award validation.</p>
         </div>
         <div class="status-grid">
           <article class="status-card">
-            <h3><span data-en="Portable Windows pilot">Taşınabilir Windows pilotu</span><span class="tag warn" data-en="PRERELEASE">ÖN SÜRÜM</span></h3>
-            <p data-en="A portable Windows x64 ZIP pilot is published on GitHub Releases. It is an unsigned prerelease; real Windows visual user acceptance, Google account acceptance and Excel validation are still pending.">GitHub Releases üzerinde taşınabilir Windows x64 ZIP pilotu bulunur. İmzasız bir ön sürümdür; gerçek Windows görsel kullanıcı kabulü, Google hesabı kabulü ve Excel doğrulaması hâlâ bekliyor.</p>
-            <p data-en="The Python source path needs Python 3.9+ with Tkinter. Optional Google packages are installed only for source use when needed.">Python kaynak yolu Python 3.9+ ve Tkinter gerektirir. İsteğe bağlı Google paketleri yalnız kaynaktan kullanımda gerektiğinde kurulur.</p>
+            <h3><span data-en="Portable Windows pilot" data-tr="Taşınabilir Windows pilotu">Portable Windows pilot</span><span class="tag warn" data-en="PRERELEASE" data-tr="ÖN SÜRÜM">PRERELEASE</span></h3>
+            <p data-en="A portable Windows x64 ZIP pilot is published on GitHub Releases. It is an unsigned prerelease; real Windows visual user acceptance, Google account acceptance and Excel validation are still pending." data-tr="GitHub Releases üzerinde taşınabilir Windows x64 ZIP pilotu bulunur. İmzasız bir ön sürümdür; gerçek Windows görsel kullanıcı kabulü, Google hesabı kabulü ve Excel doğrulaması hâlâ bekliyor.">A portable Windows x64 ZIP pilot is published on GitHub Releases. It is an unsigned prerelease; real Windows visual user acceptance, Google account acceptance and Excel validation are still pending.</p>
+            <p data-en="The Python source path needs Python 3.9+ with Tkinter. Optional Google packages are installed only for source use when needed." data-tr="Python kaynak yolu Python 3.9+ ve Tkinter gerektirir. İsteğe bağlı Google paketleri yalnız kaynaktan kullanımda gerektiğinde kurulur.">The Python source path needs Python 3.9+ with Tkinter. Optional Google packages are installed only for source use when needed.</p>
           </article>
           <article class="status-card">
-            <h3><span data-en="What a real pilot observed">Gerçek pilotta gözlenenler</span><span class="tag" data-en="LIMITED">SINIRLI</span></h3>
-            <p data-en="In one real pilot blog, GA4, Search Console and site-level AdSense reports worked for the 14–20 Dec 2026 period. The page-level AdSense PAGE_URL query returned HTTP 400 INVALID_ARGUMENT.">Bir gerçek pilot blogunda 14–20 Aralık 2026 döneminde GA4, Search Console ve site düzeyi AdSense raporları çalıştı. Sayfa düzeyi AdSense PAGE_URL sorgusu HTTP 400 INVALID_ARGUMENT verdi.</p>
-            <p data-en="Exact numerical reconciliation with the official Google UI, live PAGE_URL checks, Excel validation and the main-branch merge are not complete. The real blog and its private reports are not shown here.">Resmî Google paneliyle birebir sayısal mutabakat, canlı PAGE_URL kontrolleri, Excel doğrulaması ve ana dala birleştirme tamamlanmadı. Gerçek blog ve özel raporları burada gösterilmez.</p>
+            <h3><span data-en="What a real pilot observed" data-tr="Gerçek pilotta gözlenenler">What a real pilot observed</span><span class="tag" data-en="LIMITED" data-tr="SINIRLI">LIMITED</span></h3>
+            <p data-en="In one real pilot blog, GA4, Search Console and site-level AdSense reports worked for the 14–20 Dec 2026 period. The page-level AdSense PAGE_URL query returned HTTP 400 INVALID_ARGUMENT." data-tr="Bir gerçek pilot blogunda 14–20 Aralık 2026 döneminde GA4, Search Console ve site düzeyi AdSense raporları çalıştı. Sayfa düzeyi AdSense PAGE_URL sorgusu HTTP 400 INVALID_ARGUMENT verdi.">In one real pilot blog, GA4, Search Console and site-level AdSense reports worked for the 14–20 Dec 2026 period. The page-level AdSense PAGE_URL query returned HTTP 400 INVALID_ARGUMENT.</p>
+            <p data-en="Exact numerical reconciliation with the official Google UI, live PAGE_URL checks, Excel validation and the main-branch merge are not complete. The real blog and its private reports are not shown here." data-tr="Resmî Google paneliyle birebir sayısal mutabakat, canlı PAGE_URL kontrolleri, Excel doğrulaması ve ana dala birleştirme tamamlanmadı. Gerçek blog ve özel raporları burada gösterilmez.">Exact numerical reconciliation with the official Google UI, live PAGE_URL checks, Excel validation and the main-branch merge are not complete. The real blog and its private reports are not shown here.</p>
           </article>
           <article class="status-card">
-            <h3><span data-en="Integration PR #13">Entegrasyon PR #13</span><span class="tag warn" data-en="DRAFT">TASLAK</span></h3>
-            <p data-en="PR #13 is still a draft and independent review is in progress. Its features are not integrated into the published baseline and are not released.">PR #13 hâlâ taslaktır ve bağımsız inceleme sürüyor. Özellikleri yayınlanmış temel sürüme entegre edilmedi ve yayınlanmadı.</p>
-            <p data-en="This showcase does not present PR #13 work as available. Treat it as a separate review item, not as a shipped feature list.">Bu vitrin PR #13 kapsamındaki çalışmayı mevcut özellik gibi sunmaz. Ayrı bir inceleme maddesi olarak ele alınmalıdır; yayınlanmış özellik listesi değildir.</p>
+            <h3><span data-en="Integration PR #13" data-tr="Entegrasyon PR #13">Integration PR #13</span><span class="tag warn" data-en="DRAFT" data-tr="TASLAK">DRAFT</span></h3>
+            <p data-en="PR #13 is still a draft and independent review is in progress. Its features are not integrated into the published baseline and are not released." data-tr="PR #13 hâlâ taslaktır ve bağımsız inceleme sürüyor. Özellikleri yayınlanmış temel sürüme entegre edilmedi ve yayınlanmadı.">PR #13 is still a draft and independent review is in progress. Its features are not integrated into the published baseline and are not released.</p>
+            <p data-en="This showcase does not present PR #13 work as available. Treat it as a separate review item, not as a shipped feature list." data-tr="Bu vitrin PR #13 kapsamındaki çalışmayı mevcut özellik gibi sunmaz. Ayrı bir inceleme maddesi olarak ele alınmalıdır; yayınlanmış özellik listesi değildir.">This showcase does not present PR #13 work as available. Treat it as a separate review item, not as a shipped feature list.</p>
           </article>
           <article class="status-card">
-            <h3><span data-en="About this page">Bu sayfa hakkında</span><span class="tag synth" data-en="PUBLIC PREVIEW">HALKA AÇIK ÖNİZLEME</span></h3>
-            <p data-en="This is a public, static product preview. It is not the product UI. The page does not load external assets, track visitors or connect to accounts.">Bu halka açık, statik bir ürün önizlemesidir. Gerçek ürün arayüzü değildir. Harici kaynak yüklemez, ziyaretçi izlemez veya hesaplara bağlanmaz.</p>
-            <p data-en="The synthetic demo uses publisher.example and clearly labels every chart and table. No actual analytics or revenue is shown.">Sentetik demo publisher.example kullanır ve her grafik ile tabloyu açıkça etiketler. Gerçek analitik veya gelir verisi gösterilmez.</p>
+            <h3><span data-en="About this page" data-tr="Bu sayfa hakkında">About this page</span><span class="tag synth" data-en="PUBLIC PREVIEW" data-tr="HALKA AÇIK ÖNİZLEME">PUBLIC PREVIEW</span></h3>
+            <p data-en="This is a public, static product preview with real development screenshots and a separate interactive mockup. It loads no third-party assets, tracks no visitors and connects to no accounts." data-tr="Bu halka açık statik ürün önizlemesinde gerçek geliştirme ekran görüntüleri ve ayrı bir etkileşimli taslak yer alır. Üçüncü taraf kaynağı yüklemez, ziyaretçiyi izlemez veya hesaplara bağlanmaz.">This is a public, static product preview with real development screenshots and a separate interactive mockup. It loads no third-party assets, tracks no visitors and connects to no accounts.</p>
+            <p data-en="The synthetic demo uses publisher.example and clearly labels every chart and table. No actual analytics or revenue is shown." data-tr="Sentetik demo publisher.example kullanır ve her grafik ile tabloyu açıkça etiketler. Gerçek analitik veya gelir verisi gösterilmez.">The synthetic demo uses publisher.example and clearly labels every chart and table. No actual analytics or revenue is shown.</p>
           </article>
         </div>
       </div>
@@ -1006,19 +1035,19 @@
     <section class="section" id="roadmap">
       <div class="wrap">
         <div class="section-head">
-          <p class="eyebrow" data-en="Planned · not available today">Planlı · bugün mevcut değil</p>
-          <h2 data-en="What comes next is a plan, not a promise">Sonraki adımlar bir plan, vaat değil</h2>
-          <p class="lead" data-en="These items are planned or need real acceptance. They are not presented as finished features.">Bu maddeler planlanmıştır veya gerçek kabul gerektirir. Tamamlanmış özellik olarak sunulmaz.</p>
+          <p class="eyebrow" data-en="Planned · not available today" data-tr="Planlı · bugün mevcut değil">Planned · not available today</p>
+          <h2 data-en="What comes next is a plan, not a promise" data-tr="Sonraki adımlar bir plan, vaat değil">What comes next is a plan, not a promise</h2>
+          <p class="lead" data-en="These items are planned or need real acceptance. They are not presented as finished features." data-tr="Bu maddeler planlanmıştır veya gerçek kabul gerektirir. Tamamlanmış özellik olarak sunulmaz.">These items are planned or need real acceptance. They are not presented as finished features.</p>
         </div>
         <ul class="plan-list">
-          <li data-en="Validate page-level AdSense PAGE_URL coverage, canonical handling and quota limits with real API responses.">Sayfa düzeyi AdSense PAGE_URL kapsamını, canonical davranışını ve kota sınırlarını gerçek API yanıtlarıyla doğrulamak.</li>
-          <li data-en="Explore quota-controlled Search Console URL Inspection and PSI/CrUX data, keeping unavailable data unknown.">Kota kontrollü Search Console URL Inspection ve PSI/CrUX verisini araştırmak; alınamayan veriyi bilinmiyor bırakmak.</li>
-          <li data-en="Add deeper checks such as TLS/RDAP, cache and security headers after the current static scan baseline is accepted.">Mevcut statik tarama temeli kabul edildikten sonra TLS/RDAP, önbellek ve güvenlik başlıkları gibi daha derin kontroller eklemek.</li>
-          <li data-en="Complete real Windows and Google account acceptance, exact reconciliation and the main-branch merge before a release claim.">Sürüm iddiasından önce gerçek Windows ve Google hesabı kabulünü, birebir mutabakatı ve ana dala birleştirmeyi tamamlamak.</li>
-          <li data-en="Finish full English localization and bilingual usage documentation; the current EN selection is a preview.">Tam İngilizce yerelleştirmeyi ve iki dilli kullanım belgelerini tamamlamak; mevcut EN seçimi bir önizlemedir.</li>
-          <li data-en="Improve packaging and versioning only after real pilot feedback, without making Rust or paid services mandatory.">Paketleme ve sürümlemeyi yalnız gerçek pilot geri bildiriminden sonra iyileştirmek; Rust veya ücretli servisleri zorunlu hale getirmemek.</li>
+          <li data-en="Validate page-level AdSense PAGE_URL coverage, canonical handling and quota limits with real API responses." data-tr="Sayfa düzeyi AdSense PAGE_URL kapsamını, canonical davranışını ve kota sınırlarını gerçek API yanıtlarıyla doğrulamak.">Validate page-level AdSense PAGE_URL coverage, canonical handling and quota limits with real API responses.</li>
+          <li data-en="Explore quota-controlled Search Console URL Inspection and PSI/CrUX data, keeping unavailable data unknown." data-tr="Kota kontrollü Search Console URL Inspection ve PSI/CrUX verisini araştırmak; alınamayan veriyi bilinmiyor bırakmak.">Explore quota-controlled Search Console URL Inspection and PSI/CrUX data, keeping unavailable data unknown.</li>
+          <li data-en="Add deeper checks such as TLS/RDAP, cache and security headers after the current static scan baseline is accepted." data-tr="Mevcut statik tarama temeli kabul edildikten sonra TLS/RDAP, önbellek ve güvenlik başlıkları gibi daha derin kontroller eklemek.">Add deeper checks such as TLS/RDAP, cache and security headers after the current static scan baseline is accepted.</li>
+          <li data-en="Complete real Windows and Google account acceptance, exact reconciliation and the main-branch merge before a release claim." data-tr="Sürüm iddiasından önce gerçek Windows ve Google hesabı kabulünü, birebir mutabakatı ve ana dala birleştirmeyi tamamlamak.">Complete real Windows and Google account acceptance, exact reconciliation and the main-branch merge before a release claim.</li>
+          <li data-en="Finish full English localization and bilingual usage documentation; the current EN selection is a preview." data-tr="Tam İngilizce yerelleştirmeyi ve iki dilli kullanım belgelerini tamamlamak; mevcut EN seçimi bir önizlemedir.">Finish full English localization and bilingual usage documentation; the current EN selection is a preview.</li>
+          <li data-en="Improve packaging and versioning only after real pilot feedback, without making Rust or paid services mandatory." data-tr="Paketleme ve sürümlemeyi yalnız gerçek pilot geri bildiriminden sonra iyileştirmek; Rust veya ücretli servisleri zorunlu hale getirmemek.">Improve packaging and versioning only after real pilot feedback, without making Rust or paid services mandatory.</li>
         </ul>
-        <div class="notice draft-note" data-en-html="&lt;strong&gt;Draft PR #13 (packages 5–9) is under independent review.&lt;/strong&gt; It is not integrated into the published baseline and is not released. Nothing in that draft is counted as an available feature on this page."><strong>Taslak PR #13 (paket 5–9) bağımsız incelemede.</strong> Yayınlanmış temel sürüme entegre edilmedi ve yayınlanmadı. Bu taslaktaki hiçbir şey bu sayfada mevcut özellik sayılmaz.</div>
+        <div class="notice draft-note" data-en-html="&lt;strong&gt;Draft PR #13 (packages 5–9) is under independent review.&lt;/strong&gt; It is not integrated into the published baseline and is not released. Nothing in that draft is counted as an available feature on this page." data-tr-html="&lt;strong&gt;Taslak PR #13 (paket 5–9) bağımsız incelemede.&lt;/strong&gt; Yayınlanmış temel sürüme entegre edilmedi ve yayınlanmadı. Bu taslaktaki hiçbir şey bu sayfada mevcut özellik sayılmaz."><strong>Draft PR #13 (packages 5–9) is under independent review.</strong> It is not integrated into the published baseline and is not released. Nothing in that draft is counted as an available feature on this page.</div>
       </div>
     </section>
 
@@ -1026,17 +1055,17 @@
       <div class="wrap">
         <div class="cta-box">
           <div>
-            <p class="eyebrow" data-en="Repository and releases">Depo ve sürümler</p>
-            <h2 data-en="Inspect the code. Try the pilot.">Kodu inceleyin. Pilotu deneyin.</h2>
-            <p class="lead" data-en="Metrivue is an early local desktop integration with a portable Windows pilot prerelease and Python source. Start from the repository and Releases page.">Metrivue, taşınabilir Windows pilot ön sürümü ve Python kaynağı olan erken aşamada bir yerel masaüstü birleşimidir. Depo ve Releases sayfasından başlayın.</p>
-            <div class="notice" data-en-html="&lt;strong&gt;PR #13 features are not integrated or released.&lt;/strong&gt; Independent review is ongoing. This public product preview is not a release."><strong>PR #13 özellikleri entegre edilmedi ve yayınlanmadı.</strong> Bağımsız inceleme sürüyor. Bu halka açık ürün önizlemesi bir sürüm değildir.</div>
-            <p class="micro" data-en="The buttons open GitHub in a new tab. This page itself loads no external assets and sends no data.">Düğmeler GitHub'ı yeni sekmede açar. Bu sayfa kendisi dış varlık yüklemez ve veri göndermez.</p>
+            <p class="eyebrow" data-en="Repository and releases" data-tr="Depo ve sürümler">Repository and releases</p>
+            <h2 data-en="Inspect the code. Try the pilot." data-tr="Kodu inceleyin. Pilotu deneyin.">Inspect the code. Try the pilot.</h2>
+            <p class="lead" data-en="Metrivue is an early local desktop integration with a portable Windows pilot prerelease and Python source. Start from the repository and Releases page." data-tr="Metrivue, taşınabilir Windows pilot ön sürümü ve Python kaynağı olan erken aşamada bir yerel masaüstü birleşimidir. Depo ve Releases sayfasından başlayın.">Metrivue is an early local desktop integration with a portable Windows pilot prerelease and Python source. Start from the repository and Releases page.</p>
+            <div class="notice" data-en-html="&lt;strong&gt;PR #13 features are not integrated or released.&lt;/strong&gt; Independent review is ongoing. This public product preview is not a release." data-tr-html="&lt;strong&gt;PR #13 özellikleri entegre edilmedi ve yayınlanmadı.&lt;/strong&gt; Bağımsız inceleme sürüyor. Bu halka açık ürün önizlemesi bir sürüm değildir."><strong>PR #13 features are not integrated or released.</strong> Independent review is ongoing. This public product preview is not a release.</div>
+            <p class="micro" data-en="The buttons open GitHub in a new tab. This page itself loads no external assets and sends no data." data-tr="Düğmeler GitHub&#x27;ı yeni sekmede açar. Bu sayfa kendisi dış varlık yüklemez ve veri göndermez.">The buttons open GitHub in a new tab. This page itself loads no external assets and sends no data.</p>
           </div>
           <div class="cta-side">
-            <a class="btn btn-primary" href="https://github.com/cisey/metrivue" target="_blank" rel="noopener noreferrer" data-en="Open GitHub repository ↗">GitHub deposunu aç ↗</a>
-            <a class="btn btn-secondary" href="https://github.com/cisey/metrivue/releases" target="_blank" rel="noopener noreferrer" data-en="Open Releases ↗">Releases sayfasını aç ↗</a>
-            <a class="btn btn-ghost" href="https://github.com/cisey/metrivue/blob/pilot-onceligi/README.md" data-en="Read the repository README">Depo README dosyasını oku</a>
-            <a class="btn btn-ghost" href="https://github.com/cisey/metrivue/blob/pilot-onceligi/docs/STATUS.md" data-en="Read the status document">Durum belgesini oku</a>
+            <a class="btn btn-primary" href="https://github.com/cisey/metrivue" target="_blank" rel="noopener noreferrer" data-en="Open GitHub repository ↗" data-tr="GitHub deposunu aç ↗">Open GitHub repository ↗</a>
+            <a class="btn btn-secondary" href="https://github.com/cisey/metrivue/releases" target="_blank" rel="noopener noreferrer" data-en="Open Releases ↗" data-tr="Releases sayfasını aç ↗">Open Releases ↗</a>
+            <a class="btn btn-ghost" href="https://github.com/cisey/metrivue/blob/pilot-onceligi/README.md" data-en="Read the repository README" data-tr="Depo README dosyasını oku">Read the repository README</a>
+            <a class="btn btn-ghost" href="https://github.com/cisey/metrivue/blob/pilot-onceligi/docs/STATUS.md" data-en="Read the status document" data-tr="Durum belgesini oku">Read the status document</a>
           </div>
         </div>
       </div>
@@ -1052,19 +1081,21 @@
           </span>
           <span>Metrivue</span>
         </div>
-        <p data-en="See what changed. Understand why. A local-first desktop workspace for website health, search, traffic and publisher revenue.">See what changed. Understand why. Web sitesi sağlığı, arama, trafik ve yayıncı geliri için yerel öncelikli masaüstü çalışma alanı.</p>
+        <p data-en="See what changed. Understand why. A local-first desktop workspace for website health, search, traffic and publisher revenue." data-tr="See what changed. Understand why. Web sitesi sağlığı, arama, trafik ve yayıncı geliri için yerel öncelikli masaüstü çalışma alanı.">See what changed. Understand why. A local-first desktop workspace for website health, search, traffic and publisher revenue.</p>
         <ul class="footer-links">
-          <li><a href="https://github.com/cisey/metrivue/blob/pilot-onceligi/README.md" data-en="README">README</a></li>
-          <li><a href="https://github.com/cisey/metrivue/blob/pilot-onceligi/docs/STATUS.md" data-en="Status">Durum</a></li>
-          <li><a href="https://github.com/cisey/metrivue/blob/pilot-onceligi/docs/ROADMAP.md" data-en="Roadmap">Yol haritası</a></li>
-          <li><a href="https://github.com/cisey/metrivue/blob/pilot-onceligi/LICENSE" data-en="MIT license">MIT lisansı</a></li>
+          <li><a href="https://github.com/cisey/metrivue/blob/pilot-onceligi/README.md" data-en="README" data-tr="README">README</a></li>
+          <li><a href="https://github.com/cisey/metrivue/blob/pilot-onceligi/docs/STATUS.md" data-en="Status" data-tr="Durum">Status</a></li>
+          <li><a href="https://github.com/cisey/metrivue/blob/pilot-onceligi/docs/ROADMAP.md" data-en="Roadmap" data-tr="Yol haritası">Roadmap</a></li>
+          <li><a href="https://github.com/cisey/metrivue/blob/pilot-onceligi/LICENSE" data-en="MIT license" data-tr="MIT lisansı">MIT license</a></li>
+          <li><a href="https://github.com/cisey" data-en="GitHub profile" data-tr="GitHub profilim">GitHub profile</a></li>
+          <li><a href="https://cisey.github.io/" data-en="All projects" data-tr="Tüm projeler">All projects</a></li>
         </ul>
-        <p class="footer-note" data-en="This page is a draft showcase, not the product UI. It uses no cookies, tracking, accounts, payments, external fonts, CDNs or real data. The synthetic demo domain publisher.example is not a real site and is not connected.">Bu sayfa bir taslak vitrindir, ürün arayüzü değildir. Çerez, izleme, hesap, ödeme, harici font, CDN veya gerçek veri kullanmaz. Sentetik demo alanı publisher.example gerçek bir site değildir ve bağlı değildir.</p>
+        <p class="footer-note" data-en="This page is a preview with real development screenshots and a separate synthetic mockup. It uses no cookies, tracking, accounts, payments, external fonts, CDNs or real data. The synthetic demo domain publisher.example is not a real site and is not connected." data-tr="Bu sayfada gerçek geliştirme ekran görüntüleri ve ayrı bir sentetik taslak bulunur. Çerez, izleme, hesap, ödeme, harici font, CDN veya gerçek veri kullanmaz. Sentetik demo alanı publisher.example gerçek bir site değildir ve bağlı değildir.">This page is a preview with real development screenshots and a separate synthetic mockup. It uses no cookies, tracking, accounts, payments, external fonts, CDNs or real data. The synthetic demo domain publisher.example is not a real site and is not connected.</p>
       </div>
       <div class="footer-meta">
-        <span class="tag synth" data-en="PUBLIC PREVIEW">HERKESE AÇIK ÖNİZLEME</span>
-        <p data-en="MIT licensed. Original SiteHealth and GMetrics Desk MIT notices are preserved. Upstream Python main sources were used; unaccepted Rust branches were not.">MIT lisanslıdır. Özgün SiteHealth ve GMetrics Desk MIT bildirimleri korunur. Yukarı akış Python main kaynakları kullanıldı; kabul edilmemiş Rust dalları kullanılmadı.</p>
-        <p data-en="© 2026 Metrivue · No Google certification, award, customer or real-result claim is made.">© 2026 Metrivue · Google sertifikası, ödül, müşteri veya gerçek sonuç iddiası yapılmaz.</p>
+        <span class="tag synth" data-en="PUBLIC PREVIEW" data-tr="HERKESE AÇIK ÖNİZLEME">PUBLIC PREVIEW</span>
+        <p data-en="MIT licensed. Original SiteHealth and GMetrics Desk MIT notices are preserved. Upstream Python main sources were used; unaccepted Rust branches were not." data-tr="MIT lisanslıdır. Özgün SiteHealth ve GMetrics Desk MIT bildirimleri korunur. Yukarı akış Python main kaynakları kullanıldı; kabul edilmemiş Rust dalları kullanılmadı.">MIT licensed. Original SiteHealth and GMetrics Desk MIT notices are preserved. Upstream Python main sources were used; unaccepted Rust branches were not.</p>
+        <p data-en="© 2026 Metrivue · No Google certification, award, customer or real-result claim is made." data-tr="© 2026 Metrivue · Google sertifikası, ödül, müşteri veya gerçek sonuç iddiası yapılmaz.">© 2026 Metrivue · No Google certification, award, customer or real-result claim is made.</p>
       </div>
     </div>
   </footer>
@@ -1322,7 +1353,7 @@
     }
   };
 
-  var state = { lang: "tr", filter: "all", selectedId: "analytics" };
+  var state = { lang: "en", filter: "all", selectedId: "analytics" };
 
   function esc(value) {
     return String(value).replace(/[&<>"']/g, function (ch) {
@@ -1586,6 +1617,13 @@
     document.querySelectorAll("[data-en-aria]").forEach(function (el) {
       el.setAttribute("aria-label", lang === "tr" ? el.dataset.trAria : el.dataset.enAria);
     });
+    document.querySelectorAll("[data-en-src]").forEach(function (el) {
+      var src = lang === "tr" ? el.dataset.trSrc : el.dataset.enSrc;
+      el.setAttribute(el.tagName === "IMG" ? "src" : "href", src);
+    });
+    document.querySelectorAll("[data-en-alt]").forEach(function (el) {
+      el.setAttribute("alt", lang === "tr" ? el.dataset.trAlt : el.dataset.enAlt);
+    });
     var ogLocale = document.querySelector('meta[property="og:locale"]');
     if (ogLocale) { ogLocale.setAttribute("content", lang === "tr" ? "tr_TR" : "en_US"); }
   }
@@ -1627,6 +1665,7 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     setupStaticText();
+    applyStaticText();
     renderFilterCounts();
     renderFilterState();
     renderChart();
