@@ -9,7 +9,7 @@ from types import MappingProxyType
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from . import alerts, goals, weekly, weekly_report
+from . import alerts, goals, revenue_change, weekly, weekly_report
 from .appearance import translate, localize
 from .markers import build_markers, format_marker
 from .site_profiles import FIELDS
@@ -140,6 +140,25 @@ class WeeklyWindow(tk.Toplevel):
         self.bottom_tabs.add(notes_tab, text="Değişiklik günlüğü")
         self.bottom_tabs.add(alerts_tab, text="Uyarılar ve olay geçmişi")
         self.bottom_tabs.add(goals_tab, text="KPI hedefleri")
+        revenue_tab = ttk.Frame(self.bottom_tabs, padding=4)
+        self.bottom_tabs.add(revenue_tab, text=revenue_change.LABEL)
+        self.revenue_status = tk.StringVar(self)
+        self.revenue_note = ttk.Label(revenue_tab, textvariable=self.revenue_status,
+                                      wraplength=width-55, style="Muted.TLabel")
+        self.revenue_note.pack(fill="x")
+        revenue_tab.bind("<Configure>", lambda event:
+                         self.revenue_note.configure(wraplength=max(300, event.width-10)))
+        revenue_frame = ttk.Frame(revenue_tab)
+        revenue_frame.pack(fill="both", expand=True)
+        revenue_cols = ("Metrik", "Önceki", "Güncel", revenue_change.CONTRIBUTION)
+        self.revenue_table = self.app.overview_tab.table(revenue_frame, revenue_cols,
+                                                         (210, 140, 140, 180))
+        self.revenue_table.configure(height=4)
+        for col in revenue_cols:
+            self.revenue_table.heading(col, text=col)
+        self._revenue = revenue_change.Analysis(revenue_change.PENDING)
+        self.show_revenue()
+
 
         caption = "Notlar gözlemdir, neden kanıtı değildir."
         ttk.Label(notes_tab, text=caption, style="Muted.TLabel").pack(anchor="w", pady=(0, 3))
@@ -251,7 +270,7 @@ class WeeklyWindow(tk.Toplevel):
         if sample:
             self.records = {1: (self.dates[2].get(), "Tema", "Demo · A → B")}
             self.event_records = alerts.demo_events(self.dates_text())
-            self.render(weekly.demo(), dates=self.dates_text())
+            self.render(weekly.demo(self.dates_text()), dates=self.dates_text())
         elif self.profile:
             self.set_status(PERIOD_ERROR if app.connected else "Profil seçip Google’a bağlanın.")
             self.notes.bind("<<TreeviewSelect>>", self.select)
@@ -298,6 +317,12 @@ class WeeklyWindow(tk.Toplevel):
         self.show_events()
         self.show_goals()
         self.show_markers()
+        self.show_revenue()
+
+    def show_revenue(self):
+        self.revenue_status.set(self.tr(self._revenue.status) + " · " + self.tr(revenue_change.NOTICE))
+        self.update_rows(self.revenue_table, [(f"revenue_{i}", (), values)
+                         for i, values in enumerate(revenue_change.rows(self._revenue, self.tr))])
 
     def table(self, body, row, headings, widths, height):
         frame = ttk.Frame(body)
@@ -346,6 +371,8 @@ class WeeklyWindow(tk.Toplevel):
         self._display_results = None
         self.goal_results = []
         self.metrics.delete(*self.metrics.get_children())
+        self._revenue = revenue_change.Analysis(revenue_change.PENDING)
+        self.show_revenue()
         self.set_status(PERIOD_ERROR)
         self.set_alert_status("")
         self.show_notes()
@@ -446,6 +473,9 @@ class WeeklyWindow(tk.Toplevel):
 
     def render(self, results, dates=None):
         self._display_results = results
+        self._revenue = revenue_change.evaluate(results.get("AdSense"), self.profile, dates,
+                                                 sample=self.sample)
+        self.show_revenue()
         self.render_metrics(results)
         if self.sample:
             sample_dates = dates or self.dates_text()
@@ -476,7 +506,7 @@ class WeeklyWindow(tk.Toplevel):
                 "ga": "TEMSİLİ", "sc": "TEMSİLİ",
                 "ad_account": "TEMSİLİ", "ad_domain": "TEMSİLİ",
             }
-            results = weekly.demo()
+            results = weekly.demo(dates)
             notes = list(self.records.values())
             events = alerts.demo_events(dates)
         else:

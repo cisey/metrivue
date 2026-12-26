@@ -5,7 +5,7 @@ import re
 
 from .formatting import sc_safe_range
 from .page_analysis import number
-from .publisher import date_text, report_args
+from .publisher import report_args
 from .site_profiles import resolve_resources
 from .traffic_loss import default_google_periods, property_contains, validate_periods
 
@@ -41,6 +41,9 @@ class Total:
     values: tuple = ()
     quality: str = "Tam"
     currency: str = ""
+    # Exact provenance for local revenue attribution; other reports need not set it.
+    scope: tuple = ()
+    period: tuple = ()
 
     def value(self, index):
         return self.values[index] if index < len(self.values) else None
@@ -139,9 +142,13 @@ def adsense(client, profile, start, end):
     currency = headers[names.index(ADS[0])].get("currencyCode")
     if not isinstance(currency, str) or not re.fullmatch("[A-Z]{3}", currency):
         currency = ""
+    def exact_date(raw, day):
+        return isinstance(raw, dict) and all(
+            type(raw.get(key)) is int and raw[key] == getattr(day, key)
+            for key in ("year", "month", "day"))
     warning = (response.get("warnings") or not currency
                or matched > len(rows)
-               or any(key in response and date_text(response[key]) != day.isoformat()
+               or any(key in response and not exact_date(response[key], day)
                       for key, day in (("startDate", start), ("endDate", end))))
     values = [data.get(key) for key in ADS]
     earnings, pages, impressions, _ = values
@@ -152,7 +159,31 @@ def adsense(client, profile, start, end):
             rpm = earnings * 1000 / pages
         if impressions is not None:
             per_page = impressions / pages
-    return Total(result.values + (rpm, per_page), result.quality, currency)
+    # Only the known request scope and checked inclusive response dates are used.
+    # Contradictory row counts are not a complete comparison.
+    quality = "Kapsam belirsiz" if matched < len(rows) else result.quality
+    exact_period = (exact_date(response.get("startDate"), start)
+                    and exact_date(response.get("endDate"), end))
+    def metric_cells_are_consistent():
+        if rows and response.get("totals", {}).get("cells"):
+            raw = rows[0].get("cells", [])
+            parsed = [metric(cell.get("value")) if name == ADS[0] else count(cell.get("value"))
+                      for name, cell in zip(names, raw)]
+            if any(v is None for v in parsed) or parsed != [data[name] for name in names]:
+                return False
+        for header in headers:
+            expected_type = "METRIC_CURRENCY" if header["name"] == ADS[0] else "METRIC_TALLY"
+            if header.get("type") != expected_type or (
+                    expected_type == "METRIC_TALLY" and header.get("currencyCode")):
+                return False
+        return True
+    exact_period = (exact_period and metric_cells_are_consistent()
+                    and "totalMatchedRows" in response and matched == len(rows))
+    # Only attach evidence when the request's dimensions and dates are exact.
+    # Keep the existing weekly report behavior for older totals-only responses.
+    return Total(result.values + (rpm, per_page), quality, currency,
+                 (profile["ad_account"], profile["ad_domain"], "ACCOUNT_TIME_ZONE") if exact_period else (),
+                 (start.isoformat(), end.isoformat()) if exact_period else ())
 
 
 def collect(client, profile, resources, dates):
@@ -186,10 +217,14 @@ def collect(client, profile, resources, dates):
     return results
 
 
-def demo():
+def demo(dates=None):
+    spans = periods(tuple(dates or defaults()))
+    scope = ("sample", "sample", "ACCOUNT_TIME_ZONE")
     return {
         "GA4": (total((800, 920, 1500)), total((900, 1020, 1700))),
         "GSC": (total((200, 5000, 4, 8.43)), total((250, 5000, 5, 7.52))),
-        "AdSense": (total((12, 1200, 2400, 20, 10, 2), currency="USD"),
-                    total((15, 1500, 3300, 26, 10, 2.2), currency="USD")),
+        "AdSense": tuple(Total(values, currency="USD", scope=scope,
+                               period=tuple(day.isoformat() for day in span))
+                         for values, span in zip(((12, 1200, 2400, 20, 10, 2),
+                                                  (9, 1500, 2700, 18, 6, 1.8)), spans)),
     }

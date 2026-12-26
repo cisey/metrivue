@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 from uuid import uuid4
 
-from . import alerts, weekly
+from . import alerts, revenue_change, weekly
 from .config import OUT
 
 REPORTS = Path(OUT) / "analiz"
@@ -205,7 +205,8 @@ def _collect_events(events, spans, profile, sample):
 
 def build_data(profile, dates, results, sample=False, notes=(), events=(), generated=None):
     """Build a pure report snapshot; rejects stale/malformed dates or results."""
-    spans = weekly.periods(tuple(dates))
+    dates = tuple(dates)
+    spans = weekly.periods(dates)
     if not isinstance(results, Mapping):
         raise ValueError("invalid results")
     profile = profile if isinstance(profile, Mapping) else {}
@@ -257,6 +258,7 @@ def build_data(profile, dates, results, sample=False, notes=(), events=(), gener
         "generated": "TEMSİLİ" if sample else (generated or datetime.now(timezone.utc).isoformat(timespec="seconds")),
         "sources": sources,
         "metrics": metrics,
+        "revenue_analysis": revenue_change.evaluate(results.get("AdSense"), profile, dates, sample=sample),
         "notes": _collect_notes(notes, spans),
         "events": _collect_events(events, spans, profile, bool(sample)),
     }
@@ -304,6 +306,10 @@ def sections(data, tr):
         (tr("Metrikler"), metric_headers, metric_rows),
         (tr("Notlar"), note_headers, note_rows),
         (tr("Teknik olaylar"), event_headers, event_rows),
+        (tr(revenue_change.LABEL), (tr("Metrik"), tr("Önceki"), tr("Güncel"), tr(revenue_change.CONTRIBUTION)),
+         revenue_change.rows(data.get("revenue_analysis", revenue_change.Analysis(revenue_change.PENDING)), tr)
+         + [(tr(data.get("revenue_analysis", revenue_change.Analysis(revenue_change.PENDING)).status), "", "", ""),
+            (tr(revenue_change.NOTICE), "", "", "")]),
     )
 
 
@@ -342,6 +348,9 @@ def csv_text(data, tr, decimal_separator=None):
                 writer.writerow([csv_cell(cell) for cell in values[:2]]
                                 + [csv_metric_cell(cell, decimal_separator) for cell in values[2:6]]
                                 + [csv_cell(cell) for cell in values[6:]])
+            elif index == 4:  # Appended diagnosis section; preserve old sections/order.
+                writer.writerow([csv_cell(values[0])] +
+                                [csv_metric_cell(cell, decimal_separator) for cell in values[1:]])
             else:
                 row(*values)
     return out.getvalue()

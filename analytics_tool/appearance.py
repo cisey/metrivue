@@ -265,6 +265,20 @@ EN = {
     "Haftalık performans": "Weekly performance", "Etkin kullanıcı": "Active users",
     "Sayfa gösterimi": "Page views", "Reklam gösterimi": "Ad impressions",
     "Sayfa RPM": "Page RPM", "Gösterim / sayfa": "Impressions / page",
+    "Gelir farkı analizi": "Earnings change",
+    "Gösterim RPM": "Impression RPM",
+    "Gelire katkı": "Earnings contribution",
+    "Toplam gelir farkı": "Total earnings difference",
+    "Matematiksel katkılar kesin neden değildir. Üç etkenin tüm sıralamaları eşit ağırlıklıdır (Shapley); gösterilen değerler yuvarlanmıştır.":
+        "Mathematical contributions do not prove causation. All factor orders have equal weight (Shapley); displayed values are rounded.",
+    "Eksik veya uyarılı AdSense verisi; katkı hesaplanamadı.":
+        "Incomplete or warned AdSense data; contribution unavailable.",
+    "Site, para birimi veya dönem doğrulanamadı; katkı hesaplanamadı.":
+        "Site, currency or period was not verified; contribution unavailable.",
+    "Negatif veya tutarsız değer; katkı hesaplanamadı.":
+        "Negative or inconsistent value; contribution unavailable.",
+    "Sıfır sayfa veya reklam gösterimi; oran tanımsız, katkı hesaplanamadı.":
+        "Zero page views or ad impressions; rate undefined, contribution unavailable.",
     "Reklam": "Ads", "Tema": "Theme", "İçerik": "Content", "Teknik": "Technical", "Diğer": "Other",
     "Tam": "Complete", "Eksik": "Incomplete", "Eşleşme yok": "Unmapped",
     "Sorgu hatası": "Query failed", "Kapsam belirsiz": "Unclear scope",
