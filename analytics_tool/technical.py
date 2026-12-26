@@ -268,6 +268,7 @@ class TrackingPage(Page):
         self.complete = False
         self.template_depth = 0
         self._template_raw = None
+        self._rcdata = None
         self._content_hasher = hashlib.sha256()
         self._content_tokens = 0
         self._in_jsonld = False
@@ -279,14 +280,26 @@ class TrackingPage(Page):
         self._jsonld_overflow = 0
 
     def handle_starttag(self, tag, attrs):
-        if tag == "template" and not self._template_raw:
-            self.template_depth += 1
-            return
         if self.template_depth:
-            if tag in ("title", "textarea") and not self._template_raw:
+            if self._template_raw:
+                return
+            if tag == "template":
+                self.template_depth += 1
+                return
+            if tag in ("title", "textarea"):
                 self._template_raw = tag
             return
+        if self._rcdata:
+            raw = self.get_starttag_text()
+            if raw:
+                self.handle_data(raw)
+            return
+        if tag == "template":
+            self.template_depth += 1
+            return
         super().handle_starttag(tag, attrs)
+        if tag == "textarea" or (tag == "title" and not self._svg_depth):
+            self._rcdata = tag
         if tag == "h1" and not self._skip:
             self.headings.append([])
             self.in_heading = True
@@ -334,6 +347,11 @@ class TrackingPage(Page):
             if tag == "template":
                 self.template_depth -= 1
             return
+        if self._rcdata:
+            if tag != self._rcdata:
+                self.handle_data("</" + tag + ">")
+                return
+            self._rcdata = None
         if tag == "script" and self._in_jsonld:
             if not self._jsonld_discard:
                 self._jsonld_blocks.append(("".join(self._jsonld_buf), self._jsonld_oversized))
@@ -348,7 +366,7 @@ class TrackingPage(Page):
 
     def is_complete(self):
         return bool(self.tags) and self.complete and not (
-            self.in_heading or self._in_title or self.template_depth or self._in_jsonld
+            self.in_heading or self._in_title or self.template_depth or self._rcdata or self._in_jsonld
         )
 
     def content_hash(self):

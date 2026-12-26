@@ -217,6 +217,49 @@ class WeeklyReportDataTests(unittest.TestCase):
             self.assertNotIn("Haftalık performans", md_en)
 
 
+class WeeklyReportCsvCellTests(unittest.TestCase):
+    def test_signed_numeric_cells_stay_numeric_and_formula_text_stays_guarded(self):
+        for value in ("+5", "-5", "0", "-0", "12.5", "+12.5", ".5", "+.5",
+                      "1e-05", "+1e-05", "-1E-5", "+5%", "-100%"):
+            self.assertEqual(weekly_report.csv_cell(value), value)
+        self.assertEqual(weekly_report.csv_cell(Decimal("5")), "5")
+        self.assertEqual(weekly_report.csv_cell(Decimal("-0.00001")), "-0.00001")
+        self.assertEqual(weekly_report.csv_cell(5), "5")
+        self.assertEqual(weekly_report.csv_cell(True), "True")
+        self.assertEqual(weekly_report.csv_cell(None), "")
+        self.assertEqual(weekly_report.csv_cell("—"), "—")
+        self.assertEqual(weekly_report.csv_cell("1.25 TRY"), "1.25 TRY")
+        self.assertEqual(weekly_report.csv_cell("1.234,56"), "1.234,56")
+        for raw in ("=1+1", "+SUM(A1)", "-2+3", "@cmd", "+5+1", "+5 TRY",
+                    " +5", "\r\n+5", "=cmd\nfoo", "-1e+5x"):
+            cell = weekly_report.csv_cell(raw)
+            self.assertTrue(cell.startswith("'"), (raw, cell))
+
+    def test_display_and_csv_keep_positive_negative_zero_unknown_units_and_tiny_values(self):
+        tr = lambda text: text
+        self.assertEqual(weekly_report.display(Decimal("5"), signed=True), "+5")
+        self.assertEqual(weekly_report.display(Decimal("-5"), signed=True), "-5")
+        self.assertEqual(weekly_report.display(Decimal("0"), "%", True), "0%")
+        self.assertEqual(weekly_report.display(None), "—")
+        self.assertEqual(weekly_report.display(Decimal("1234.5"), " TRY", True), "+1234.5 TRY")
+        self.assertEqual(weekly_report.display(Decimal("1234.5"), "%", True), "+1234.5%")
+        self.assertEqual(weekly_report.display(Decimal("0.00001"), "", True), "+0.00001")
+        self.assertEqual(weekly_report.display(Decimal("0.0000001"), "", True), "+1e-7")
+        self.assertEqual(weekly_report.display(Decimal("0.0000001"), "%"), "1e-7%")
+        self.assertEqual(weekly_report.csv_cell(weekly_report.display(Decimal("0.0000001"), "", True)),
+                         "+1e-7")
+
+        data = weekly_report.build_data(profile(), DATES, results(),
+                                        generated="2024-03-20T00:00:00+00:00")
+        parsed = list(csv.reader(io.StringIO(weekly_report.csv_text(data, tr)), delimiter=";"))
+        flat = [cell for row in parsed for cell in row]
+        self.assertIn("+5", flat)
+        self.assertNotIn("'+5", flat)
+        for raw in ("=HYPERLINK(\"http://evil\",\"x\")", "+SUM(1,1)", "@malicious",
+                    "-1+2"):
+            self.assertFalse(any(cell == raw for cell in flat), raw)
+
+
 class WeeklyReportUiTests(unittest.TestCase):
     def make_app(self, history):
         try:

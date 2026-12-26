@@ -1,5 +1,28 @@
 # Durum / Status
 
+## 2026-12-26 — PR #13 denetim düzeltmeleri: CSV sayısal hücre ve RCDATA kanıtı
+
+Dal: `opencode-integration-5-9-merge` @
+`7185dcddea2f3d2e3e66db4df5f0dfe285163283` (yalnız yerel; push/PR/merge yok).
+`baslat.bat`/`kur.bat` CRLF farklarına ve UI night etiketine dokunulmadı.
+
+- `analytics_tool/weekly_report.py`: `csv_cell` artık yalnız güvenli tam
+  eşleşen imzalı sayıları (`+5`, `-5`, `0`, ondalık/üs, `%`) ve gerçek sayısal
+  typed değerleri apostrofsuz bırakır; formül, `= + - @` ile başlayan metin,
+  boşluk/CR/LF içeren veya sanitize gerektiren girdiler eski korumayla
+  apostrofla metin kalır. `display` yüzde/para birimi/çok küçük değer
+  biçimleri değişmedi.
+- `analytics_tool/technical.py`: `TrackingPage` template dışında `<title>` ve
+  `<textarea>` RCDATA içeriğini gerçek DOM etiketi saymaz; literal sahte
+  meta/viewport/hreflang/html lang, kapanışlar, JSON-LD ve iç içe template
+  etiketleri kanıta girmez. Kapanmamış RCDATA `html_complete` değerini
+  düşürür; gerçek title, meta/link, dil kanıtı, H1, kelime sayısı ve tam HTML
+  davranışı korunur. `SiteHealth.py` eski parser davranışı değişmedi.
+- Hedefli testler: `tests.test_weekly_report` + `tests.test_technical_diff`
+  22/22 OK. Çevrimdışı paketler: SiteHealth 17/17 OK; `discover -s tests`
+  251 test (250 OK, 1 symlink testi atlandı). Layout gerekmedi; gerçek
+  Google/Windows/ağ kabulü ve EXE/pilot/release yapılmadı.
+
 ## 2026-12-26 — Paket 5–9 entegrasyonu (yalnız yeni yerel dal)
 
 Dal: `opencode-integration-5-9-merge` (taban: `opencode-integration-5-9` @

@@ -25,7 +25,7 @@ NOTICE = ("Eksik değer — olarak gösterilir ve sıfır sayılmaz; 0 gerçek s
           "* doğrulanmamış değeri gösterir. Profil, trafik ve gelir bilgilerini paylaşmadan önce kontrol edin.")
 NO_NOTES = "Bu dönemlerde kayıtlı not yok."
 NO_EVENTS = "Bu dönemlerde teknik olay yok."
-_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+_NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?%?")
 _MD_SPECIAL = re.compile(r"([\\`*_\[\]{}()|!#~])")
 
 
@@ -44,11 +44,15 @@ def md_cell(value):
 def csv_cell(value):
     if value is None:
         return ""
+    if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool):
+        text = str(value)
+        if _NUMBER.fullmatch(text):
+            return text
+    if isinstance(value, str) and _NUMBER.fullmatch(value):
+        return value
     text = sanitize(value)
     if not text:
         return ""
-    if _NUMBER.fullmatch(text):
-        return text
     if text[0] in "=+-@\t\r\n" or text.lstrip().startswith(("=", "+", "-", "@")):
         return "'" + text
     return text
