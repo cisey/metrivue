@@ -3,6 +3,8 @@ from collections.abc import Mapping
 import re
 from urllib.parse import urldefrag, urljoin, urlsplit, urlunsplit
 
+from SiteHealth import validate_http_url
+
 MAX_HTML_LANG = 10
 MAX_HREFLANG = 50
 MAX_VIEWPORT_META = 5
@@ -22,8 +24,97 @@ def sanitize_line(text, limit=240):
     return cleaned[:limit]
 
 
+def _clip_attr(value, limit):
+    """Return (sanitized clipped value, overflowed). Overflow must stay visible."""
+    if value is None:
+        value = ""
+    elif not isinstance(value, str):
+        value = str(value)
+    collapsed = re.sub(r"[\r\n\t]+", " ", value)
+    cleaned = "".join(ch for ch in collapsed if ch.isprintable()).strip()
+    if len(cleaned) > limit:
+        return cleaned[:limit], True
+    return cleaned, False
+
+
 def _clean_attr(value, limit):
-    return sanitize_line(value or "", limit)
+    return _clip_attr(value, limit)[0]
+
+
+def _is_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _valid_chain(row):
+    chain = row.get("chain")
+    if not isinstance(chain, (list, tuple)) or not chain:
+        return []
+    out = []
+    for item in chain:
+        if not isinstance(item, (list, tuple)) or len(item) != 2 or not isinstance(item[0], str):
+            return []
+        url = exact_absolute_http_url(item[0])
+        code = item[1]
+        if url is None or (code is not None and not _is_int(code)):
+            return []
+        out.append((url, code))
+    return out
+
+
+def row_final_url(row):
+    if not isinstance(row, Mapping):
+        return None
+    status = row.get("status")
+    chain = _valid_chain(row)
+    if chain and _is_int(status) and not row.get("error") and chain[-1][1] == status:
+        return chain[-1][0]
+    raw_final = row.get("final_url")
+    if isinstance(raw_final, str):
+        return exact_absolute_http_url(raw_final)
+    return None
+
+
+def base_url_for_row(row, final_url=None):
+    """Use the same link_base/final URL resolution for detail and bulk reports."""
+    if isinstance(row, Mapping):
+        link_base = row.get("link_base")
+        if isinstance(link_base, str) and link_base.strip():
+            return link_base
+    if final_url is None:
+        final_url = row_final_url(row)
+    if isinstance(final_url, str) and final_url.strip():
+        return final_url
+    return None
+
+
+def exact_absolute_http_url(url):
+    """Validate and normalize an absolute HTTP(S) URL without fetching it."""
+    if not isinstance(url, str):
+        return None
+    try:
+        cleaned = urldefrag(url.strip())[0]
+        validate_http_url(cleaned)
+        parts = urlsplit(cleaned)
+        host = parts.hostname.lower()
+        if ":" in host:
+            host = f"[{host}]"
+        netloc = f"{host}:{parts.port}" if parts.port is not None else host
+        path = parts.path or "/"
+        return urlunsplit((parts.scheme.lower(), netloc, path, parts.query, ""))
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def _resolve_target(base_url, href):
+    if not isinstance(href, str) or not href.strip():
+        return None
+    raw = href.strip()
+    try:
+        base = base_url.strip() if isinstance(base_url, str) and base_url.strip() else None
+        joined = urljoin(base, raw) if base else raw
+    except (ValueError, TypeError):
+        return None
+    return exact_absolute_http_url(joined)
 
 
 def _valid_lang_tag(tag):
@@ -68,22 +159,8 @@ def _valid_lang_tag(tag):
     return True
 
 
-def _normalize_target(base_url, href):
-    if not href:
-        return ""
-    try:
-        joined = urljoin(base_url, href) if isinstance(base_url, str) and base_url.strip() else href
-        joined = urldefrag(joined)[0]
-        parts = urlsplit(joined)
-        if parts.scheme and parts.netloc:
-            return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path, parts.query, ""))
-        return joined
-    except (ValueError, TypeError):
-        return href
-
-
 def collect_html_evidence(tags):
-    """Bounded declarations from the parser output of one complete static HTML page."""
+    """Bounded declarations from one complete static HTML page; overflow is flagged."""
     html_lang = []
     html_lang_truncated = False
     hreflang = []
@@ -93,22 +170,26 @@ def collect_html_evidence(tags):
     for tag, attrs, _, _ in tags:
         if tag == "html":
             if len(html_lang) < MAX_HTML_LANG:
-                html_lang.append(_clean_attr(attrs.get("lang", ""), MAX_TAG_CHARS))
+                value, overflow = _clip_attr(attrs.get("lang", ""), MAX_TAG_CHARS)
+                html_lang.append(value)
+                html_lang_truncated = html_lang_truncated or overflow
             else:
                 html_lang_truncated = True
         elif tag == "link":
             rels = set((attrs.get("rel") or "").lower().split())
             if "alternate" in rels and "hreflang" in attrs:
                 if len(hreflang) < MAX_HREFLANG:
-                    hreflang.append([
-                        _clean_attr(attrs.get("hreflang", ""), MAX_TAG_CHARS),
-                        _clean_attr(attrs.get("href", ""), MAX_HREF_CHARS),
-                    ])
+                    tag_value, tag_overflow = _clip_attr(attrs.get("hreflang", ""), MAX_TAG_CHARS)
+                    href_value, href_overflow = _clip_attr(attrs.get("href", ""), MAX_HREF_CHARS)
+                    hreflang.append([tag_value, href_value])
+                    hreflang_truncated = hreflang_truncated or tag_overflow or href_overflow
                 else:
                     hreflang_truncated = True
         elif tag == "meta" and (attrs.get("name") or "").strip().lower() == "viewport":
             if len(viewport) < MAX_VIEWPORT_META:
-                viewport.append(_clean_attr(attrs.get("content", ""), 240))
+                value, overflow = _clip_attr(attrs.get("content", ""), 240)
+                viewport.append(value)
+                viewport_truncated = viewport_truncated or overflow
             else:
                 viewport_truncated = True
     return {
@@ -146,6 +227,7 @@ def _unknown():
             "count": None,
             "declarations": None,
             "invalid": None,
+            "invalid_hrefs": None,
             "missing_hrefs": None,
             "conflicts": None,
             "x_default": {"status": "Bilinmiyor", "hrefs": None},
@@ -176,11 +258,17 @@ def _analyze_html_lang(row):
     if not isinstance(raw, (list, tuple)):
         return _unknown()["html_lang"]
     truncated = bool(row.get("html_lang_truncated"))
-    cleaned = [_clean_attr(item, MAX_TAG_CHARS) for item in raw if isinstance(item, str)]
+    cleaned = []
+    for item in raw:
+        if not isinstance(item, str):
+            continue
+        value, overflow = _clip_attr(item, MAX_TAG_CHARS)
+        truncated = truncated or overflow
+        cleaned.append(value)
     values = [item for item in cleaned if item]
-    invalid = [item for item in values if not _valid_lang_tag(item)]
+    invalid = [] if truncated else [item for item in values if not _valid_lang_tag(item)]
     distinct = {item.lower() for item in values}
-    conflicting = sorted(distinct) if len(distinct) > 1 else []
+    conflicting = [] if truncated else (sorted(distinct) if len(distinct) > 1 else [])
     if truncated:
         status = "Kısmi (sınır aşıldı)"
     elif not values:
@@ -207,59 +295,88 @@ def _analyze_hreflang(row, base_url):
     truncated = bool(row.get("hreflang_truncated"))
     declarations = []
     invalid = []
+    invalid_hrefs = []
     missing_hrefs = []
     targets_by_tag = {}
     display_by_tag = {}
     x_default_hrefs = []
     x_default_targets = set()
     x_default_present = False
+    x_default_empty = False
+    x_default_invalid = False
+    x_default_uncertain = False
     for item in raw:
         if not isinstance(item, (list, tuple)) or len(item) != 2:
             continue
         raw_tag, raw_href = item
         if not isinstance(raw_tag, str) or not isinstance(raw_href, str):
             continue
-        tag = _clean_attr(raw_tag, MAX_TAG_CHARS)
-        href = _clean_attr(raw_href, MAX_HREF_CHARS)
+        tag, tag_overflow = _clip_attr(raw_tag, MAX_TAG_CHARS)
+        href, href_overflow = _clip_attr(raw_href, MAX_HREF_CHARS)
+        if tag_overflow or href_overflow:
+            truncated = True
         declarations.append([tag, href])
         norm = tag.lower()
-        display = display_by_tag.setdefault(norm, tag)
+        display_by_tag.setdefault(norm, tag)
         if not norm:
-            invalid.append("")
+            if not tag_overflow:
+                invalid.append("")
         elif norm == "x-default":
             x_default_present = True
-            if not href:
-                missing_hrefs.append(tag)
             x_default_hrefs.append(href)
-            x_default_targets.add(_normalize_target(base_url, href))
-        elif not _valid_lang_tag(tag):
+            if href_overflow:
+                x_default_uncertain = True
+            elif not href:
+                x_default_empty = True
+            else:
+                target = _resolve_target(base_url, href)
+                if target is None:
+                    invalid_hrefs.append([tag, href])
+                    x_default_invalid = True
+                else:
+                    x_default_targets.add(target)
+            continue
+        elif not _valid_lang_tag(tag) and not tag_overflow:
             invalid.append(tag)
-        if not href and norm != "x-default":
-            missing_hrefs.append(tag)
-        target = _normalize_target(base_url, href)
-        targets_by_tag.setdefault(norm, set()).add(target)
-        display_by_tag.setdefault(norm, display)
+        if not href:
+            if not href_overflow:
+                missing_hrefs.append(tag)
+        elif not href_overflow:
+            target = _resolve_target(base_url, href)
+            if target is None:
+                invalid_hrefs.append([tag, href])
+            else:
+                targets_by_tag.setdefault(norm, set()).add(target)
     conflicts = []
-    for norm in sorted(targets_by_tag):
-        targets = targets_by_tag[norm]
-        if len(targets) > 1:
-            hrefs = []
-            for decl_tag, decl_href in declarations:
-                if decl_tag.lower() == norm and decl_href not in hrefs:
-                    hrefs.append(decl_href)
-            conflicts.append({"tag": display_by_tag.get(norm, norm), "hrefs": hrefs})
-    x_default_conflict = len(x_default_targets) > 1
+    if not truncated:
+        for norm in sorted(targets_by_tag):
+            targets = targets_by_tag[norm]
+            if len(targets) > 1:
+                hrefs = []
+                for decl_tag, decl_href in declarations:
+                    if decl_tag.lower() == norm and decl_href not in hrefs:
+                        hrefs.append(decl_href)
+                conflicts.append({"tag": display_by_tag.get(norm, norm), "hrefs": hrefs})
+    x_default_conflict = (not truncated) and len(x_default_targets) > 1
     if not x_default_present:
         x_default_status = "Bilinmiyor" if truncated else "Yok"
+    elif truncated or x_default_uncertain:
+        x_default_status = "Kısmi (sınır aşıldı)"
+    elif x_default_invalid:
+        x_default_status = "x-default geçersiz"
+    elif x_default_empty:
+        x_default_status = "x-default boş"
     elif x_default_conflict:
         x_default_status = "x-default çakışıyor"
-    else:
+    elif x_default_targets:
         x_default_status = "Var"
+    else:
+        x_default_status = "x-default boş"
     if truncated:
         status = "Kısmi (sınır aşıldı)"
     elif not declarations:
         status = "Gözlenmedi (0)"
-    elif invalid or missing_hrefs:
+    elif invalid or missing_hrefs or invalid_hrefs or x_default_empty or x_default_invalid:
         status = "hreflang geçersiz"
     elif conflicts or x_default_conflict:
         status = "hreflang çakışıyor"
@@ -270,6 +387,7 @@ def _analyze_hreflang(row, base_url):
         "count": len(declarations),
         "declarations": declarations,
         "invalid": invalid,
+        "invalid_hrefs": invalid_hrefs,
         "missing_hrefs": missing_hrefs,
         "conflicts": conflicts,
         "x_default": {
@@ -286,10 +404,16 @@ def _analyze_viewport(row):
     if not isinstance(raw, (list, tuple)):
         return _unknown()["viewport"]
     truncated = bool(row.get("viewport_truncated"))
-    values = [_clean_attr(item, 240) for item in raw if isinstance(item, str)]
+    values = []
+    for item in raw:
+        if not isinstance(item, str):
+            continue
+        value, overflow = _clip_attr(item, 240)
+        truncated = truncated or overflow
+        values.append(value)
     present = bool(values)
     width_ok = any(_viewport_width_ok(item) for item in values if item)
-    if truncated and not width_ok:
+    if truncated:
         width_value = None
         status = "Kısmi (sınır aşıldı)" if present else "Bilinmiyor"
     elif not present:
@@ -348,6 +472,9 @@ def format_row(info, tr):
     invalid = "—" if hf["invalid"] is None and hf["missing_hrefs"] is None else ", ".join(
         [tag or "—" for tag in (hf["invalid"] or [])] + (hf["missing_hrefs"] or [])
     ) or "—"
+    invalid_hrefs = "—" if hf.get("invalid_hrefs") is None else (
+        "; ".join(f"{tag or '—'} -> {href or '—'}" for tag, href in hf["invalid_hrefs"]) or "—"
+    )
     if hf["conflicts"] is None:
         conflicts = "—"
     else:
@@ -359,11 +486,13 @@ def format_row(info, tr):
     if x_default["hrefs"]:
         x_default_text += " [" + ", ".join(x_default["hrefs"]) + "]"
     vp_values = "—" if vp["values"] is None else (", ".join(vp["values"]) or "—")
+    invalid_href_label = tr("Geçersiz href'ler")
     return " | ".join([
         f"{tr('html lang')}: {tr(hl['status'])} [{sanitize_line(hl_values, 120)}]",
         f"hreflang: {tr(hf['status'])} ({tr('Sayı')} {count_text}) [{sanitize_line(declarations, 240)}]",
         f"x-default: {x_default_text}",
         f"{tr('Geçersiz etiketler')}: {sanitize_line(invalid, 160)}",
+        f"{invalid_href_label}: {sanitize_line(invalid_hrefs, 240)}",
         f"{tr('Çakışan etiketler')}: {sanitize_line(conflicts, 240)}",
         f"Viewport: {tr(vp['status'])} [{sanitize_line(vp_values, 160)}]",
     ])

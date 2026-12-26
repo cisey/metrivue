@@ -62,16 +62,7 @@ def _valid_chain(row):
 
 
 def row_final_url(row):
-    if not isinstance(row, Mapping):
-        return None
-    status = row.get("status")
-    chain = _valid_chain(row)
-    if chain and _is_int(status) and not row.get("error") and chain[-1][1] == status:
-        return chain[-1][0]
-    raw_final = row.get("final_url")
-    if isinstance(raw_final, str):
-        return exact_http_url(raw_final)
-    return None
+    return language_audit.row_final_url(row)
 
 
 def _utc_instant(value):
@@ -612,7 +603,7 @@ def analyze_observations(base_url, rows, sitemap_evidence=None):
         else:
             og_info = {"tags": None, "missing_core": None, "status": "Bilinmiyor", "truncated": False}
 
-        lang_base = row.get("link_base") if isinstance(row.get("link_base"), str) and row.get("link_base").strip() else final
+        lang_base = language_audit.base_url_for_row(row, final)
         pages.append({
             "url": url,
             "final_url": final,

@@ -675,12 +675,14 @@ def demo():
     return sorted((crawler.audit(url) for url in urls), key=lambda row: priority(row, {})), notes, crawler.calls
 
 
-def detail(row):
-    lang_info = language_audit.analyze_row(row)
+def detail(row, tr=None):
+    tr = tr or (lambda text: text)
+    lang_base = language_audit.base_url_for_row(row)
+    lang_info = language_audit.analyze_row(row, base_url=lang_base)
     return "\n".join([row["url"], "HTTP: " + str(row["status"] if row["status"] is not None else "Bilinmiyor"),
                       "Zincir: " + " → ".join(f"{url} ({code})" for url, code in row["chain"]),
                       *[f"{level} | {message}" for level, message in row["issues"]],
-                      "Dil / Viewport: " + language_audit.format_row(lang_info, lambda text: text),
+                      f"{tr('Dil / Viewport')}: " + language_audit.format_row(lang_info, tr),
                       f"Bağlantı sayısı: {len(row['links'])}; HTTP sonucu bilinmeyen: {sum(code is None for _, code, _ in row['links'])}",
                       *[f"Bağlantı: {url} | {code if code is not None else 'Bilinmiyor'} | {note}" for url, code, note in row["links"]]])
 

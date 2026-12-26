@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 
 from analytics_tool import bulk_seo, language_audit
 from analytics_tool.appearance import PALETTES, apply_palette, localize, translate
-from analytics_tool.technical import Crawl
+from analytics_tool.technical import Crawl, detail
 from analytics_tool.technical_ui import BulkSeoWindow, TechnicalTab
 from SiteHealth import Page
 
@@ -257,6 +257,117 @@ class LanguageAuditTests(unittest.TestCase):
         self.assertIn("Static HTML language tag and viewport declarations only", window.row_details[("language", home_iid)])
         tab.reset()
         self.assertFalse(window.winfo_exists())
+
+    def test_invalid_hrefs_empty_xdefault_and_no_network_fetch(self):
+        pages = {
+            HOST + "/bad": _html_resp(
+                '<html lang="tr"><head><meta name="viewport" content="width=device-width">'
+                '<link rel="alternate" hreflang="tr" href="javascript:alert(1)">'
+                '<link rel="alternate" hreflang="en" href="mailto:a@example.com">'
+                '<link rel="alternate" hreflang="de" href="http://">'
+                '<link rel="alternate" hreflang="fr" href="https://user:pass@pilot.example/x">'
+                '<link rel="alternate" hreflang="es" href="https://pilot.example:bad/x">'
+                '<link rel="alternate" hreflang="x-default" href="">'
+                '</head><body><p>Bad</p></body></html>'
+            ),
+            HOST + "/xbad": _html_resp(
+                '<html lang="tr"><head>'
+                '<link rel="alternate" hreflang="x-default" href="javascript:void(0)">'
+                '</head><body><p>X</p></body></html>'
+            ),
+        }
+        rows, crawl = _audit_pages(pages)
+        self.assertEqual(crawl.calls, 3)
+        for target in ("javascript:alert(1)", "mailto:a@example.com", "https://user:pass@pilot.example/x"):
+            self.assertNotIn(target, crawl.cache)
+        analysis = bulk_seo.analyze_observations(HOST + "/", rows.values())
+        by_url = {page["url"]: page["language"] for page in analysis["pages"]}
+
+        bad = by_url[HOST + "/bad"]
+        self.assertEqual(bad["hreflang"]["status"], "hreflang geçersiz")
+        self.assertEqual({tag for tag, _ in bad["hreflang"]["invalid_hrefs"]}, {"tr", "en", "de", "fr", "es"})
+        self.assertEqual(bad["hreflang"]["x_default"]["status"], "x-default boş")
+        self.assertEqual(bad["hreflang"]["x_default"]["hrefs"], [""])
+        self.assertNotIn("x-default", bad["hreflang"]["missing_hrefs"])
+        self.assertEqual(bad["hreflang"]["conflicts"], [])
+
+        xbad = by_url[HOST + "/xbad"]
+        self.assertEqual(xbad["hreflang"]["status"], "hreflang geçersiz")
+        self.assertEqual(xbad["hreflang"]["x_default"]["status"], "x-default geçersiz")
+        self.assertEqual({tag for tag, _ in xbad["hreflang"]["invalid_hrefs"]}, {"x-default"})
+
+    def test_long_values_overflow_before_clip_and_stay_partial(self):
+        long_href = HOST + "/" + ("a" * 300)
+        body = (
+            '<html lang="' + ("t" * 100) + '"><head>'
+            '<meta name="viewport" content="width=device-width, ' + ("x" * 300) + '">'
+            f'<link rel="alternate" hreflang="tr" href="{long_href}">'
+            f'<link rel="alternate" hreflang="tr" href="{long_href}">'
+            '<link rel="alternate" hreflang="x-default" href="' + HOST + "/" + ("b" * 300) + '">'
+            '</head><body><p>Long</p></body></html>'
+        )
+        rows, _ = _audit_pages({HOST + "/long": _html_resp(body)})
+        row = rows[HOST + "/long"]
+        self.assertTrue(row["html_lang_truncated"])
+        self.assertTrue(row["hreflang_truncated"])
+        self.assertTrue(row["viewport_truncated"])
+        self.assertEqual(len(row["html_lang"][0]), language_audit.MAX_TAG_CHARS)
+        self.assertEqual(len(row["hreflang"][0][1]), language_audit.MAX_HREF_CHARS)
+        self.assertEqual(len(row["viewport"][0]), 240)
+
+        analysis = bulk_seo.analyze_observations(HOST + "/", rows.values())
+        lang = analysis["pages"][0]["language"]
+        self.assertEqual(lang["html_lang"]["status"], "Kısmi (sınır aşıldı)")
+        self.assertEqual(lang["html_lang"]["invalid"], [])
+        self.assertEqual(lang["html_lang"]["conflicting"], [])
+        self.assertEqual(lang["hreflang"]["status"], "Kısmi (sınır aşıldı)")
+        self.assertEqual(lang["hreflang"]["conflicts"], [])
+        self.assertEqual(lang["hreflang"]["x_default"]["status"], "Kısmi (sınır aşıldı)")
+        self.assertEqual(lang["viewport"]["status"], "Kısmi (sınır aşıldı)")
+        self.assertIsNone(lang["viewport"]["width_device_width"])
+        self.assertTrue(language_audit.has_truncation(lang))
+
+    def test_detail_uses_same_base_and_tr_en_new_text(self):
+        pages = {
+            HOST + "/blog/page": _html_resp(
+                '<html lang="tr"><head><base href="/blog/">'
+                '<meta name="viewport" content="width=device-width">'
+                '<link rel="alternate" hreflang="tr" href="page">'
+                f'<link rel="alternate" hreflang="tr" href="{HOST}/blog/page">'
+                '<link rel="alternate" hreflang="x-default" href="/blog/page">'
+                '</head><body><p>Page</p></body></html>'
+            ),
+        }
+        rows, _ = _audit_pages(pages)
+        row = rows[HOST + "/blog/page"]
+        analysis = bulk_seo.analyze_observations(HOST + "/", [row])
+        lang = analysis["pages"][0]["language"]
+        self.assertEqual(lang["hreflang"]["status"], "hreflang geçerli")
+        self.assertEqual(lang["hreflang"]["conflicts"], [])
+
+        tr_detail = detail(row)
+        self.assertIn("Dil / Viewport", tr_detail)
+        self.assertIn("hreflang geçerli", tr_detail)
+        self.assertNotIn("Çakışan etiketler: tr", tr_detail)
+        en_detail = detail(row, lambda text: translate(text, "en"))
+        self.assertIn("Language / Viewport", en_detail)
+        self.assertIn("Valid hreflang", en_detail)
+        self.assertIn("Invalid hrefs", en_detail)
+        self.assertNotIn("hreflang geçerli", en_detail)
+
+        # Without link_base, detail and bulk both resolve through the final chain URL.
+        synthetic = {
+            "url": HOST + "/x", "status": 200, "chain": [(HOST + "/x", 200)],
+            "error": "", "html_checked": True, "html_complete": True, "issues": [], "links": [],
+            "html_lang": ["tr"], "html_lang_truncated": False,
+            "hreflang": [["tr", "/x"], ["tr", HOST + "/x"]], "hreflang_truncated": False,
+            "viewport": ["width=device-width"], "viewport_truncated": False,
+        }
+        synthetic_analysis = bulk_seo.analyze_observations(HOST + "/", [synthetic])
+        synthetic_lang = synthetic_analysis["pages"][0]["language"]
+        self.assertEqual(synthetic_lang["hreflang"]["status"], "hreflang geçerli")
+        self.assertEqual(synthetic_lang["hreflang"]["conflicts"], [])
+        self.assertIn("hreflang geçerli", detail(synthetic))
 
 
 if __name__ == "__main__":

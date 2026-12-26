@@ -371,7 +371,7 @@ class TechnicalTab(ttk.Frame):
         selected = self.tree.selection()
         if selected:
             row = self.results.get(self.tree.item(selected[0], "values")[0])
-            self.write_detail(detail(row) if row else "Henüz denetlenmedi.")
+            self.write_detail(detail(row, self.app.tr) if row else "Henüz denetlenmedi.")
         else:
             self.write_detail("")
 
