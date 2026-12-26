@@ -7,17 +7,24 @@ import tempfile
 import tkinter as tk
 from tkinter import ttk
 
+# Brand palette shared with the public product preview.
 PALETTES = {
-    "light": dict(bg="#f4f6fa", surface="#ffffff", text="#192438", muted="#526174",
-                  border="#d9e1eb", accent="#2457bd", selected="#e5edff", selected_text="#19469b",
-                  good="#16733b", bad="#b42318", warn="#935400", disabled="#778590",
-                  primary="#2457bd", primary_hover="#1a479f", primary_pressed="#153a84",
-                  on_primary="#ffffff", header="#ffffff"),
-    "dark": dict(bg="#141c29", surface="#1e2939", text="#eef2fa", muted="#b2bed1",
-                 border="#39475b", accent="#91b8ff", selected="#2e466c", selected_text="#ffffff",
-                 good="#8fe2ae", bad="#ff9c9a", warn="#ffcc85", disabled="#98a4ad",
-                 primary="#2855ae", primary_hover="#3267c5", primary_pressed="#1d428d",
-                 on_primary="#ffffff", header="#1e2939"),
+    "light": dict(
+        bg="#f4f0e7", surface="#fbf8f2", text="#1b211f",
+        muted="#4f5c56", border="#d2ccbf", accent="#0f6b7a",
+        selected="#d9ece9", selected_text="#164e50", good="#1f6b44",
+        bad="#9f2f27", warn="#8a5a1f", disabled="#64716a",
+        primary="#0f6b7a", primary_hover="#0d5865", primary_pressed="#084650",
+        on_primary="#ffffff", header="#fbf8f2",
+    ),
+    "dark": dict(
+        bg="#121917", surface="#1b2623", text="#f0f3ee",
+        muted="#a9b7b1", border="#35433e", accent="#8fe0d8",
+        selected="#173a38", selected_text="#d6f3ef", good="#99e2b4",
+        bad="#ffb3a7", warn="#f0c07e", disabled="#8c9c95",
+        primary="#1b6767", primary_hover="#237575", primary_pressed="#155555",
+        on_primary="#ffffff", header="#202d29",
+    ),
 }
 
 DEFAULTS = {"theme": "light", "language": "tr"}
@@ -52,6 +59,7 @@ def write_preferences(path, values):
 
 # UI text only. Existing exports, metric names, API keys, and dynamic evidence stay intact.
 EN = {
+    "Neyin değiştiğini gör. Nedenini anla.": "See what changed. Understand why.",
     "Temiz": "Clean", "Şüpheli (Direct/Unassigned)": "Suspect (Direct/Unassigned)",
     "Toplam": "Total", "Temiz (önceki dönem)": "Clean (previous period)", "Temiz değişim": "Clean change",
     "Temiz oturum (GA)": "Clean sessions (GA)", "Şüpheli oturum (GA)": "Suspect sessions (GA)",
@@ -710,9 +718,15 @@ def apply_palette(root, theme):
                     bordercolor=p["border"], lightcolor=p["border"], darkcolor=p["border"],
                     troughcolor=p["bg"], focuscolor=p["accent"], relief="flat")
     style.configure("Brand.TFrame", background=p["header"])
-    style.configure("Brand.TLabel", background=p["header"], foreground=p["text"],
-                    font=("Segoe UI", 19, "bold"))
+    style.configure("Brand.TLabel", background=p["header"], foreground=p["accent"],
+                    font=("Segoe UI", 20, "bold"))
     style.configure("BrandMuted.TLabel", background=p["header"], foreground=p["muted"])
+    style.configure("BrandTagline.TLabel", background=p["header"], foreground=p["muted"],
+                    font=("Segoe UI", 10))
+    style.configure("Card.TFrame", background=p["surface"])
+    style.configure("Card.TLabel", background=p["surface"], foreground=p["text"])
+    style.configure("CardSummary.TLabel", background=p["surface"], foreground=p["text"],
+                    font=("Segoe UI", 12, "bold"))
     style.configure("Primary.TButton", foreground=p["on_primary"], background=p["primary"],
                     font=("Segoe UI", 10, "bold"), padding=(12, 5))
     style.map("Primary.TButton", foreground=[("disabled", p["muted"]), ("!disabled", p["on_primary"])])
@@ -734,7 +748,7 @@ def apply_palette(root, theme):
     style.configure("Shell.TNotebook.Tab", font=("Segoe UI", 11, "bold"), padding=(20, 7))
     style.configure("Treeview", borderwidth=0, relief="flat", background=p["surface"], fieldbackground=p["surface"], foreground=p["text"], rowheight=26)
     style.map("Treeview", background=[("selected", p["selected"])], foreground=[("selected", p["selected_text"])])
-    style.configure("Treeview.Heading", background=p["bg"], foreground=p["muted"], relief="flat", padding=(8, 5), font=("Segoe UI", 10, "bold"))
+    style.configure("Treeview.Heading", background=p["header"], foreground=p["muted"], relief="flat", padding=(8, 5), font=("Segoe UI", 10, "bold"))
     style.map("Treeview.Heading", background=[("active", p["selected"])])
     style.configure("TProgressbar", background=p["accent"], troughcolor=p["surface"], borderwidth=0, thickness=6)
     for orient in ("Vertical", "Horizontal"):
@@ -742,9 +756,12 @@ def apply_palette(root, theme):
                         borderwidth=0, arrowsize=12, relief="flat")
         style.map(orient + ".TScrollbar", background=[("active", p["muted"])])
     style.configure("TLabelframe", borderwidth=1, relief="solid")
-    for name in ("TCheckbutton", "TRadiobutton", "Health.TRadiobutton"):
-        style.configure(name, background=p["bg"], foreground=p["text"], indicatorbackground=p["surface"], indicatorforeground=p["accent"])
-        style.map(name, background=[("active", p["bg"])], foreground=[("disabled", p["disabled"]), ("active", p["text"])], indicatorbackground=[("disabled", p["bg"]), ("selected", p["selected"]), ("!selected", p["surface"])], indicatorforeground=[("disabled", p["disabled"]), ("!disabled", p["accent"])])
+    style.configure("TLabelframe.Label", background=p["bg"], foreground=p["muted"],
+                    font=("Segoe UI", 10, "bold"))
+    for name in ("TCheckbutton", "TRadiobutton", "Health.TRadiobutton", "Card.TCheckbutton", "Card.TRadiobutton"):
+        control_bg = p["surface"] if name.startswith("Card.") else p["bg"]
+        style.configure(name, background=control_bg, foreground=p["text"], indicatorbackground=p["surface"], indicatorforeground=p["accent"])
+        style.map(name, background=[("active", control_bg)], foreground=[("disabled", p["disabled"]), ("active", p["text"])], indicatorbackground=[("disabled", p["bg"]), ("selected", p["selected"]), ("!selected", p["surface"])], indicatorforeground=[("disabled", p["disabled"]), ("!disabled", p["accent"])])
     root.option_add("*TCombobox*Listbox.background", p["surface"])
     root.option_add("*TCombobox*Listbox.foreground", p["text"])
     root.option_add("*TCombobox*Listbox.selectBackground", p["selected"])

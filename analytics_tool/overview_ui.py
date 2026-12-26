@@ -45,17 +45,17 @@ class OverviewTab(ttk.Frame):
         self.guide = ttk.Label(self, text="Google olmadan Siteyi denetle; kendi metrikleriniz için üstten Google’a bağlanıp site seçin. Temsili örnekle başlayabilirsiniz.",
                                style="Muted.TLabel", wraplength=700)
         self.guide.pack(fill="x", pady=(0, 4))
-        summary_bar = ttk.Frame(self)
+        summary_bar = ttk.Frame(self, style="Card.TFrame", padding=(8, 3))
         summary_bar.pack(fill="x")
         self.weekly = None
         self.weekly_drafts = {}
         ttk.Button(summary_bar, text="Haftalık performans", command=self.show_weekly).pack(side="right")
         self.chart_visible = tk.BooleanVar(value=True)
-        self.chart_toggle = ttk.Checkbutton(summary_bar, text="Dönem grafikleri",
+        self.chart_toggle = ttk.Checkbutton(summary_bar, text="Dönem grafikleri", style="Card.TCheckbutton",
                                             variable=self.chart_visible, command=self.layout_charts,
                                             state="disabled")
         self.chart_toggle.pack(side="right", padx=(8, 0))
-        self.summary_label = ttk.Label(summary_bar, textvariable=self.summary, font=("Segoe UI", 12, "bold"), wraplength=700)
+        self.summary_label = ttk.Label(summary_bar, textvariable=self.summary, style="CardSummary.TLabel", wraplength=700)
         self.summary_label.pack(side="left", fill="x", expand=True)
         self.status_label = wrapped_label(self, textvariable=self.status)
         self.status_label.pack(fill="x", pady=4)
@@ -71,14 +71,14 @@ class OverviewTab(ttk.Frame):
         self.actions_tab = actions
         actions.columnconfigure(0, weight=1)
         actions.rowconfigure(1, weight=1)
-        filters = ttk.Frame(actions)
+        filters = ttk.Frame(actions, style="Card.TFrame", padding=(6, 2))
         filters.grid(row=0, column=0, sticky="ew", pady=4)
-        ttk.Label(filters, text="Göster").pack(side="left")
+        ttk.Label(filters, text="Göster", style="Card.TLabel").pack(side="left")
         combo = ttk.Combobox(filters, textvariable=self.filter, state="readonly", width=24,
                              values=("Tümü", "Yüksek", "İncele", "Fırsat / kontrol", "GSC CTR fırsatı", "AdSense", "Trafik kaybı"))
         combo.pack(side="left", padx=5)
         combo.bind("<<ComboboxSelected>>", lambda _: self.render_actions())
-        ttk.Label(filters, text="URL / bulgu ara").pack(side="left")
+        ttk.Label(filters, text="URL / bulgu ara", style="Card.TLabel").pack(side="left")
         ttk.Entry(filters, textvariable=self.query, width=25).pack(side="left", padx=5, fill="x", expand=True)
         self.query.trace_add("write", lambda *_: self.render_actions())
 
@@ -95,13 +95,13 @@ class OverviewTab(ttk.Frame):
         self.tree.tag_configure("high", foreground="#b42318")
         self.tree.bind("<<TreeviewSelect>>", self.select)
 
-        self.comparison_strip = ttk.Frame(self.action_body, width=340)
+        self.comparison_strip = ttk.Frame(self.action_body, width=340, style="Card.TFrame")
         self.comparison_strip.grid_propagate(False)
         self.comparison_strip.columnconfigure(0, weight=1)
         self.chart_choice = tk.IntVar(value=0)
-        self.chart_picker = ttk.Frame(self.comparison_strip)
+        self.chart_picker = ttk.Frame(self.comparison_strip, style="Card.TFrame")
         for i, label in enumerate(("Search Console", "AdSense")):
-            ttk.Radiobutton(self.chart_picker, text=label, variable=self.chart_choice, value=i,
+            ttk.Radiobutton(self.chart_picker, text=label, variable=self.chart_choice, value=i, style="Card.TRadiobutton",
                             command=self.layout_charts).pack(side="left", padx=6)
         self.comparison_charts = []
         self.compact_charts = None

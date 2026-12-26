@@ -99,9 +99,10 @@ class App(tk.Tk):
         except (OSError, ValueError, TypeError) as exc:
             self.profile_store = None
             self.profile_error = str(exc)
-        header = ttk.Frame(self, style="Brand.TFrame", padding=(12, 5, 12, 3))
+        header = ttk.Frame(self, style="Brand.TFrame", padding=(12, 6, 12, 4))
         header.pack(fill="x")
         ttk.Label(header, text="Metrivue", style="Brand.TLabel").pack(side="left")
+        ttk.Label(header, text="Neyin değiştiğini gör. Nedenini anla.", style="BrandTagline.TLabel").pack(side="left", padx=(12, 0))
         self.theme_button = ttk.Button(header, command=self.toggle_theme)
         self.theme_button.pack(side="right", padx=(8, 0))
         self.language_var = tk.StringVar(value="EN (beta)" if self.ui_preferences["language"] == "en" else "TR")
