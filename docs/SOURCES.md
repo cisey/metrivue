@@ -1,9 +1,9 @@
 # Upstream sources
 
-Only Python `main` files were read. No upstream repository or branch was changed.
+Only Python `main` files were read at the time of integration. No upstream repository or branch was changed during that integration. The separate repositories have since been removed; the identifiers below are historical provenance, not live download links.
 
-- SiteHealth: https://github.com/cisey/sitehealth/tree/d5c536698f6b5c53a3113ffc86945064d427bed1
-- GMetrics Desk: https://github.com/cisey/gmetrics-desk/tree/db5a07a25f751e7c935e2a69e0b7a82918413a4a
+- SiteHealth (`cisey/sitehealth`, historical repository): `d5c536698f6b5c53a3113ffc86945064d427bed1`
+- GMetrics Desk (`cisey/gmetrics-desk`, historical repository): `db5a07a25f751e7c935e2a69e0b7a82918413a4a`
 
 Both original MIT notices identify 2026 cisey. Original README texts are retained
 in this directory as references, not as Metrivue's current instructions.
