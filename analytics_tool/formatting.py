@@ -6,6 +6,7 @@ from decimal import Decimal
 import json
 import math
 import re
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .config import LOWER_IS_BETTER_LABELS, NONE
 
@@ -14,6 +15,21 @@ _NOISE_WORDS = {
     "ga4", "ga", "analytics", "universal", "property",
     "rehberi", "guide", "web", "site", "blog", "com", "org", "net", "tr",
 }
+
+
+def valid_provider_timezone(value):
+    """Accept an exact known IANA timezone, never fabricate one or trim provider evidence."""
+    if not isinstance(value,str) or not value or len(value)>100 or value!=value.strip():
+        return False
+    if value in ("UTC","GMT","Etc/UTC","Etc/GMT"):
+        return True
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_+-]*(?:/[A-Za-z0-9_+-]+)+",value):
+        return False
+    try:
+        ZoneInfo(value)
+        return True
+    except (ZoneInfoNotFoundError,ValueError,OSError):
+        return False
 
 
 def resolve_range(label, cs="", ce="", today=None):

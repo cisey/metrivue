@@ -45,6 +45,8 @@ class ChangeMath(unittest.TestCase):
         self.assertEqual(event.instant,"2024-02-29T22:30:00+00:00")
         self.assertNotIn(("utc","y"),[x.key for x in options])
         self.assertNotEqual(options[1].key,options[2].key)
+        self.assertNotEqual(cc.event_label(options[1],lambda x:x),cc.event_label(options[2],lambda x:x))
+        self.assertIn("[#1]",cc.event_label(options[1],lambda x:x))
         with self.assertRaises(ValueError):cc.window(replace(event,day="2024-03-01"),7,today=DAY)
 
     def test_scope_quality_sample_zero_and_currency(self):
@@ -58,6 +60,14 @@ class ChangeMath(unittest.TestCase):
         real={source:tuple(replace(t,scope=scopes[source]) for t in pair) for source,pair in data.items()}
         good=cc.project_results(real,P,w.dates)
         self.assertEqual(good["GA4"][0].value(1),920)
+        self.assertEqual(cc.ga_timezone(good),"Europe/Istanbul")
+        for tz in (" ","not-a-zone","Europe/NotReal","Europe/Istanbul ","../Europe/Istanbul"):
+            bad=dict(real);bad["GA4"]=tuple(replace(t,scope=(P["ga"],"all","property_time",tz,tuple(weekly.GA))) for t in real["GA4"])
+            self.assertIsNone(cc.project_results(bad,P,w.dates)["GA4"][0].value(0))
+        from analytics_tool.formatting import valid_provider_timezone
+        with patch("analytics_tool.formatting.ZoneInfo",side_effect=OSError):
+            self.assertFalse(valid_provider_timezone("Europe/Istanbul"))
+            self.assertTrue(valid_provider_timezone("Etc/UTC"))
         self.assertEqual(good["AdSense"][1].value(4),6)
         for source in real:
             bad=dict(real);a,b=real[source]
@@ -83,7 +93,8 @@ class ChangeMath(unittest.TestCase):
         self.assertEqual(api.call_count,1)
         self.assertEqual(b.value(0),9007199254740993)
         self.assertEqual(a.period,w.dates[:2]);self.assertEqual(b.scope[3],"Europe/Istanbul")
-        for malformed in (dict(resp,metadata=False),dict(resp,rowCount=1),dict(resp,metadata={"timeZone":"Europe/Istanbul","samplingMetadatas":[{}]})):
+        for malformed in (dict(resp,metadata=False),dict(resp,rowCount=1),dict(resp,metadata={"timeZone":"Europe/Istanbul","samplingMetadatas":[{}]}),
+                          *[dict(resp,metadata={"timeZone":tz}) for tz in (" ","not-a-zone","Europe/NotReal","Europe/Istanbul ")]):
             api.return_value.execute.return_value=malformed
             self.assertFalse(weekly.ga_pair(client,P,spans)[0].scope)
 
@@ -97,6 +108,8 @@ class ChangeMath(unittest.TestCase):
             text=weekly_report.csv_text(data,tr,decimal_separator=",")
             self.assertIn("'=SUM(1,1)",text)
             self.assertIn(tr("Bekleme"),text)
+            self.assertIn(tr("GA4 saat dilimi"),text)
+            self.assertIn("Etc/UTC",text)
         with self.assertRaises(ValueError):
             weekly_report.build_data(P,w.dates,weekly.demo(w.dates),False,change=replace(w,event=replace(E,key=("sample","change"))))
 
@@ -160,10 +173,55 @@ class ChangeTk(unittest.TestCase):
                         self.assertTrue(win.change_plan.ready())
                         self.assertFalse(win.fetch.instate(["disabled"]))
                         collect.assert_not_called();thread.assert_not_called()
-                        win.load()
-                        thread.assert_called_once()
-                        collect.assert_not_called() # network worker only after manual button
-                        win.dates[0].set("2024-01-01")
-                        self.assertIsNone(win.change_plan)
+                        dates=win.change_plan.dates
+                        scopes={"GA4":(P["ga"],"all","property_time","Europe/Istanbul",tuple(weekly.GA)),
+                                "GSC":(P["sc"],"web","final","byProperty","PT","overall"),
+                                "AdSense":(P["ad_account"],P["ad_domain"],"ACCOUNT_TIME_ZONE")}
+                        loaded={source:tuple(replace(t,scope=scopes[source]) for t in pair)
+                                for source,pair in weekly.demo(dates).items()}
+                        collect.return_value=loaded
+                        from analytics_tool import alerts, goals
+                        with patch.object(alerts,"evaluate_weekly_alerts",wraps=alerts.evaluate_weekly_alerts) as alert_eval, \
+                             patch.object(goals,"evaluate",wraps=goals.evaluate) as goal_eval, \
+                             patch.object(app,"after") as after:
+                            win.load()
+                            thread.assert_called_once()
+                            collect.assert_not_called() # network worker only after manual button
+                            thread.call_args.kwargs["target"]()
+                            after.call_args.args[1]()
+                            collect.assert_called_once()
+                            self.assertIsNone(win.last_results)
+                            self.assertEqual(win.change_results_dates,dates)
+                            self.assertEqual(len(win.metrics.get_children()),13)
+                            self.assertIn("Europe/Istanbul",win.change_status.get())
+                            win.alerts_enabled.set(True);win.alert_ga.set("1")
+                            win.save_alert_rules()
+                            self.assertTrue(db.alert_rules(profile)["enabled"])
+                            win.goal_metric_box.current(0);win.goal_target.set("100")
+                            win.save_goal()
+                            self.assertIn("ga_sessions",db.kpi_goals(profile))
+                            self.assertFalse(win.goal_results)
+                            self.assertEqual(win.goal_table.item("ga_sessions","values")[3],"—")
+                            self.assertEqual(win.goal_status.get(),win.tr("KPI hedefi kaydedildi; değişiklik dönemi değerlendirilmez."))
+                            self.assertEqual(win.current_adsense_currency(),"")
+                            win.goal_metric_box.current(1);win.goal_target.set("200")
+                            win.save_goal()
+                            self.assertIn("gsc_clicks",db.kpi_goals(profile))
+                            win.remove_goal()
+                            self.assertNotIn("gsc_clicks",db.kpi_goals(profile))
+                            self.assertIn("ga_sessions",db.kpi_goals(profile))
+                            self.assertEqual(win.goal_status.get(),win.tr("KPI hedefi kaldırıldı; değişiklik dönemi değerlendirilmez."))
+                            alert_eval.assert_not_called();goal_eval.assert_not_called()
+                            self.assertFalse([e for e in db.alert_events(profile) if e["kind"]=="Eşik uyarısı"])
+                            # Clear experiment, then ordinary period evaluates rules and goals again.
+                            for var,value in zip(win.dates,weekly.defaults()):var.set(value)
+                            self.assertIsNone(win.change_plan);self.assertIsNone(win.change_results)
+                            ordinary=weekly.demo(win.dates_text())
+                            collect.return_value=ordinary
+                            win.load();thread.call_args.kwargs["target"]();after.call_args.args[1]()
+                            self.assertIsNotNone(win.last_results)
+                            alert_eval.assert_called_once();goal_eval.assert_called_once()
+                            self.assertEqual(win.goal_table.item("ga_sessions","values")[3],"1020")
+                            self.assertEqual(win.goal_table.item("ga_sessions","values")[5],win.tr("Hedefe ulaşıldı"))
                 finally:win.destroy()
         finally:app.destroy()

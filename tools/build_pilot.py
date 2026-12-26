@@ -11,7 +11,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     "LICENSE", "README.md", "SiteHealth.py", "metrivue.py", "metrivue.pyw",
-    "analytics_analiz.py", "analytics_analiz.pyw", "baslat.bat", "kur.bat", "requirements.txt",
+    "analytics_analiz.py", "analytics_analiz.pyw", "baslat.bat", "kur.bat", "requirements.txt", "Metrivue.spec",
     "docs/CHANGE_COMPARISON.md", "docs/SEARCH_CHANGE.md", "docs/PILOT.md", "docs/STATUS.md", "docs/ROADMAP.md", "docs/SOURCES.md",
     "docs/GMETRICS_UPSTREAM.md", "docs/SITEHEALTH_UPSTREAM.md", "docs/SONRAKI-TESLIM.md",
 )

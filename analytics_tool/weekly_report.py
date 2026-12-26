@@ -259,6 +259,7 @@ def build_data(profile, dates, results, sample=False, notes=(), events=(), gener
     return {
         "sample": bool(sample),
         "change":change,
+        "ga_timezone":change_comparison.ga_timezone(results) if change else None,
         "profile": {
             "name": sanitize(profile.get("name") or "—", 200),
             "url": sanitize(profile.get("url") or "—", 400),
@@ -299,6 +300,7 @@ def metadata(data, tr):
                 (tr("Zaman / Aralık"),event.instant),
                 (tr("Gün"),str(change.days)),
                 (tr("Bekleme"),str(change.buffer)),
+                (tr("GA4 saat dilimi"),data.get("ga_timezone") or tr("Bilinmiyor")),
                 (tr("Not"),tr(change_comparison.NOTICE)),)
     return base
 

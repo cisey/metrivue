@@ -69,6 +69,8 @@ class WeeklyWindow(tk.Toplevel):
         self.records = {}
         self.last_results = None
         self.last_dates = None
+        self.change_results = None
+        self.change_results_dates = None
         self._display_results = None
         self._status_key = ""
         self._alert_status_key = ""
@@ -387,6 +389,8 @@ class WeeklyWindow(tk.Toplevel):
             context=change_comparison.event_label(plan.event,self.tr)
             key=change_comparison.INCOMPLETE if not plan.ready() else change_comparison.SAMPLE_READY if self.sample else change_comparison.LOADED if self._display_results is not None else change_comparison.READY
             text=f"{self.tr(change_comparison.LABEL)} · {context} · {days} / {self.tr('Bekleme')}: {gap}\n{self.tr(key)} · {self.tr(change_comparison.NOTICE)}"
+            if self.change_results is not None:
+                text+=" · "+self.tr("GA4 saat dilimi")+": "+(change_comparison.ga_timezone(self.change_results) or self.tr("Bilinmiyor"))
         self.change_status.set(text)
         if not self.sample and hasattr(self,"fetch") and not getattr(self.app,"busy",False):
             self.fetch.configure(state="disabled" if plan is not None and not plan.ready() else "normal")
@@ -482,6 +486,8 @@ class WeeklyWindow(tk.Toplevel):
         self.revision += 1
         self.last_results = None
         self.last_dates = None
+        self.change_results = None
+        self.change_results_dates = None
         self._display_results = None
         self.goal_results = []
         self.metrics.delete(*self.metrics.get_children())
@@ -592,7 +598,11 @@ class WeeklyWindow(tk.Toplevel):
                 tree.insert("", index, iid=item, tags=tags, values=values)
 
     def render(self, results, dates=None):
-        change_mode=self.change_plan is not None and tuple(dates or ())==self.change_plan.dates
+        if self.change_plan is not None and tuple(dates or ())!=self.change_plan.dates:
+            self.changed()
+            self.set_status(change_comparison.STALE)
+            return
+        change_mode=self.change_plan is not None
         if change_mode:
             results=change_comparison.project_results(results,self.profile,dates,sample=self.sample)
         self._display_results = results
@@ -603,7 +613,14 @@ class WeeklyWindow(tk.Toplevel):
                                                  sample=self.sample)
         self.show_revenue()
         self.render_metrics(results)
-        if self.sample and not change_mode:
+        if change_mode:
+            # Experiment results never enter normal KPI/alert caches.
+            self.change_results=results
+            self.change_results_dates=tuple(dates)
+            self.last_results=None
+            self.last_dates=None
+            self.goal_results=[]
+        elif self.sample:
             sample_dates = dates or self.dates_text()
             self.goal_results = goals.evaluate(
                 goals.sample_profile(), sample_dates, results, goals.sample_goals(),
@@ -612,14 +629,8 @@ class WeeklyWindow(tk.Toplevel):
         elif dates is not None:
             self.last_results = results
             self.last_dates = dates
-            if change_mode:
-                self.goal_results=[]
-            else:
-                self.evaluate_loaded_alerts()
-                self.goal_results = goals.evaluate(
-                    self.profile, self.last_dates, self.last_results, self.goal_records,
-                    today=weekly.utc_day(),
-                )
+            self.evaluate_loaded_alerts()
+            self.evaluate_loaded_goals()
         else:
             self.goal_results = []
         self.show_goals()
@@ -642,12 +653,13 @@ class WeeklyWindow(tk.Toplevel):
             notes = list(self.records.values())
             events = alerts.demo_events(dates)
         else:
-            if (self.last_results is None or self.last_dates is None
-                    or tuple(self.last_dates) != tuple(dates)):
+            cached_results,cached_dates=(self.change_results,self.change_results_dates) if self.change_plan else (
+                self.last_results,self.last_dates)
+            if cached_results is None or cached_dates is None or tuple(cached_dates)!=tuple(dates):
                 self.set_status("Önce iki dönemin verisini yükleyin.")
                 return
             profile = dict(self.profile)
-            results = self.last_results
+            results = cached_results
             notes = list(self.records.values())
             events = list(self.event_records)
         try:
@@ -738,7 +750,7 @@ class WeeklyWindow(tk.Toplevel):
         return text
 
     def evaluate_loaded_alerts(self, keep_status=False):
-        if (self.sample or not self.db or self.last_results is None or self.last_dates is None
+        if (self.change_plan is not None or self.sample or not self.db or self.last_results is None or self.last_dates is None
                 or not self.sync_profile()):
             return
         triggered = alerts.evaluate_weekly_alerts(self.profile, self.last_dates, self.last_results, self.rules)
@@ -784,9 +796,8 @@ class WeeklyWindow(tk.Toplevel):
         self.alert_ga.set(alerts.format_threshold(saved["ga_sessions"]))
         self.alert_gsc.set(alerts.format_threshold(saved["gsc_clicks"]))
         self.alert_ads.set(alerts.format_threshold(saved["adsense_earnings"]))
-        self.set_alert_status("Eşikler kaydedildi.")
-        if self.last_results is not None and self.last_dates is not None:
-            self.evaluate_loaded_alerts(keep_status=True)
+        self.set_alert_status("Eşikler kaydedildi." if not self.change_plan else "Eşikler kaydedildi; değişiklik dönemi değerlendirilmez.")
+        self.evaluate_loaded_alerts(keep_status=True)
 
     def editor(self, body):
         bar = ttk.Frame(body)
@@ -921,6 +932,7 @@ class WeeklyWindow(tk.Toplevel):
                 self.goal_metric_box.current(index)
 
     def current_adsense_currency(self):
+        if self.change_plan is not None: return ""
         pair = (self.last_results or {}).get("AdSense")
         if not isinstance(pair, (tuple, list)) or len(pair) != 2:
             return ""
@@ -985,16 +997,15 @@ class WeeklyWindow(tk.Toplevel):
             messagebox.showerror(self.title(), self.tr("Yerel geçmiş açılamadı."), parent=self)
             return
         self.reload_goals()
-        self.set_goal_status("KPI hedefi kaldırıldı." if saved is None else "KPI hedefi kaydedildi.")
+        key="KPI hedefi kaldırıldı." if saved is None else "KPI hedefi kaydedildi."
+        if self.change_plan:
+            key="KPI hedefi kaldırıldı; değişiklik dönemi değerlendirilmez." if saved is None else "KPI hedefi kaydedildi; değişiklik dönemi değerlendirilmez."
+        self.set_goal_status(key)
         if saved is not None:
             self.goal_direction.set(goals.SYMBOLS[saved["direction"]])
             self.goal_target.set(goals.format_target(saved["target"]))
             self.goal_currency.set(saved.get("currency", "") if spec[4] == "currency" else "")
-        if self.last_results is not None and self.last_dates is not None:
-            self.goal_results = goals.evaluate(
-                self.profile, self.last_dates, self.last_results, self.goal_records,
-                today=weekly.utc_day(),
-            )
+        self.evaluate_loaded_goals()
         self.show_goals()
 
     def remove_goal(self):
@@ -1010,17 +1021,20 @@ class WeeklyWindow(tk.Toplevel):
             return
         self.reload_goals()
         self.goal_target.set("")
-        self.set_goal_status("KPI hedefi kaldırıldı.")
-        if self.last_results is not None and self.last_dates is not None:
-            self.goal_results = goals.evaluate(
-                self.profile, self.last_dates, self.last_results, self.goal_records,
-                today=weekly.utc_day(),
-            )
+        self.set_goal_status("KPI hedefi kaldırıldı; değişiklik dönemi değerlendirilmez." if self.change_plan else "KPI hedefi kaldırıldı.")
+        self.evaluate_loaded_goals()
         self.show_goals()
+
+    def evaluate_loaded_goals(self):
+        if self.change_plan is not None or self.sample or self.last_results is None or self.last_dates is None:
+            self.goal_results=[]
+            return
+        self.goal_results=goals.evaluate(
+            self.profile,self.last_dates,self.last_results,self.goal_records,today=weekly.utc_day())
 
     def show_goals(self):
         display_rows = []
-        rows = self.goal_results
+        rows = [] if self.change_plan is not None else self.goal_results
         if rows:
             for row in rows:
                 label = self.tr(row["label"])
@@ -1039,7 +1053,7 @@ class WeeklyWindow(tk.Toplevel):
                     (self.tr(spec[3]), goals.SYMBOLS[saved["direction"]],
                      goals.format_target(saved["target"]) +
                      ((" " + saved["currency"]) if spec[4] == "currency" and saved["currency"] else ""),
-                     "—", "—", self.tr("Dönem yüklenince hedef değerlendirilir."))))
+                     "—", "—", self.tr("Değişiklik dönemi KPI hedeflerini değerlendirmez." if self.change_plan else "Dönem yüklenince hedef değerlendirilir."))))
         self.update_rows(self.goal_table, display_rows)
         auto_keys = (
             "Temsili hedef örneği; kaydedilmez.",
@@ -1047,11 +1061,18 @@ class WeeklyWindow(tk.Toplevel):
             "Hedefler bu profilde kapalı. Hedef değeri girip kaydedin.",
             "Dönem yüklenince hedef değerlendirilir.",
             "Hedefler yerel olarak değerlendirildi; yeni ağ isteği yok.",
+            "Değişiklik dönemi KPI hedeflerini değerlendirmez.",
         )
         auto_texts = set(auto_keys)
         current = self._goal_status_key
+        if not self.change_plan and current in (
+                "KPI hedefi kaldırıldı; değişiklik dönemi değerlendirilmez.",
+                "KPI hedefi kaydedildi; değişiklik dönemi değerlendirilmez."):
+            current=""
         if getattr(self, "goal_status", None) and (not current or current in auto_texts):
-            if self.sample:
+            if self.change_plan is not None:
+                desired = "Değişiklik dönemi KPI hedeflerini değerlendirmez."
+            elif self.sample:
                 desired = "Temsili hedef örneği; kaydedilmez."
             elif not self.profile:
                 desired = "Profil seçin."

@@ -16,7 +16,7 @@ from .config import (
     SECRET,
     TOKEN,
 )
-from .formatting import compose, delta, fix_dim, fmt, safe_api_error, sc_safe_range, ReportRows, report_notes, restricted_metrics, incomplete_report
+from .formatting import compose, delta, fix_dim, fmt, safe_api_error, sc_safe_range, ReportRows, report_notes, restricted_metrics, incomplete_report, valid_provider_timezone
 
 os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
 
@@ -347,7 +347,7 @@ class GoogleClient:
                            and int(v)<=9223372036854775807 for v in raw):
                     exact_values={};break
                 exact_values[row["dimensionValues"][0]["value"]]=[int(v) for v in raw]
-            if (len(exact_values)==2 and isinstance(tz,str) and tz and len(tz)<=100 and tz.isprintable()
+            if (len(exact_values)==2 and valid_provider_timezone(tz)
                     and type(resp.get("rowCount")) is int and resp["rowCount"]==len(resp.get("rows",[]))
                     and all(h.get("type")=="TYPE_INTEGER" for h in resp.get("metricHeaders",[]))
                     and all(not part.incomplete and not part.notes for part in parsed)

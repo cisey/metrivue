@@ -886,3 +886,9 @@ EN.update({
     "Gün":"Days","gün":"days","Bekleme":"Wait","Önce / sonra":"Before / after",
     "Değişiklik tarihi":"Change date","Tarih kaynağı":"Date basis",
 })
+
+EN.update({"Eşikler kaydedildi; değişiklik dönemi değerlendirilmez.":"Thresholds saved; change window is not evaluated.", "Değişiklik dönemi KPI hedeflerini değerlendirmez.":"Change windows do not evaluate KPI goals."})
+
+EN.update({"GA4 saat dilimi":"GA4 time zone"})
+
+EN.update({"KPI hedefi kaldırıldı; değişiklik dönemi değerlendirilmez.":"KPI goal removed; change window is not evaluated.", "KPI hedefi kaydedildi; değişiklik dönemi değerlendirilmez.":"KPI goal saved; change window is not evaluated."})

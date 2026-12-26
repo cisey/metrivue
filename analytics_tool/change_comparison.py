@@ -2,12 +2,14 @@
 from dataclasses import dataclass
 from datetime import date, timedelta
 from collections.abc import Mapping
+import hashlib
 import re
 
 from . import alerts, search_change, weekly
 from .markers import _parse_day, _parse_utc
 from .traffic_loss import property_contains
 from .tracking import identity
+from .formatting import valid_provider_timezone
 
 LABEL = "Değişiklik öncesi / sonrası"
 NOTICE = ("Olay günü hariçtir; bekleme yalnız sonraki döneme eklenir. Kullanıcı tarihi veya UTC günü, "
@@ -91,7 +93,11 @@ def window(event, days, buffer=0, today=None):
 
 def event_label(event, tr):
     basis = "UTC" if event.basis == "utc" else tr("Kullanıcı tarihi")
-    return f"{event.day} ({basis}) · {tr(event.category)} · {event.text[:72]}"
+    # Opaque short label makes identical phrases selectable without leaking a raw
+    # technical dedup key or depending on localized category text.
+    token=event.key[1] if event.key[0]=="note" and event.key[1].isdigit() else hashlib.sha256(
+        repr(event.key).encode("utf-8")).hexdigest()[:8]
+    return f"{event.day} [#{token}] ({basis}) · {tr(event.category)} · {event.text[:72]}"
 
 def _pair(source, pair, profile, dates, sample):
     unavailable = (weekly.Total(quality="Kapsam belirsiz"),)*2
@@ -110,7 +116,7 @@ def _pair(source, pair, profile, dates, sample):
             expected_scope = GA_SAMPLE_SCOPE if sample else (
                 profile["ga"],"all","property_time",a.scope[3],tuple(weekly.GA))
             if (not isinstance(a.scope,tuple) or len(a.scope)!=5 or
-                    not isinstance(a.scope[3],str) or not a.scope[3]): return unavailable
+                    not valid_provider_timezone(a.scope[3])): return unavailable
             if any(t.scope!=expected_scope or t.currency or len(t.values)!=3 or
                    any(weekly.count(v) is None for v in t.values) for t in pair): return unavailable
             normalized=[tuple(weekly.count(v) for v in t.values) for t in pair]
@@ -142,6 +148,14 @@ def _pair(source, pair, profile, dates, sample):
     except (IndexError,KeyError,ValueError,TypeError,AttributeError,ArithmeticError):
         return unavailable
     return tuple(weekly.Total(v,t.quality,t.currency,t.scope,t.period) for v,t in zip(normalized,pair))
+
+def ga_timezone(results):
+    pair=(results or {}).get("GA4",())
+    if (isinstance(pair,(tuple,list)) and len(pair)==2 and
+            all(isinstance(t,weekly.Total) and t.quality=="Tam" and isinstance(t.scope,tuple)
+                and len(t.scope)==5 for t in pair) and pair[0].scope==pair[1].scope and valid_provider_timezone(pair[0].scope[3])):
+        return pair[0].scope[3]
+    return None
 
 def project_results(results, profile, dates, sample=False):
     """Retain values only with exact, same-source period/scope/quality evidence."""
