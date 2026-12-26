@@ -1,6 +1,6 @@
 # Windows / gerçek site pilotu
 
-Bu belge kabul planıdır; aşağıdaki gerçek adımlar henüz tamamlanmadı.
+Bu belge güncel pilotun kabul planıdır. Önceki kaynak/sentetik ve gerçek hesap denemeleri aşağıda tarihsel olarak kayıtlıdır; güncel kaynak için fiziksel kullanıcı kabul kutuları açık kalır.
 Python kaynak sürümü veya Windows taşınabilir EXE kullanılabilir. Rust dalları ve main değiştirilmeyecek.
 
 ## Haftalık performans kabulü
@@ -8,6 +8,16 @@ Python kaynak sürümü veya Windows taşınabilir EXE kullanılabilir. Rust dal
 - [ ] Genel Bakış → Haftalık performans → Temsili örnek ile TR/EN, açık/koyu tema ve küçük ekranı kontrol edin.
 - [ ] Her iki döneme not ekleyin, düzenleyin, silmeyi iptal edin ve onaylayın. Profil değişiminde eski not ve sonuç görünmemeli.
 - [ ] Canlı kabulde eşit özel dönemleri GA4 tüm trafik, GSC web/final mülk toplamı ve AdSense eşlenmiş site ile kendi saat dilimlerinde karşılaştırın. Uyarılı tutarı ve para birimi farkında yüzde gizlemeyi kontrol edin.
+
+## Güncel üç analiz paketi — kabul (PR #23–25)
+
+Kaynak pilot `a582220d6d4d32d018dfdc40966f3c6bdb2db5c0` içinde üç paket birleştirilmiştir. Önce temsili veri, sonra kendi hesabınızla yalnız açıkça seçilen kaynaklarda kontrol edin. Sentetik testleri gerçek hesap veya kullanıcı kabulü saymayın.
+
+- [ ] Haftalık → Gelir farkı: eşit, olgun AdSense site dönemleriyle üç katkının toplamının gelir farkına eşit olduğunu (görünüm yuvarlama payıyla) resmî toplamlarla kontrol edin. Farklı para birimi, uyarı, eksik ve tanımsız oranlarda katkı görünmemeli; neden/düzelme iddiası yok.
+- [ ] Haftalık → Arama farkı: aynı GSC web/final/byProperty kapsamını resmî panelle kontrol edin; gösterim ve CTR katkıları tıklama farkına eşit olmalı. Ortalama sıra yalnız gözlem. Trafik kaybındaki seçili Google sayfası ve Arama sorguları penceresindeki dönen seçili sorguyu kontrol edin; CSV ve eksik üst satırlar sıfır veya mülk toplamı değildir.
+- [ ] Haftalık → Değişiklik günlüğü: tarihli not veya yerel UTC teknik olayı seçin; 7/14/28 gün, 0–3 gün bekleme, olay günü hariç. Tamamlanmamış dönem için istek yapılmamalı; kullanıcı tarihi/UTC olay günü ve doğrulanmış GA4 IANA saat dilimi ayrı görünmeli.
+- [ ] Özel karşılaştırmada eşik/KPI ayarları kaydedilse bile normal uyarı/KPI geçmişi oluşmamalı. Normal dönem seçimine dönünce yalnız normal veriyle değerlendirme yapılmalı. Not/olay değişiminde eski sonuç temizlenmeli; TR/EN ve dar/geniş görünümde seçim korunmalı.
+- [ ] Yerel haftalık CSV/Markdown içinde kaynak, dönem, para birimi, kalite, olay tarihi/bekleme ve neden kanıtı olmadığı uyarısını doğrulayın. Türkçe Excel'de sayı/tarih ayrımını, başka bölge ayarında kaynak ondalık ayırıcıyla içe aktarımı kontrol edin. Temsili veri gerçek geçmişe yazılmamalı.
 
 ## Bilgisayara geçildiğinde öncelik sırası
 
@@ -37,7 +47,7 @@ veya temsili örnekle tamamlandı sayılmaz.
 ## 1. Google hesabı olmadan (ilk açılış)
 
 1. Python yoksa [Releases — Windows x64 pilot](https://github.com/cisey/metrivue/releases)
-   sayfasındaki en yeni pilot ön sürümünün `Metrivue-Windows-x64.zip` dosyasını (GitHub girişi gerektirmez)
+   sayfasındaki yayımlanmış pilot ön sürümünün `Metrivue-Windows-x64.zip` dosyasını (GitHub girişi gerektirmez)
    indirin, tamamını özel bir klasöre çıkarın ve `Metrivue.exe` açın.
    `_internal` klasörü gereklidir; Python/pip kurulumu yoktur. Normal EXE
    CMD açmamalıdır. Ayrı `Metrivue-CLI.exe` komut satırı içindir.
@@ -125,8 +135,7 @@ Windows, gerçek Google ve gerçek geçmiş kabulünden önce main'e birleştirm
   Genel Bakış raporu. Önceden tarama yoksa eski teknik durum bilinmez.
 - AD+GA gelir/oturum oranı doğrulanmış kapsam ve saat dilimi olmadan
   gösterilmez. İlk pilot kabul ölçütü değildir. Carbon'un dört geliştirmesi
-  kaynak dalında tamamlandı; bundan sonra yeni özellik ve ana dala birleşim
-  bu gerçek kabulden önce yapılmaz.
+  kaynak dalında tamamlandı. Sonraki pilot geliştirmeleri daha sonra birleştirildi; ana dala birleşim ve yayın gerçek kabul/onay bekler.
 
 ### İkinci bağımsız denetim sonrası tek kabul akışı
 
@@ -220,3 +229,17 @@ Windows, gerçek Google ve gerçek geçmiş kabulünden önce main'e birleştirm
   3. Gelirsiz uyumluluk testi: `OWNED_SITE_DOMAIN_NAME==mckahveci.blogspot.com`
      filtresiyle `dimensions=["PAGE_URL"]`, `metrics=["IMPRESSIONS"]`,
      `LAST_7_DAYS` ve `limit=1` çalıştır.
+
+
+## English — acceptance checklist (current source pilot)
+
+Earlier test results above are historical context, not current acceptance. Current source base `a582220d` includes PRs #23–25. All real-user boxes remain open.
+
+- [ ] Verify the Windows package commit/version. Public prerelease ZIPs may be older than this branch. Extract into a fresh private writable folder; keep _internal, launch normal GUI without CMD and check the separate CLI, light/dark, TR/EN, 1366×768 and small screen (including 125% scaling if possible). Check numeric column sorting, graph labels and sample exports. English is still a preview.
+- [ ] Without Google: single/multi-URL audit on an allowed real site with bounded requests; verify HTTP/canonical/link by hand. Run offline samples; save two distinct Markdown/HTML exports, reopen from report library. Test note editing/deletion/cancel and profile isolation. Unknown historical data is not a fix. Never disable TLS verification.
+- [ ] With your own account, manually confirm accessible profile/source mappings; compare GA4, GSC web/final property and mapped AdSense site totals and exact URLs with official panels for the same completed period, dates, scopes, filters and currencies. Use a site with actual traffic for earnings acceptance. Recent/unsupported/empty PAGE_URL is unknown, not zero. Compare two GSC equal periods and genuine page CSVs; selected query inspection uses the existing explicit request only. Missing top rows/anonymous queries are not totals.
+- [ ] Earnings attribution: verify the three contributions sum to the observed earnings difference (display rounding allowed); warnings, negative/inconsistent measurements, different currency/scope and missing or undefined rates prevent attribution. Search attribution: impressions and CTR contributions equal click change for verified scope; position is observational. Check the selected returned page/query and do not equate CSV or missing rows with Google totals.
+- [ ] Before/after: select a dated note or UTC technical event, 7/14/28 days and 0–3 after-only waiting; exclude event day; no fetch for incomplete windows. Verify source times/GA4 IANA zone, unknown vs zero, selection across TR/EN, stale-result clearing, no normal alert/KPI evaluation from special results; after clearing, ordinary evaluation uses only ordinary data. Date coincidence is not causation.
+- [ ] Verify local weekly CSV and Markdown (event/context, scope, quality, currency and caveats); import UTF-8 BOM semicolon CSV using its original decimal locale when Excel differs. Confirm samples do not persist as real history. Test Monitor twice, plan start/stop/cancel while app runs, separate period graphs and source profiles; no invented changes or values.
+- [ ] Before upgrading, close old app, retain its private backup, extract new version separately, use Manage sites → Import from previous version before creating settings/records. Import copies recognized profiles/settings/history/reports, not OAuth/token/log or unknown files; refuses a populated destination. Reopen and connect separately. Forget local login clears token and visible results, not past reports or Google-side consent.
+- [ ] Record pass/fail and redact account IDs, personal URLs, query strings, credentials and earnings in evidence. Do not upload private reports or keys; inspect any AI sharing first. Do not merge main or publish a stable/current pilot without real acceptance and owner approval.

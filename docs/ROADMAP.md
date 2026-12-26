@@ -63,6 +63,8 @@ taraf proje kodu bu ilk sürüme eklenmemiştir.
 
 ## Pilot dalı ilerleme özeti (2026-12-26)
 
+Doğrulanan kaynak tabanı: `a582220d6d4d32d018dfdc40966f3c6bdb2db5c0` (PR #25 birleştirmesi). Aşağıdaki paketlerin kaynak pilotuna birleştirilmesi, fiziksel kullanıcı veya gerçek Google kabulü ya da güncel EXE yayını anlamına gelmez.
+
 - **Paket 1 (birleştirildi):** Haftalık performans özeti (GA4/GSC/AdSense çift
   dönem doğrudan toplamları, en fazla 5 API çağrısı) ve yerel değişiklik günlüğü.
 - **Paket 2 — PR #5 (birleştirildi, `433ce5b`):** Takip geçmişinde aynı URL'nin
@@ -77,29 +79,33 @@ taraf proje kodu bu ilk sürüme eklenmemiştir.
   danışma amaçlı title/meta px ve meta refresh, HTTP link/karışık alt kaynak
   ve HTTPS/canonical zinciri, sınırlandırılmış JSON-LD/OG kanıtı); ek ağ/API
   çağrısı, tekrar tarama ve ücretli bağımlılık yok.
-- **Paket 5 — PR #8 `opencode-night-url-list` (yerel entegre, `43061d7`):**
+- **Paket 5 — PR #8 `opencode-night-url-list` (PR #13 ile pilotta, `43061d7`):**
   Yerel TXT/CSV URL listesi içe aktarma (seçimli önizleme,
   kapsam/tekrar/geçersiz satır raporu, 1 MiB / 2.000 satır / 500 URL sınırı)
   ve çoklu URL teknik taramasında duraklat/devam ettir; tam/eksik/iptal
   ayrımı, TR/EN ve tema.
-- **Paket 6 — PR #9 `opencode-night-kpi` (yerel entegre, `18d6355`):** Profil
+- **Paket 6 — PR #9 `opencode-night-kpi` (PR #13 ile pilotta, `18d6355`):** Profil
   bazlı KPI hedefleri ve haftalık pencerede tarih işaretleri; opt-in yerel
   SQLite, temsili/gerçek ayrımı, kesirli hedef serileştirme ve TR/EN.
-- **Paket 7 — PR #10 `opencode-night-language` (yerel entegre, `8521e90`):**
+- **Paket 7 — PR #10 `opencode-night-language` (PR #13 ile pilotta, `8521e90`):**
   Aynı statik HTML'den dil/hreflang ve viewport kanıtı; ek ağ isteği, gerçek
   mobil simülasyon veya dış URL doğrulaması yok, belirsizlik açık.
-- **Paket 8 — PR #11 `opencode-day-report` (yerel entegre, `ea53155`):**
+- **Paket 8 — PR #11 `opencode-day-report` (PR #13 ile pilotta, `ea53155`):**
   Haftalık performans raporunun güvenli yerel Markdown + CSV dışa aktarımı;
   formül/HTML/Markdown kaçışı, benzersiz dosya adı, temsili veri ayrımı.
-- **Paket 9 — PR #12 `opencode-day-regression` (taban, `1349e0c`):** Windows
+- **Paket 9 — PR #12 `opencode-day-regression` (PR #13 ile pilotta, `1349e0c`):** Windows
   SQLite/Tk ve `TrackingPage` şablon/RCDATA regresyon düzeltmeleri.
-- **Entegrasyon — `opencode-integration-5-9-merge`:** Paket 5–9 yeni yerel
-  dalda sırayla `--no-ff` birleştirildi; çakışmalar anlamlı çözüldü, tüm
+- **Entegrasyon — PR #13 (pilot `a6d415b`):** Paket 5–9 entegrasyon
+  dalında sırayla `--no-ff` birleştirildi; çakışmalar anlamlı çözüldü, tüm
   özellikler ve testler korundu. Windows'ta 17/17 SiteHealth ve 247 keşif
   testi (246 OK + 1 symlink atlaması), iki boyut/açık-koyu `check_pilot_layout`
   LAYOUT_OK.
-  Push/PR/pilot/main/EXE yok.
+  Bu ilk yerel kontrolün ardından PR #13 ve #16 kaynak pilotuna birleştirildi; güncel EXE yayını ayrı.
 - **Sonraki adım:** Gerçek Windows masaüstü görsel kullanıcı kabulü, canlı
   Google hesabı/API doğrulaması ve gerçek site taraması; diğer rakip
   araştırması önerileri ayrı onay bekliyor.
 
+
+## Roadmap summary (English)
+
+The active pilot includes packages 1–9 (weekly summaries and local notes; technical scan comparison; local threshold alerts; bulk SEO; URL import/pause/resume; KPI goals/date markers; HTML language/viewport evidence; safe weekly CSV/Markdown; Windows regressions), the desktop theme and English preview (PRs #16/#18/#20/#21), and local earnings attribution (#23), search clicks decomposition (#24), and dated before/after comparison (#25). These are merged source features, not proof of current public binaries or live-account acceptance. No extra automatic Google calls or paid service; source identities, missing values and sample/real separation remain strict. Technical and statistical observations do not establish causation. The next release gate is the [real acceptance checklist](PILOT.md), official Google panel reconciliation, fresh Windows package verification and explicit owner approval before main or publication. PSI/CrUX and other prospective ideas above are proposals, not shipped claims. Rust is out of current scope.

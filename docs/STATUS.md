@@ -1,17 +1,19 @@
 # Durum / Status
 
-## 2026-12-26 - Değişiklik öncesi / sonrası — taslak paket
+Güncel belgelenen kaynak pilotu: `a582220d6d4d32d018dfdc40966f3c6bdb2db5c0`. PR #23–25 kaynakta birleştirildi; güncel yayın veya fiziksel kullanıcı/canlı hesap kabulü iddiası yok. PR #23 aynı haftalık AdSense site dönemlerinden gelir farkı katkılarını hesaplar (sayfa görüntülemesi × gösterim/sayfa × gösterim RPM / 1000). Altı faktör sırasının ortalaması farkla eşleşir; eksik/uyarı/negatif/tutarsız değer veya kapsam/para birimi uyuşmazlığı katkıyı engeller. Matematiksel ayrım nedensellik kanıtı değildir. [Gelir farkı teknik notu](https://github.com/cisey/metrivue/blob/pilot-onceligi/docs/REVENUE_CHANGE.md).
+
+## 2026-12-26 - Değişiklik öncesi / sonrası — pilot kaynakta (PR #25)
 - Haftalık performans günlüğü üzerinden seçili kullanıcı notu veya UTC teknik olay için 7/14/28 eşit gün, olay günü hariç ve 0–3 gün bekleme tamponu. Henüz tamamlanmamış aralık için Google çağrısı engellenir.
 - Mevcut kullanıcı tetikli haftalık veri isteği, net doğrulanmış kaynak/kalite/saat/para birimiyle karşılaştırılır. Arama/gelir katkısı korunur; özel olay çalışması otomatik eşik uyarısı oluşturmaz. Sonuç nedensellik veya düzelme kanıtı değildir. Yerel çıktı ve sentetik örnekler ayrı.
 - 286 başarılı + 1 Windows symlink atlaması (287), SiteHealth 17/17, 7/7 odaklı; gerçek Tk iki boyut, TR/EN ve açık/koyu.
 - Ayrıntılar: [CHANGE_COMPARISON.md](CHANGE_COMPARISON.md). Gerçek hesap kabulü yapılmadı.
 
-## 2026-12-26 — Arama tıklama farkı teşhisi (taslak)
+## 2026-12-26 — Arama tıklama farkı teşhisi — pilot kaynakta (PR #24)
 
 - Haftalık GSC mülk toplamlarından gösterim ve CTR katkıları tam kesirle ayrılır; ortalama sıra yalnız gözlem, kesin neden değildir.
 - Aynı mülk/dönemde mevcut Google sayfa karşılaştırmasının seçili satırı ve mevcut sorgu penceresindeki dönen seçili sorgu için fark/katkı gösterilir. CSV farklı kapsamda tutulur, eksik satırlar sıfır değildir. Ek API çağrısı yok.
 - TR/EN haftalık CSV/Markdown bölümü eklendi. Temsili veri ve gerçek veri kapsamı ayrı; kapsam/uyarı/tarih/CTR uyuşmazlığında katkı gösterilmez.
-- 278 başarılı + 1 Windows symlink atlaması (279), SiteHealth 17/17. 7 yeni odaklı test, gerçek Tk üç boyut/iki dil/iki tema. Canlı Google verisi ve yeni ücretli servis kullanılmadı. Ayrıntılar: [SEARCH_CHANGE.md](SEARCH_CHANGE.md).
+- 279 başarılı + 1 Windows symlink atlaması (280), SiteHealth 17/17. 7 yeni odaklı test, gerçek Tk üç boyut/iki dil/iki tema. Canlı Google verisi ve yeni ücretli servis kullanılmadı. Ayrıntılar: [SEARCH_CHANGE.md](SEARCH_CHANGE.md).
 
 
 ## 2026-12-26 - PR #20 evidence provenance correction

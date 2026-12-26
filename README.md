@@ -1,20 +1,24 @@
 # Metrivue
 
-Website health, SEO, traffic and revenue — in one local desktop application.
+**See what changed. Understand why.**
 
-**[Türkçe](#türkçe) · [English](#english) · [Durum / Status](docs/STATUS.md) · [Yol haritası / Roadmap](docs/ROADMAP.md)**
+Website health, SEO, traffic and publisher revenue in one local desktop application.
+
+[Product preview / Tanıtım](https://cisey.github.io/metrivue/) · **[Türkçe](#türkçe) · [English](#english) · [Durum / Status](docs/STATUS.md) · [Yol haritası / Roadmap](docs/ROADMAP.md)**
 
 ## Türkçe
 
 Metrivue, bağımsız SiteHealth ve GMetrics Desk projelerinin Python sürümlerinden
 başlatılan, geliştirme aşamasındaki masaüstü uygulamasıdır. İnternet sitelerinin
-teknik durumunu ve Google performans/gelir raporlarını aynı pencerede gösterir.
+teknik durumunu ve Google performans/gelir raporlarını aynı pencerede gösterir. Bağımsız bir projedir; Google ile resmî bağlantısı yoktur.
+
+Bu dal güncel geliştirme pilotudur. Main ve kamuya açık Releases bölümündeki paketler daha eski olabilir; yerelde üretilen EXE otomatik olarak yayımlanmaz. İndirdiğiniz paketin sürüm/commit bilgisini kontrol edin.
 
 ### İndir ve başlat
 
-**[Windows x64 ZIP indir — Python gerekmez](https://github.com/cisey/metrivue/releases)** · [Releases](https://github.com/cisey/metrivue/releases)
+**[Yayımlanmış Windows x64 pilot ZIP — Python gerekmez](https://github.com/cisey/metrivue/releases)**
 
-En yeni pilot ön sürümünün Assets bölümünden `Metrivue-Windows-x64.zip` dosyasını indirin. ZIP'in tamamını ayrı bir klasöre çıkarıp `Metrivue.exe` dosyasına çift tıklayın.
+Yayımlanmış pilot ön sürümünün Assets bölümünden `Metrivue-Windows-x64.zip` dosyasını indirin. ZIP'in tamamını ayrı bir klasöre çıkarıp `Metrivue.exe` dosyasına çift tıklayın.
 GitHub hesabı veya Python kurulumu gerekmez. `_internal` klasörü EXE'nin yanında kalmalıdır.
 Normal `Metrivue.exe` konsolsuz açılır. Komut satırı gerektiğinde aynı klasördeki
 `Metrivue-CLI.exe` kullanılır (ör. `Metrivue-CLI.exe --traffic-demo`).
@@ -86,16 +90,16 @@ API sınırları, para birimleri ve eksiklikler ayrı notlanır. Ayarlar yerel
 `ui_settings.json` içinde hatırlanır. Site Sağlığı'nın bağımsız sürümünde
 eski tema düğmesi korunur. Metrivue'de tek ortak tema kullanılır.
 
-EN seçimi menü/sekme, temel düğme ve tablo başlıkları için önizleme
-niteliğindedir. Dinamik mesajların, rapor adlarının ve bulgu metinlerinin
-tümü henüz çevrilmiş değildir. Google veri kimlikleri, rapor şemaları ve
+EN seçimi Genel Bakış, Haftalık, Trafik, Gelir, Takip ve temel Site Denetimi
+kontrolleri ile çok sayıda dinamik durum etiketini kapsayan bir önizlemedir.
+Ham teknik kanıt, sağlayıcı mesajları, kullanıcı verileri ve bazı rapor metinleri özgün dilinde kalabilir. Google veri kimlikleri, rapor şemaları ve
 eski CLI değişmez. İşletim sistemi dosya/mesaj pencerelerinin teması işletim
 sistemine bağlıdır.
 
 ### Windows pilot paketi
 
 **Python kurulu değilse:** [Windows x64 pilot ön sürümü](https://github.com/cisey/metrivue/releases)
-sayfasından `Metrivue-Windows-x64.zip` dosyasını indirin. ZIP'in tamamını yazılabilir,
+sayfasından `Metrivue-Windows-x64.zip` dosyasını indirin; güncel pilot dalındaki her özellik bu eski yayımlanmış pakette olmayabilir. ZIP'in tamamını yazılabilir,
 özel bir klasöre çıkarın; `Metrivue.exe` dosyasına çift tıklayın.
 `_internal` klasörünü silmeyin. Python ve pip kurulumu gerekmez;
 Google bağlantısında kendi Masaüstü OAuth JSON dosyanızı seçebilir veya EXE yanına koyabilirsiniz.
@@ -251,6 +255,14 @@ değişiklik notlarını (kullanıcı tarihi) ve teknik olay tarihlerini (UTC) a
 işaretler; aynı gündeki birden çok kayıt sayı olarak korunur, tarihi bilinmeyen
 kayıtlar ayrı gösterilir. Gerçek profil verisi ile temsili örnek karıştırılmaz.
 
+### Güncel pilot: üç yeni analiz paketi
+
+- **Gelir farkı analizi (PR #23):** Haftalık performansta aynı AdSense site dönemlerinin tahmini gelir farkını sayfa görüntülemesi, sayfa başına reklam gösterimi ve gösterim RPM katkılarına ayırır (altı olası faktör sırasının ortalaması). Tam kesir hesapları farkla eşleşir; görünüm yuvarlanır. Eksik/uyarı/negatif veya tutarsız değer, kapsam/dönem/para birimi uyuşmazlığında katkı hesaplanmaz; sıfır paydanın oranı bilinmiyor kalır. [Ayrıntı](https://github.com/cisey/metrivue/blob/pilot-onceligi/docs/REVENUE_CHANGE.md).
+- **Arama farkı (PR #24):** Doğrulanmış eşit GSC web/final/byProperty dönemlerinde gösterim ve CTR katkıları toplam tıklama farkına eşittir. Ortalama sıra yalnız gözlemdir. Seçili Google sayfası ve dönen seçili sorgu için de mevcut veriden analiz yapılabilir; eksik üst satırlar veya anonim sorgular sıfır değildir, toplamlar mülk/sayfa toplamına eşit olmayabilir. CSV kapsamı varsayımsal eşitlenmez. [Ayrıntı](docs/SEARCH_CHANGE.md).
+- **Değişiklik öncesi/sonrası (PR #25):** Haftalık → Değişiklik günlüğünde tarihli not veya yerel UTC teknik olay seçin; 7/14/28 eşit gün ve yalnız sonrası için 0–3 gün bekleme seçin. Olay günü hariç; UTC dört günlük güvenlik payı dolmadan istek yok. Kullanıcı tarihi/UTC olay günü ve doğrulanmış kaynak saat dilimi ayrıdır; GA4 IANA saat dilimi doğrulanamazsa kapsam bilinmiyor. Mevcut elle Google'dan getir kullanılır. Özel karşılaştırma normal KPI/uyarı geçmişini etkilemez. [Ayrıntı](docs/CHANGE_COMPARISON.md).
+
+Bunlar matematiksel/gözlemsel inceleme araçlarıdır, neden-sonuç veya düzelme kanıtı değildir. Yeni otomatik Google isteği, ücretli hizmet veya dışarı veri gönderimi yoktur. Temsili veri ayrı; haftalık yerel CSV/Markdown çıktıları ilgili incelemeyi içerir. Gerçek hesap kabulü henüz yapılmadı.
+
 ### Genel Bakış ve rapor kütüphanesi
 
 Önce bir site profili seçin ve istediğiniz kaynak sekmelerinde sonuçları yükleyin.
@@ -373,51 +385,119 @@ python -m unittest discover -s tests -v
 **Durum:** Gerçek Windows pilotunda (`pilot-onceligi` @ `0caa329`)
 `mckahveci.blogspot.com` için 14–20 Aralık 2026 döneminde GA4 (184 URL),
 GSC (812 URL) ve site düzeyi AdSense raporları çalıştı; `PAGE_URL` sorgusu
-HTTP 400 `INVALID_ARGUMENT` verdi. Resmî Google paneliyle birebir sayısal
-mutabakat, `PAGE_URL` canlı kontrolleri, Excel doğrulaması ve `main`
-birleştirmesi henüz tamamlanmamıştır. Rust sürümleri bu projeye alınmamıştır.
+HTTP 400 `INVALID_ARGUMENT` verdi. Daha sonra site filtresiyle HTTP 200/boş PAGE_URL yanıtı gözlendi; dolu sayfa geliri doğrulanmadı. Sentetik haftalık CSV, gerçek Türkçe Excel’de sayı/tarih ayrımı açısından test edildi. Güncel pilotun fiziksel Windows kullanıcı kabulü, resmî Google panelleriyle birebir sayısal mutabakat ve yeni üç analiz paketinin canlı hesap kabulü ayrı, açık işlerdir; main ile birleştirme ve yeni yayın yapılmadı. Rust sürümleri bu projeye alınmamıştır.
+
 
 ## English
 
-In History charts, select a technical URL series and choose **Compare scans**.
-Pick two UTC times for the same profile and exact URL. Save the comparison
-locally as Markdown. Missing historical fields stay unknown.
+Metrivue is an independent Python desktop application for website owners and independent publishers. It originated from the author’s SiteHealth and GMetrics Desk Python projects and combines technical website checks with optional Google Analytics 4, Search Console and AdSense reports. It is not affiliated with Google.
 
-Metrivue is an early desktop integration of the Python main versions of
-SiteHealth and GMetrics Desk.
+This branch is the active development pilot. Main and public release assets may be older; locally built executables are not automatically published. Check the release/commit before testing a feature.
 
-**[Download Windows x64 portable pilot ZIP](https://github.com/cisey/metrivue/releases)** — no Python installation or GitHub sign-in required.
-Choose the newest pilot prerelease and download its `Metrivue-Windows-x64.zip` asset. Extract the entire ZIP and launch `Metrivue.exe`; keep the `_internal` folder.
-For the source version, run `python metrivue.py` or `metrivue.pyw` (Python 3.9+ with Tkinter).
-Website checks work without Google credentials. For optional Google metrics,
-enable the four Google APIs listed above, save your own desktop OAuth client as
-`client_secret.json` next to the EXE or source launcher, and click Google'a Bağlan.
-Install `requirements.txt` only if running from source. The portable release is a prerelease;
-real user and Google account acceptance are pending.
+### Download and start
 
-The original SiteHealth CLI and all 33 existing metrics report definitions are
-retained. The initial interface mixes the original English SiteHealth labels
-and Turkish metrics labels; full localization is planned. Existing applications
-are not modified. Credentials, settings and reports remain local.
-No paid service is required by Metrivue.
+- **[Windows x64 pilot releases](https://github.com/cisey/metrivue/releases):** download the published prerelease's `Metrivue-Windows-x64.zip` asset, extract the entire ZIP into a private writable folder and open `Metrivue.exe`. Keep `_internal` beside it. No Python, pip or GitHub sign-in required. The unsigned pilot is not a final production release and may not contain current branch features.
+- **Source:** Python 3.9+ with Tkinter. Run `baslat.bat`, `metrivue.pyw` or `python metrivue.py`. Single-page checks need no extra package, paid API or Google account.
+- `Metrivue-CLI.exe` is the separate console launcher, e.g. `Metrivue-CLI.exe --traffic-demo`. The GUI runs without a console. Local rotating diagnostics: `diagnostics/metrivue.log` (256 KiB, two old copies); no raw API response or OAuth link is logged. Logs are not distributed.
+- Run `python tools/build_pilot.py` for a source-only `dist/Metrivue-pilot.zip` with an explicit source allowlist and SHA256 manifest. Not an executable or installer. [Pilot acceptance and upgrade guide](docs/PILOT.md).
 
-See [status](docs/STATUS.md) for verified checks and limitations,
-[roadmap](docs/ROADMAP.md) for planned features, and [MIT license](LICENSE).
+### Connect Google (optional)
 
-**Overview → Weekly performance** compares two complete, equal periods for one
-profile on request. Use **Sample data** offline. The local change log supports
-backdated notes. A date match does not imply causation. Opt-in profile **KPI
-targets** (GA4 sessions, GSC clicks/impressions/CTR/position, AdSense earnings in
-the observed local currency) evaluate only completed, equal-scope measurements;
-blank is off while zero is explicit, and missing/incomplete/currency-mismatch
-states stay distinct. A compact **Date markers** line shows selected-period local
-notes (user dates) and technical events (UTC), preserving multiple and unknown
-dates. Both features are local-only, write no samples, and require no new API or
-network calls.
+1. In your Google Cloud project enable Analytics Data, Analytics Admin, Search Console and AdSense Management APIs.
+2. Create a **desktop application** OAuth client and select the downloaded JSON when connecting; Metrivue keeps its own `client_secret.json` locally. You may place it beside the launcher beforehand.
+3. Source only: install `python -m pip install -r requirements.txt` or run `kur.bat`. Windows Google dependencies include tzdata for verified IANA timezone names. The portable EXE needs no pip installation.
+4. Click **Connect Google**. Choose a Google property in the site selector or use **Manage sites**; confirm exact GA4, GSC and AdSense account/site mappings before saving. Leave unavailable sources unset.
 
-### Source projects
+Settings, tokens, reports and history are local. **Forget local login** removes this folder's token and clears visible Google results, not Google permissions, browser sign-in or existing reports, profiles, history and client JSON. Do not upload private files, credentials or earnings reports to GitHub or AI tools. Old applications are not changed or automatically imported. On a shared computer remove your private files yourself; use the explicit local-transfer procedure in the [pilot guide](docs/PILOT.md) when upgrading.
 
-- [SiteHealth](https://github.com/cisey/sitehealth)
-- [GMetrics Desk](https://github.com/cisey/gmetrics-desk)
+### Interface and site identity
 
-Original MIT notices preserved; see [upstream details](docs/SOURCES.md).
+Five tabs share one light/dark theme and TR/EN selector: **Overview** (priorities, combined report and library), **Traffic** (page performance, traffic loss, 33 detailed Google report definitions), **Site audit** (single-page or multi-URL SEO), **Revenue** (AdSense reports and policy signals), and **Monitor** (scan plans and history). Window size adapts to the display; OS dialogs follow OS theme. Settings persist locally. English is a preview with translated controls and many dynamic states; raw live technical evidence, provider messages, user data and some report text remain in their original language. Switching language does not change stored values or make API calls.
+
+Manage sites stores confirmed mappings in local `site_profiles.json`. Switching sites clears visible results, not saved reports/history. A mismatched AdSense scope never falls back to all-account income. Profiles retain technical identity after a name/mapping edit, while metric history is separated by source identifiers; editing the start URL uses a new tracking identity.
+
+### Page performance, traffic loss and search queries
+
+**Traffic → Page performance:** choose a mapped profile, connect and set the period. GA4 exact pageLocation/views, GSC web page statistics and AdSense PAGE_URL earnings are separate sources. Up to 5,000 rows per source; missing rows are not zero. Exact URLs, including `?m=1`, remain distinct. Site-filtered PAGE_URL data is queried only inside the supported recent window (29 UTC days as a safety margin), ending at least three UTC days earlier. If unsupported, empty or limited, earnings remain unknown; skipped sources are labelled not queried, currency comes from the response. Other successful sources remain available. Local technical evidence has its own scan date.
+
+**Traffic → Traffic loss:** explicitly fetch two equal complete GSC periods, default 28 + 28 days with a four-day lag, web/final data and up to 5,000 rows per period. Or import two nonoverlapping equal-length page CSVs offline, specifying the property and matching filters; CSV metadata is user-declared. Compare to prioritize known loss. Missing URLs are not zero. A manually triggered quick check inspects HTTP, robots meta/header and canonical for the selected URL; observations stay in local `ciktilar/traffic_pilot.sqlite3`. No history is invented.
+
+The selected Google row can open **Search queries**, up to two explicit requests using the same loaded property, URL and periods. Top/anonymous/missing rows are not page totals; real CSV input cannot generate query data. **Google index status** makes one manual URL Inspection request with the existing read-only scope and an approved property. Google's recorded crawl, canonical and indexing state are separate from live technical checks; not a live indexing test, submission or causal proof.
+
+Sample commands run without Google or live scanning:
+
+```sh
+python metrivue.py --page-demo
+python metrivue.py --traffic-demo
+```
+
+[Sample page output](examples/sayfa_analizi_TEMSILI.txt) · [Traffic sample](examples/trafik_sonuc_TEMSILI.txt) · [CSV before](examples/trafik_onceki_TEMSILI.csv) / [after](examples/trafik_sonraki_TEMSILI.csv).
+
+### Revenue
+
+Choose a mapped AdSense account/site and manually load the Revenue tab. Site-filtered estimated earnings breakdowns by traffic source, browser and OS compare equal periods; a 30% drop is a local warning, not a background notification. Missing values, warnings or differing currencies suppress reliable percent change. Unsupported reports do not invalidate successful ones. Official policy issues are fetched independently and shown only for exact matching host/domain; account listing is limited to ten pages. An empty list is not a compliance guarantee; heuristic technical checks do not replace Google policy decisions.
+
+```sh
+python metrivue.py --adsense-demo
+```
+
+[Sample revenue output](examples/adsense_merkezi_TEMSILI.txt).
+
+### Monitor and history
+
+**History charts → Compare scans** compares two UTC observations of the same profile and exact URL, with local Markdown output; unknown historical fields stay unknown. **Monitor → Scan now** records local observations. Add same-host URLs or transfer selected multi-URL entries. Enable an interval plan (default 24 hours) only while the app is running; request budget and delay are adjustable. Plans for multiple sites run sequentially; missed runs are not accumulated. Stop disables future runs; Cancel requests current-scan cancellation. Monitoring is page-level, not full link crawling. HTTP/static HTML changes are observations, not proof of a fix. Recent 200 changes and charts are local; no OS background service or email.
+
+After real GSC CSV and AdSense data have been loaded, save metric periods with a consistent user-declared filter name. Exact-URL clicks and site earnings by currency remain separate; rerunning a period updates its last known value. Missing technical values stay unknown. SQLite history is `ciktilar/tracking.sqlite3`. [Synthetic monitor sample](examples/takip_TEMSILI.txt) does not write history or make requests.
+
+### Weekly performance and change log
+
+**Overview → Weekly performance** supports offline sample data and explicit Google fetch of two completed equal nonoverlapping periods (default 7 + 7 days, four-day UTC lag). GA4 property, GSC web/final property and mapped AdSense site totals keep their source scope and time basis. Asterisk marks unverified figures; previous zero leaves percent change undefined. Page RPM and impressions per page use AdSense only.
+
+Weekly CSV uses UTF-8 BOM and semicolons, with the Windows regional decimal separator (e.g. Turkish Excel 7,86); UI language does not change this setting. Across locales use Excel Data → From Text/CSV with UTF-8, semicolon and the file's source numeric locale. Markdown/calculations are unchanged and currency-bearing amounts remain text with units.
+
+Save/edit/delete dated categories and short notes locally without Google. Date markers distinguish user dates from technical UTC dates, preserving multiple and unknown dates. Date coincidence is not causation. Optional profile KPI targets cover GA4 sessions, GSC clicks/impressions/CTR/position and AdSense local-currency estimated earnings; blank disables, zero is explicit, counts are integers. Accepted targets support exact bounded decimals (up to 18 exponent, 12 decimal places, 32 characters); invalid/extreme inputs are rejected. Goal evaluation requires equal complete periods, verified scope and currency. Sample goals never persist. Missing, zero, out-of-scope and currency mismatch remain distinct.
+
+### Current pilot: three new analysis packages
+
+- **Earnings change (PR #23):** Weekly performance decomposes the same AdSense site-period earnings difference into page views, impressions per page and impression RPM contributions (mean across six factor orders). Exact rational contributions add to the change; display is rounded. Missing/warned/negative or inconsistent values, mismatched scope/period/currency suppress decomposition; a zero denominator leaves the rate unknown. [Details](https://github.com/cisey/metrivue/blob/pilot-onceligi/docs/REVENUE_CHANGE.md).
+- **Search clicks change (PR #24):** equal verified GSC web/final/byProperty periods split click change into impressions and CTR contributions. Average position is observational only. The selected Google page and returned query can also use already loaded data; missing top rows or anonymous queries are not zero and their totals need not equal site/page totals. CSV is not presumed equivalent in scope. [Details](docs/SEARCH_CHANGE.md).
+- **Change before/after (PR #25):** Weekly performance → Change log, select a dated note or a local UTC technical event, 7/14/28 equal days and 0–3 days of after-only waiting. Exclude event day; no request before the four-day UTC safety lag is satisfied. User date/UTC event day and verified provider timezone are distinct; unverifiable GA4 IANA timezone leaves scope unknown. Use the existing manual Google fetch. Special results do not evaluate normal KPI or alert history. [Details](docs/CHANGE_COMPARISON.md).
+
+These are mathematical/observational tools, not causation or proof of remediation. No new automatic Google calls, paid service or external sharing. Samples remain separate and local weekly CSV/Markdown includes the analysis. Live-account acceptance of these packages is still pending.
+
+### Overview and report library
+
+Combine loaded results without new requests; Google is optional and sample/real remain separate. Review source-labelled policy records, earnings declines, search click loss, technical evidence and low CTR opportunities. Suggested CTR threshold: at least 100 impressions, CTR ≤2%, average position 4–20; prioritization for loss ≥10 clicks or ≥30% from at least 20 prior clicks. These are Metrivue heuristics, not Google rules. Charts compare matched exact URL clicks (not site total; gross loss/gain and unknown counts shown) and independently verified comparable site earnings. Different currency/warnings suppress bars; zero previous value produces unknown percentage; negative earnings show numbers, not positive bars. Technical scan timestamps differ from report periods, and same-URL earnings are not presented as the cause of traffic loss.
+
+Filter priorities, search URLs/evidence, jump to source rows. **Report actions → Save Markdown + HTML** creates unique files under `ciktilar/analiz/` and lists them in the library. Copying the AI analysis prompt only writes the clipboard; nothing is sent externally. Detailed report export retains all returned rows, with limits/currency and missingness noted. All 33 report definitions and individual exports remain available (fetch all or selected report).
+
+```sh
+python metrivue.py --overview-demo
+```
+
+[Sample Markdown](examples/genel_bakis_TEMSILI.md) · [Sample HTML](examples/genel_bakis_TEMSILI.html).
+
+### Technical SEO
+
+**Site audit → Multi-URL** discovers sitemap entries declared by robots.txt or /sitemap.xml and child sitemaps, then scans selected URLs (Ctrl/Shift or select all). The start URL remains selectable. Results cover HTTP redirects/status, canonical, title/description/H1/noindex, and same-host links. HTTP 404/410 is broken; network errors, robots blocks and exhausted budget are unknown. Default 100 requests and 0.5s delay; robots and redirects count, cancellation waits for in-flight requests. No different-host crawling, JavaScript rendering or complete Google indexing audit; Python robots interpretation is approximate. Local bulk checks, list import, pause/resume and incomplete-scan reporting are documented in the [roadmap](docs/ROADMAP.md). Previously loaded matching page clicks/earnings may inform priority, without inventing missing values. Single-page checks preserve original CLI/JSON findings and text/clipboard support.
+
+```sh
+python metrivue.py --seo-demo
+python metrivue.py https://example.com --mode general --json
+python -m unittest test_sitehealth -v
+python -m unittest discover -s tests -v
+```
+
+[Sample SEO output](examples/teknik_seo_TEMSILI.txt).
+
+### Verified status and limitations
+
+An earlier Windows pilot (`0caa329`) returned 184 GA4 and 812 GSC URLs and site-level AdSense results for 14–20 December 2026. PAGE_URL returned HTTP 400, then HTTP 200 with no rows under the corrected site filter; populated page-level earnings were not verified. Synthetic weekly CSV was tested in actual Turkish Excel for numeric/date distinction. Physical user acceptance of the current pilot, exact reconciliation with official Google panels and live-account validation of the three new analysis packages remain open. No main merge or new publication is implied by source development. Rust versions are not included.
+
+[Verified status](docs/STATUS.md) · [Roadmap](docs/ROADMAP.md) · [Pilot acceptance](docs/PILOT.md).
+
+## License and history / Lisans ve geçmiş
+
+[MIT license / lisansı](LICENSE). Metrivue originated from the author's Python SiteHealth and GMetrics Desk projects, now consolidated here. The original notices and historical source identifiers are preserved locally in [SOURCES.md](docs/SOURCES.md).
+
+Metrivue, geliştiricinin önceki Python tabanlı SiteHealth ve GMetrics Desk projelerinin burada birleştirilmesiyle doğdu. Özgün MIT bildirimleri ve tarihsel kaynak kimlikleri [SOURCES.md](docs/SOURCES.md) dosyasında korunur.
