@@ -192,6 +192,43 @@ class PauseResumeTests(unittest.TestCase):
         self.assertEqual(_scan_outcome([complete], 2, False), "partial")
         self.assertEqual(_scan_outcome([complete], 1, True), "cancelled")
 
+    def test_redirect_budget_denial_is_partial_not_broken_or_complete(self):
+        from email.message import Message
+        header = Message()
+        header["Content-Type"] = "text/html; charset=utf-8"
+        responses = {
+            HOST + "/robots.txt": (200, {}, b"User-agent: *\nAllow: /"),
+            HOST + "/": (200, header, b'<html><title>Home</title><h1>Home</h1><a href="/go">Go</a></html>'),
+            HOST + "/go": (302, {"Location": "/end"}, b""),
+            HOST + "/end": (200, header, b"<h1>End</h1>"),
+        }
+        for budget, expected in ((3, "partial"), (4, "complete")):
+            crawl = Crawl(HOST, budget=budget, delay=0, transport=responses.__getitem__)
+            row = crawl.audit(HOST + "/")
+            self.assertEqual(crawl.calls, budget)
+            self.assertEqual(crawl.budget_limited, expected == "partial")
+            self.assertEqual(_scan_outcome([row], 1, False), expected)
+            if expected == "partial":
+                self.assertIn((HOST + "/go", None, "İstek sınırı"), row["links"])
+            self.assertFalse(any("Kırık bağlantı" in message for _, message in row["issues"]))
+        self.assertEqual(_scan_outcome([{"links": [(HOST + "/go", None, "İptal")]}], 1, False),
+                         "cancelled")
+
+    def test_robots_redirect_budget_denial_is_partial_and_does_not_fetch_page(self):
+        seen = []
+
+        def transport(url):
+            seen.append(url)
+            return 302, {"Location": "/robots-final.txt"}, b""
+
+        crawl = Crawl(HOST, budget=1, delay=0, transport=transport)
+        row = crawl.audit(HOST + "/")
+        self.assertEqual(seen, [HOST + "/robots.txt"])
+        self.assertIsNone(row["status"])
+        self.assertEqual(row["error"], "İstek sınırı")
+        self.assertTrue(crawl.budget_limited)
+        self.assertEqual(_scan_outcome([row], 1, False), "partial")
+
     def test_pause_finishes_active_request_then_blocks_new_network_and_resumes(self):
         pause, stop = threading.Event(), threading.Event()
         started, release = threading.Event(), threading.Event()

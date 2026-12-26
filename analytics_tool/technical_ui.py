@@ -29,19 +29,21 @@ def _display_raw(raw, limit=160):
     return text[:limit] + ("…" if len(text) > limit else "")
 
 
-def _scan_outcome(rows, total, cancelled):
+def _scan_outcome(rows, total, cancelled, *, budget_limited=False):
     if cancelled:
         return "cancelled"
-    if len(rows) < total:
-        return "partial"
+    interrupted = set()
     for row in rows:
         if not isinstance(row, dict):
             continue
-        if row.get("error") == "İstek sınırı":
-            return "partial"
+        interrupted.add(row.get("error"))
         for entry in row.get("links", ()) or ():
-            if len(entry) == 3 and entry[1] is None and entry[2] == "İptal/istek sınırı":
-                return "partial"
+            if len(entry) == 3 and entry[1] is None:
+                interrupted.add(entry[2])
+    if "İptal" in interrupted:
+        return "cancelled"
+    if budget_limited or len(rows) < total or interrupted.intersection(("İstek sınırı", "İptal/istek sınırı")):
+        return "partial"
     return "complete"
 
 
@@ -767,7 +769,7 @@ class TechnicalTab(ttk.Frame):
                 self.messages.put(("progress", len(rows), total, crawl.calls, budget))
                 rows.append(crawl.audit(url))
                 self.messages.put(("progress", len(rows), total, crawl.calls, budget))
-            outcome = _scan_outcome(rows, total, self.stop.is_set())
+            outcome = _scan_outcome(rows, total, self.stop.is_set(), budget_limited=crawl.budget_limited)
             return "rows", rows, total, crawl.calls, outcome
         self.run(job, total=len(selected))
 

@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from analytics_tool import goals, markers, weekly
-from analytics_tool.appearance import translate
+from analytics_tool.appearance import localize, translate
 from analytics_tool.local_transfer import transfer_local_data
 from analytics_tool.overview_ui import OverviewTab
 from analytics_tool.site_profiles import make_profile, persisted_profile
@@ -526,6 +526,41 @@ class GoalMarkerUiTests(unittest.TestCase):
                              "Hedefler yerel olarak değerlendirildi; yeni ağ isteği yok.")
             window.dates[0].set("2026-12-06")
             self.assertEqual(window.goal_status.get(), "Dönem yüklenince hedef değerlendirilir.")
+
+    def test_open_goal_editor_relabels_without_retargeting_save_or_remove(self):
+        with tempfile.TemporaryDirectory() as folder:
+            db = History(Path(folder) / "tracking.sqlite3")
+            app, _ = self.make_app(db)
+            lang = {"current": "tr"}
+            app.tr = lambda text: translate(text, lang["current"])
+            window = WeeklyWindow(app)
+            self.assertEqual(db.save_kpi_goal(self.a, "ga_sessions", "50", "at_least")["target"],
+                             Decimal("50"))
+            clicks = next(index for index, spec in enumerate(goals.SPECS) if spec[0] == "gsc_clicks")
+            window.goal_metric_box.current(clicks)
+            window.load_goal_editor()
+            window.goal_direction.set("≤")
+            window.goal_target.set("123")
+            for language in ("en", "tr", "en"):
+                lang["current"] = language
+                localize(app, language)
+                app.update_idletasks()
+                self.assertEqual(window.selected_goal_metric(), "gsc_clicks")
+                self.assertEqual(window.goal_metric.get(), translate("GSC · Tıklama", language))
+                self.assertEqual(window.goal_target.get(), "123")
+                self.assertEqual(window.goal_direction.get(), "≤")
+            window.save_goal()
+            stored = db.kpi_goals(self.a)
+            self.assertEqual(stored["gsc_clicks"]["target"], Decimal("123"))
+            self.assertEqual(stored["gsc_clicks"]["direction"], "at_most")
+            self.assertEqual(stored["ga_sessions"]["target"], Decimal("50"))
+            lang["current"] = "tr"
+            localize(app, "tr")
+            self.assertEqual(window.selected_goal_metric(), "gsc_clicks")
+            window.remove_goal()
+            stored = db.kpi_goals(self.a)
+            self.assertNotIn("gsc_clicks", stored)
+            self.assertEqual(stored["ga_sessions"]["target"], Decimal("50"))
 
     def test_goal_validation_errors_and_disabled_without_profile(self):
         with tempfile.TemporaryDirectory() as folder:
