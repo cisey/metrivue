@@ -39,6 +39,56 @@ gerçek Google verisi, kişisel veri veya Rust kullanılmadı.
   - Gerçek Google hesabı, canlı site/API kabulü ve EXE paketi kapsam dışı;
     `baslat.bat`/`kur.bat` CRLF farkı commit edilmedi.
 
+## 2026-12-26 — Paket 5: Yerel URL listesi içe aktarma ve duraklatılabilir tarama
+
+Dal: `opencode-night-url-list` (taban: `3b9b2ae`). Ücretsiz ve tamamen yerel
+TXT/CSV URL listesi içe aktarma ile çoklu URL teknik taramasında güvenli
+duraklat/devam ettir eklendi; yeni ağ/Google çağrısı, ücretli servis veya Rust
+yoktur.
+
+- `analytics_tool/url_list.py`: 1 MiB dosya, 2.000 satır ve 500 seçili URL
+  sınırıyla UTF-8 (BOM destekli) TXT/CSV okuma; CSV'de `url`/`adres` başlığı
+  veya ilk http(s) hücresi. Yalnız doğrulanmış http/https mutlak URL'ler;
+  şema/host küçük harf, parça (`#...`) atılır, boş yol `/` olur; farklı yol,
+  sorgu ve hostlar birleştirilmez. Profil/başlangıç host-port kapsamı,
+  giriş sırasını koruyan tekrar ayıklama; geçersiz, kapsam dışı, tekrar ve
+  sınır aşımı satırları satır numarası ve nedeniyle ayrılır.
+- `analytics_tool/technical.py`: `Crawl` için isteğe bağlı `pause` olayı.
+  Duraklatma aktif HTTP isteğini güvenli bitirir, sonraki istekleri ve
+  bekleme/robots/yönlendirme adımlarını yeni ağ çağrısı yapmadan bekletir;
+  devam aynı taramayı kaldığı yerden sürdürür. İptal duraklatmayı uyandırır;
+  mevcut robots, SSRF/host-port, yönlendirme, boyut ve bütçe korumaları
+  korunur.
+- `analytics_tool/technical_ui.py`: **Liste içe aktar** düğmesi ve seçimli
+  `UrlListWindow` (geçerli URL seçimi, atlanan satırların nedeni; TR/EN,
+  açık/koyu tema, iki pencere boyutu). İçe aktarma yalnız seçili URL'leri
+  ekler; başlangıç/profil değişiminde eski sonuçlar temizlenir, açık liste
+  penceresi kapatılır. Çoklu URL taramasında **Duraklat/Devam et** düğmesi ve
+  tam/eksik/iptal durum ayrımı; işçi sona ermişse açık yeniden başlatma
+  bildirimi gösterilir.
+- `analytics_tool/appearance.py`: yeni liste/duraklatma/durum metinleri ve
+  nedenleri için TR/EN karşılıkları; `tools/build_pilot.py` izin listesine
+  `url_list.py` eklendi.
+- Bağımsız denetim düzeltmeleri (Paket 5): `wait_if_paused` artık
+  `pause.wait` busy-loop'u yerine `stop.wait(0.05)` ile gerçekten bekler;
+  iptal hızlı, devam güvenli ve duraklatma sırasında yeni ağ isteği yok.
+  CSV ayrıştırma `strict=True` ve `csv.Error` (bozuk CSV veya 131072
+  karakteri aşan alan) `ListReadError("format")` olarak yakalanır; arayüz
+  güvenli TR/EN mesajı gösterir. Son URL tarama bütçesini link kontrolünde
+  tüketirse `İptal/istek sınırı` kanıtı veya `İstek sınırı` hatası durumu
+  **eksik** sayar; tamamlandı iddiası üretilmez.
+- Doğrulama: `tests.test_url_list`, `tests.test_technical`,
+  `tests.test_bulk_seo`, `tests.test_appearance`: **39/39 OK** (sentetik
+  yerel hedefler; gerçek dış ağ yok). `test_sitehealth`: **17/17 OK**.
+  `check_pilot_layout`: **LAYOUT_OK** (1334x678 ve 840x650, açık/koyu tema).
+  Tam `unittest discover -s tests`: 221 testte 215 geçti; Paket 5 dışı
+  ortam sorunları 2 başarısız test, 3 hata (Windows SQLite dosya kilidi, Tk
+  eşleme, Python 3.11 `<template>` ayrıştırma) ve 1 atlama olarak kaldı.
+- Kalan risk/kabul: gerçek Windows görsel kullanıcı kabulü, canlı site
+  taraması ve Google hesabı denenmedi; listeler yerel dosyadan okunur ve
+  gerçek sitelere istek gönderilmedi. Duraklatma aktif istek süresini
+   bekler; uygulama kapanınca tarama devam etmez.
+
 ## 2026-12-25 — Paket 4: Ücretsiz yerel toplu SEO denetimi
 
 ### PR #7 bağımsız denetim düzeltmeleri (P1–P4)

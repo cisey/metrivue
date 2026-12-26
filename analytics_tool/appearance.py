@@ -409,7 +409,34 @@ EN = {
     "Manuel site seçimi": "Manual selection", "Google bağlı": "Google connected", "Google bağlı değil": "Google not connected",
     "Yerel mod": "Local mode", ": seçili": ": selected", ": erişilemiyor": ": unavailable", ": eşlenmedi": ": unmapped",
     "Site profilleri açılamadı: ": "Could not open site profiles: ",
-    "Bilinen veri yok": "No known data", "Son 30 gözlem · sıralı, zaman ölçekli değil": "Last 30 observations · ordered, not time-scaled"
+    "Bilinen veri yok": "No known data", "Son 30 gözlem · sıralı, zaman ölçekli değil": "Last 30 observations · ordered, not time-scaled",
+    "URL listesi içe aktar": "Import URL list", "URL listesi seç": "Choose URL list",
+    "URL listeleri": "URL lists", "Tüm dosyalar": "All files", "Liste içe aktar": "Import list",
+    "Geçerli URL": "Valid URLs", "Atlanan satırlar": "Skipped rows",
+    "Seçimi temizle": "Clear selection", "Seçilenleri içe aktar": "Import selected", "Satır": "Line",
+    "En az bir URL seçin.": "Select at least one URL.",
+    "Geçersiz veya kapsam dışı satır yok.": "No invalid or out-of-scope rows.",
+    "Satır sınırı aşıldı; liste kısmi.": "Row limit reached; the list is partial.",
+    "İlk 300 atlanan satır gösteriliyor.": "Showing the first 300 skipped rows.",
+    "(ilk satır: {0})": "(first line: {0})",
+    "Boş URL": "Empty URL", "Boşluk veya kontrol karakteri içeriyor": "Contains whitespace or control characters",
+    "Yalnızca http/https desteklenir": "Only http/https URLs are supported",
+    "Kimlik bilgisi içeren URL kabul edilmez": "URLs with credentials are not accepted",
+    "Geçersiz URL": "Invalid URL",
+    "Profil kapsamı dışında (farklı host veya port)": "Outside profile scope (different host or port)",
+    "Tekrar eden URL": "Duplicate URL", "Liste sınırı aşıldı (en fazla 500 URL)": "List limit reached (at most 500 URLs)",
+    "URL listesi içe aktarılamadı": "Could not import URL list",
+    "Dosya boyutu sınırı aşıldı (en fazla 1 MiB).": "File size limit exceeded (at most 1 MiB).",
+    "Dosya UTF-8 olarak okunamadı.": "The file could not be read as UTF-8.",
+    "Dosya okunamadı.": "The file could not be read.", "URL listesi okunamadı.": "Could not read URL list.",
+    "CSV biçimi geçersiz veya alan çok uzun.": "CSV format is invalid or a field is too long.",
+    "Duraklat": "Pause", "Devam et": "Resume",
+    "Duraklatıldı; aktif istek bittiğinde yeni istek başlatılmayacak.": "Paused; no new request will start after the active request finishes.",
+    "Devam ediyor…": "Resuming…",
+    "Duraklatılan işlem sona erdi; yeniden başlatmanız gerekiyor.": "The paused operation ended; restart the scan.",
+    "Teknik tarama sürüyor...": "Technical scan running...", "Sitemap keşfi sürüyor...": "Discovering sitemap...",
+    "Tamamlandı.": "Complete.", "Kısmi tarama; taranmayanlar bekliyor.": "Partial scan; some URLs were not scanned.",
+    "İptal edildi; sonuçlar kısmi.": "Cancelled; results are partial."
 }
 
 
@@ -426,6 +453,25 @@ def translate(text, language):
     if saved_alerts:
         count = saved_alerts.group(1)
         return f"{count} new local alert recorded." if count == "1" else f"{count} new local alerts recorded."
+    imported = re.fullmatch(r"(\d+) URL içe aktarıldı · (\d+) URL listede zaten vardı\.", text)
+    if imported:
+        added, already = imported.groups()
+        noun = "URL" if added == "1" else "URLs"
+        return f"{added} {noun} imported · {already} already in the list."
+    scan_status = re.fullmatch(
+        r"(\d+)/(\d+) URL işlendi · (\d+) istek\. (Tamamlandı\.|Kısmi tarama; taranmayanlar bekliyor\.|İptal edildi; sonuçlar kısmi\.)(.*)",
+        text, flags=re.S)
+    if scan_status:
+        done, total, calls, suffix, note = scan_status.groups()
+        return f"{done}/{total} URLs processed · {calls} requests. {translate(suffix, 'en')}{note}"
+    scan_progress = re.fullmatch(r"Teknik tarama: (\d+)/(\d+) URL işlendi · (\d+)/(\d+) istek \(bütçe\)\.", text)
+    if scan_progress:
+        done, total, calls, budget = scan_progress.groups()
+        return f"Technical scan: {done}/{total} URLs processed · {calls}/{budget} requests (budget)."
+    discover_progress = re.fullmatch(r"Sitemap keşfi sürüyor… (\d+)/(\d+) istek \(bütçe\)\.", text)
+    if discover_progress:
+        calls, budget = discover_progress.groups()
+        return f"Discovering sitemap… {calls}/{budget} requests (budget)."
     for pattern, template in (
         (r"Gözlendi \((\d+)\)", "Observed ({0})"),
         (r"Temel OG mevcut \((\d+\+?)\)", "Core OG present ({0})"),

@@ -7,6 +7,7 @@ import io
 import json
 import re
 import threading
+import time
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit, urlunsplit, urljoin, urldefrag
@@ -353,12 +354,13 @@ class TrackingPage(Page):
 
 
 class Crawl:
-    def __init__(self, base, budget=100, delay=0.5, stop=None, transport=request, on_request=None):
+    def __init__(self, base, budget=100, delay=0.5, stop=None, transport=request, on_request=None, pause=None):
         validate_http_url(base)
         if not 1 <= budget or delay < 0:
             raise ValueError("İstek sınırı veya bekleme geçersiz")
         self.base, self.budget, self.delay = base, budget, delay
         self.stop = stop or threading.Event()
+        self.pause = pause
         self.transport = transport
         self.on_request = on_request
         self.calls = 0
@@ -366,14 +368,37 @@ class Crawl:
         self.robots = {}
         self.sitemap_evidence = None
 
-    def raw(self, url):
+    def wait_if_paused(self):
         if self.stop.is_set():
+            return False
+        if self.pause is None:
+            return True
+        while self.pause.is_set() and not self.stop.is_set():
+            self.stop.wait(0.05)
+        return not self.stop.is_set()
+
+    def _delay_wait(self):
+        remaining = self.delay
+        while remaining > 0:
+            if not self.wait_if_paused():
+                return False
+            step = min(remaining, 0.05) if self.pause is not None else remaining
+            started = time.monotonic()
+            if self.stop.wait(step):
+                return False
+            remaining -= max(0.0, time.monotonic() - started)
+        return True
+
+    def raw(self, url):
+        if not self.wait_if_paused():
             return None, {}, b"", "İptal"
         if url in self.cache:
             return self.cache[url]
         if self.calls >= self.budget:
             return None, {}, b"", "İstek sınırı"
-        if self.calls and self.stop.wait(self.delay):
+        if self.calls and not self._delay_wait():
+            return None, {}, b"", "İptal"
+        if not self.wait_if_paused():
             return None, {}, b"", "İptal"
         self.calls += 1
         if self.on_request is not None:
