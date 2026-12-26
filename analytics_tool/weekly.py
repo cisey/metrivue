@@ -3,9 +3,9 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import re
 
-from .formatting import sc_safe_range
+from .formatting import adsense_period_matches, currency_code, sc_safe_range
 from .page_analysis import number
-from .publisher import report_args
+from .publisher import conflicting_total, report_args
 from .site_profiles import resolve_resources
 from .traffic_loss import default_google_periods, property_contains, validate_periods, sc_envelope_clear, sc_rows
 
@@ -142,22 +142,17 @@ def adsense(client, profile, start, end):
             return Total(quality="Eksik")
         if not cells:
             cells = row_cells
+    if conflicting_total(response):
+        return Total(quality="Kapsam belirsiz")
     if len(cells) != len(names):
         return Total(quality="Eksik")
     # Earnings can include negative adjustments. Only event counts must be nonnegative.
     data = {name: metric(cell.get("value")) if name == "ESTIMATED_EARNINGS" else count(cell.get("value"))
             for name, cell in zip(names, cells)}
-    currency = headers[names.index(ADS[0])].get("currencyCode")
-    if not isinstance(currency, str) or not re.fullmatch("[A-Z]{3}", currency):
-        currency = ""
-    def exact_date(raw, day):
-        return isinstance(raw, dict) and all(
-            type(raw.get(key)) is int and raw[key] == getattr(day, key)
-            for key in ("year", "month", "day"))
-    warning = (response.get("warnings") or not currency
-               or matched > len(rows)
-               or any(key in response and not exact_date(response[key], day)
-                      for key, day in (("startDate", start), ("endDate", end))))
+    currency = currency_code(headers[names.index(ADS[0])].get("currencyCode")) or ""
+    exact_period = adsense_period_matches(response, start, end)
+    # Keep legacy totals visible, but do not compare unverified periods.
+    warning = response.get("warnings") or not currency or matched > len(rows) or not exact_period
     values = [data.get(key) for key in ADS]
     earnings, pages, impressions, _ = values
     result = total(values, warning, currency)
@@ -170,8 +165,6 @@ def adsense(client, profile, start, end):
     # Only the known request scope and checked inclusive response dates are used.
     # Contradictory row counts are not a complete comparison.
     quality = "Kapsam belirsiz" if matched < len(rows) else result.quality
-    exact_period = (exact_date(response.get("startDate"), start)
-                    and exact_date(response.get("endDate"), end))
     def metric_cells_are_consistent():
         if rows and response.get("totals", {}).get("cells"):
             raw = rows[0].get("cells", [])

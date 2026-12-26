@@ -16,7 +16,10 @@ from .config import (
     SECRET,
     TOKEN,
 )
-from .formatting import compose, delta, fix_dim, fmt, safe_api_error, sc_safe_range, ReportRows, report_notes, restricted_metrics, incomplete_report, valid_provider_timezone
+from .formatting import (
+    ReportRows, adsense_period_matches, compose, currency_code, delta, fix_dim, fmt,
+    incomplete_report, report_notes, restricted_metrics, safe_api_error, sc_safe_range, valid_provider_timezone,
+)
 
 os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
 
@@ -129,9 +132,25 @@ def ga_completeness_notes(resp):
         notes.append("GA4 örneklenmiş veri döndürdü.")
     if meta.get("dataTruncationReasons"):
         notes.append("GA4 veri kesintisi bildiriyor; tarih aralığı eksik olabilir.")
-    if int(resp.get("rowCount", 0)) > len(resp.get("rows", [])):
-        notes.append("GA4 satır sınırı: sonuçlar eksik.")
+    if "rowCount" in resp and int(resp["rowCount"]) != len(resp.get("rows", [])):
+        notes.append("GA4 satır sınırı veya tutarsız satır sayısı: sonuçlar eksik.")
     return notes
+
+
+def _mark_partial(out, message):
+    out.incomplete = True
+    if message not in out.notes:
+        out.notes += (message,)
+
+
+def _add_unique(out, key, values, duplicates):
+    # A second occurrence invalidates the first, including for the empty total key.
+    if key in out or key in duplicates:
+        duplicates.add(key)
+        out.pop(key, None)
+        _mark_partial(out, "Yinelenen rapor satırları çıkarıldı.")
+    else:
+        out[key] = values
 
 
 def parse_ga_response(resp, dims, dual=False, metric_names=None):
@@ -148,34 +167,40 @@ def parse_ga_response(resp, dims, dual=False, metric_names=None):
     notes.extend(completeness)
     incomplete = bool(completeness)
     def result():
-        return ReportRows(notes, restricted, incomplete, currency=meta.get("currencyCode"))
-    def metrics(row):
-        return [None if i < len(names) and names[i] in restricted
-                else GoogleClient.tofloat(v.get("value"))
-                for i, v in enumerate(row.get("metricValues", []))]
-    if not dual:
-        out = result()
-        for r in resp.get("rows", []):
-            dim_vals = r.get("dimensionValues", [])
-            key = tuple(fix_dim(d, v["value"]) for d, v in zip(dims, dim_vals))
-            out[key] = metrics(r)
-        return out
-
-    headers = [h.get("name") for h in resp.get("dimensionHeaders", [])]
-    dr_idx = headers.index("dateRange") if "dateRange" in headers else len(dims)
-
+        return ReportRows(notes, restricted, incomplete, currency=currency_code(meta.get("currencyCode")))
     cur, prev = result(), result()
-    for r in resp.get("rows", []):
-        raw_vals = [v.get("value", "") for v in r.get("dimensionValues", [])]
-        dr_val = raw_vals[dr_idx] if dr_idx < len(raw_vals) else "cur"
-        rem_vals = [val for idx, val in enumerate(raw_vals) if idx != dr_idx]
-        key = tuple(fix_dim(d, v) for d, v in zip(dims, rem_vals))
-        mets = metrics(r)
-        if dr_val in ("prev", "date_range_1"):
-            prev[key] = mets
-        else:
-            cur[key] = mets
-    return cur, prev
+    reports = (cur, prev) if dual else (cur,)
+    duplicates = (set(), set())
+    headers = [h.get("name") for h in resp.get("dimensionHeaders", [])]
+    dr_idx = headers.index("dateRange") if dual and "dateRange" in headers else len(dims)
+    expected = list(dims)
+    if dual:
+        expected.insert(dr_idx, "dateRange")
+    bad_headers = ((headers and headers != expected) or (metric_names and names != list(metric_names)))
+    for row in resp.get("rows", []):
+        dimensions = row.get("dimensionValues", []) if isinstance(row, dict) else None
+        values = row.get("metricValues") if isinstance(row, dict) else None
+        if (bad_headers or not isinstance(dimensions, list) or len(dimensions) != len(expected)
+                or not isinstance(values, list) or (names and len(values) != len(names))
+                or any(not isinstance(v, dict) for v in values)
+                or any(not isinstance(d, dict) or not isinstance(d.get("value"), str) for d in dimensions)):
+            for report in reports:
+                _mark_partial(report, "GA4 sütunları doğrulanamayan satırlar çıkarıldı.")
+            continue
+        raw = [d["value"] for d in dimensions]
+        period = 0
+        if dual:
+            label = raw.pop(dr_idx)
+            if label not in ("cur", "prev", "date_range_0", "date_range_1"):
+                for report in reports:
+                    _mark_partial(report, "GA4 dönemi doğrulanamayan satırlar çıkarıldı.")
+                continue
+            period = int(label in ("prev", "date_range_1"))
+        key = tuple(fix_dim(d, v) for d, v in zip(dims, raw))
+        metrics = [None if names and names[i] in restricted else GoogleClient.tofloat(v.get("value"))
+                   for i, v in enumerate(values)]
+        _add_unique(reports[period], key, metrics, duplicates[period])
+    return reports if dual else cur
 
 
 class GoogleClient:
@@ -290,6 +315,8 @@ class GoogleClient:
 
     @staticmethod
     def tofloat(x):
+        if isinstance(x, bool):
+            return None
         try:
             v = float(x)
             return v if math.isfinite(v) else None
@@ -440,12 +467,24 @@ class GoogleClient:
             body["dimensions"] = rep["dims"]
         resp = self.sc.searchanalytics().query(siteUrl=site, body=body).execute()
         out = ReportRows(["Search Console satır sınırına ulaşıldı; sonuçlar eksik olabilir."] if len(resp.get("rows", [])) >= 5000 else [], incomplete=len(resp.get("rows", [])) >= 5000)
+        duplicates = set()
         for r in resp.get("rows", []):
-            key = tuple(
-                (k.upper() if d == "country" else k)
-                for d, k in zip(rep["dims"], r.get("keys", []))
-            )
-            out[key] = [r.get("clicks"), r.get("impressions"), r.get("ctr"), r.get("position")]
+            keys = r.get("keys", []) if isinstance(r, dict) else None
+            if (not isinstance(keys, list) or len(keys) != len(rep["dims"])
+                    or any(not isinstance(key, str) for key in keys)):
+                _mark_partial(out, "Search Console boyutları doğrulanamayan satırlar çıkarıldı.")
+                continue
+            key = tuple(k.upper() if d == "country" else k for d, k in zip(rep["dims"], keys))
+            values = [r.get(name) for name in ("clicks", "impressions", "ctr", "position")]
+            for i, value in enumerate(values):
+                if value is None:
+                    continue
+                if (type(value) not in (int, float) or not math.isfinite(value)
+                        or (i < 2 and (value < 0 or not float(value).is_integer()))
+                        or (i == 2 and not 0 <= value <= 1) or (i == 3 and value < 1)):
+                    values[i] = None
+                    _mark_partial(out, "Search Console geçersiz metrik döndürdü.")
+            _add_unique(out, key, values, duplicates)
         return out
 
     def make_sc(self, rep, site, rng, prev):
@@ -480,24 +519,40 @@ class GoogleClient:
         warnings = resp.get("warnings") or []
         if warnings:
             notes.extend("AdSense API uyarısı: " + " ".join(str(w).split())[:500] for w in warnings)
-        currencies = {h.get("currencyCode") for h in resp.get("headers", []) if h.get("currencyCode")}
+        from .publisher import conflicting_total, recent_period
+        headers = resp.get("headers", [])
+        currencies = {currency_code(h.get("currencyCode")) for h in headers if h.get("currencyCode")}
         currency = next(iter(currencies)) if len(currencies) == 1 else None
-        if int(resp.get("totalMatchedRows", 0)) > len(resp.get("rows", [])):
+        rows = resp.get("rows", [])
+        matched = int(resp.get("totalMatchedRows", len(rows)))
+        if matched > len(rows):
             notes.append("AdSense satır sınırı: sonuçlar eksik.")
-        from .publisher import recent_period
         if recent_period(e):
             notes.append("AdSense dönemi henüz tamamlanmamış olabilir; değişim gösterilmez.")
         out = ReportRows(notes, incomplete=bool(notes), currency=currency)
         nd = len(rep["dims"])
-        if not nd:
-            src = resp.get("totals", {}).get("cells") or (resp.get("rows") or [{}])[0].get("cells", [])
-            vals = [c.get("value", "") for c in src]
-            if vals:
-                out[()] = [self.tofloat(x) for x in vals[-len(mets):]]
+        expected = list(rep["dims"]) + kw["metrics"]
+        if not adsense_period_matches(resp, s, e):
+            _mark_partial(out, "AdSense dönemi doğrulanamadı.")
             return out
-        for r in resp.get("rows", []):
-            cells = [c.get("value", "") for c in r.get("cells", [])]
-            out[tuple(cells[:nd])] = [self.tofloat(x) for x in cells[nd:]]
+        if matched < len(rows) or (not nd and len(rows) > 1) or ("totalMatchedRows" in resp and matched == 0):
+            _mark_partial(out, "AdSense eşleşen satır yok veya satır sayısı doğrulanamadı.")
+            return out
+        if [h.get("name") for h in headers] != expected:
+            _mark_partial(out, "AdSense sütunları doğrulanamadı.")
+            return out
+        if not nd and conflicting_total(resp):
+            _mark_partial(out, "AdSense toplamı satırla uyuşmuyor.")
+            return out
+        if not nd and resp.get("totals", {}).get("cells"):
+            rows = [resp["totals"]]
+        duplicates = set()
+        for r in rows:
+            cells = [c.get("value") for c in r.get("cells", [])]
+            if len(cells) != len(expected) or any(not isinstance(k, str) for k in cells[:nd]):
+                _mark_partial(out, "AdSense sütunları doğrulanamayan satırlar çıkarıldı.")
+                continue
+            _add_unique(out, tuple(cells[:nd]), [self.tofloat(x) for x in cells[nd:]], duplicates)
         return out
 
     def make_ad(self, rep, acct, rng, prev, ad_site=None, cache=None):
