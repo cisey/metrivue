@@ -138,6 +138,8 @@ def _safe_values(source, total, proof):
         # Inconsistent counts or CTR are not interpretable; a missing position is independent.
         if all(v is not None for v in values[:3]) and search_change.compare_values(values, values).status == search_change.INVALID:
             return (None,) * len(values)
+        if values[1] == 0:
+            values = values[:2] + (None, values[3])
     if source == "AdSense":
         earnings, pages, impressions, clicks, rpm, per = values
         if pages == 0 and impressions not in (None, 0) or clicks is not None and impressions is not None and clicks > impressions:
@@ -163,15 +165,18 @@ def _table(lines, headings, rows):
 
 
 def _event_code(event, source):
+    summary = event.get("summary")
+    if not isinstance(summary, str) or len(summary) > 280:
+        return "http-status-change" if source == "HTTP değişti" else "finding-detail-omitted"
     if source == "HTTP değişti":
-        match = re.fullmatch(r"(?:TEMSİLİ · )?HTTP değişti: ([1-5][0-9]{2}) → ([1-5][0-9]{2}) \(önceki: [0-9]{4}-[0-9]{2}-[0-9]{2}\)", str(event.get("summary", ""))[:280])
+        match = re.fullmatch(r"(?:TEMSİLİ · )?HTTP değişti: ([1-5][0-9]{2}) → ([1-5][0-9]{2}) \(önceki: [0-9]{4}-[0-9]{2}-[0-9]{2}\)", summary)
         return "http-" + "-to-".join(match.groups()) if match else "http-status-change"
     # Never emit a substring of arbitrary text, HTML, URL or technical detail.
-    summary = event.get("summary")
-    if isinstance(summary, str):
-        for issue, code in ISSUES.items():
-            if re.fullmatch(r"(?:TEMSİLİ · )?" + re.escape(source + ": " + issue) + r" \(önceki: [0-9]{4}-[0-9]{2}-[0-9]{2}\)", summary):
-                return code
+    for issue, code in ISSUES.items():
+        if re.fullmatch(r"(?:TEMSİLİ · )?" + re.escape(source + ": " + issue) + r" \(önceki: [0-9]{4}-[0-9]{2}-[0-9]{2}\)", summary):
+            return code
+    if summary.startswith(source + ": Canonical farklı URL: "):
+        return "canonical-target-different"
     return "finding-detail-omitted"
 
 
@@ -292,10 +297,10 @@ def build(profile, dates, results, *, sample=False, notes=(), events=(), change=
         pair = _pair(reports, source)
         proofs = [_proof(source, t, profile, dates[i*2:i*2+2], sample) for i,t in enumerate(pair)]
         vals = [_safe_values(source,t,proofs[i][0]) for i,t in enumerate(pair)]
-        currency = [_currency(t.currency) if source == "AdSense" else "not-applicable" for t in pair]
+        currency = [(_currency(t.currency) if proofs[i][0] != "scope-mismatch" else UNKNOWN) if source == "AdSense" else "not-applicable" for i,t in enumerate(pair)]
         quality = [_quality(t) for t in pair]
         comparable = all(p[0] == "verified" for p in proofs) and proofs[0][1] == proofs[1][1] and all(q == "complete" for q in quality) and currency[0] == currency[1] and UNKNOWN not in currency
-        required = 4 if source == "AdSense" else len(specs)
+        required = 4 if source == "AdSense" else 2 if source == "GSC" else len(specs)
         comparable = comparable and all(v is not None for row in vals for v in row[:required])
         if change and not comparable:
             # Match the special event-window projection: uncertain periods are withheld.

@@ -77,6 +77,14 @@ class BriefTests(unittest.TestCase):
         self.assertIn("| gsc.clicks | count | 200 | unknown | unknown | unknown |",text)
         self.assertIn("Status: inconsistent-values",text)
 
+    def test_gsc_zero_impressions_is_known_count_but_undefined_ctr(self):
+        data=real_results();a,b=data["GSC"]
+        data["GSC"]=(replace(a,values=(0,0,0,1)),b)
+        text=ai_brief.build(profile(),DATES,data)
+        self.assertIn("| gsc.clicks | count | 0 | 250 | 250 | unknown |",text)
+        self.assertIn("| gsc.ctr | percent | unknown | 5 | unknown | unknown |",text)
+        self.assertIn("Status: undefined-denominator-zero",text)
+
     def test_timezone_change_period_and_sample_crossmix_blocked(self):
         data=real_results();a,b=data["GA4"]
         data["GA4"]=(a,replace(b,scope=(b.scope[0],"all","property_time","GMT",tuple(weekly.GA))))
