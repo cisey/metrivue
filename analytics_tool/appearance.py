@@ -313,7 +313,48 @@ EN = {
     "Artık gözlenmedi": "No longer observed",
     "GA4 · Oturum": "GA4 · Sessions",
     "GSC · Tıklama": "GSC · Clicks",
+    "GSC · Gösterim": "GSC · Impressions",
+    "GSC · CTR": "GSC · CTR",
+    "GSC · Ort. sıra": "GSC · Avg position",
     "AdSense · Tahmini gelir": "AdSense · Estimated earnings",
+    "KPI hedefleri": "KPI targets",
+    "Yön": "Direction",
+    "Hedef": "Target",
+    "Güncel": "Current",
+    "Hedefi kaydet": "Save target",
+    "Hedefi kaldır": "Remove target",
+    "Hedefler yalnız bu profilde tutulur; yeni ağ isteği yapılmaz.":
+        "Targets are local to this profile; no extra network requests.",
+    "Hedef sıfır veya pozitif, sonlu bir sayı olmalı.":
+        "Target must be a finite non-negative number.",
+    "Hedef çok büyük, çok küçük veya çok uzun.":
+        "Target is too large, too small, or too long.",
+    "Sayım hedefi tam sayı olmalı.": "Count target must be a whole number.",
+    "Ortalama sıra hedefi en az 1 olmalı.": "Average position target must be at least 1.",
+    "CTR hedefi %0 ile %100 arasında olmalı.": "CTR target must be between 0% and 100%.",
+    "AdSense hedefi için güncel sonuçta bilinen para birimi gerekli.":
+        "An AdSense target requires a known currency from loaded results.",
+    "KPI hedefi kaydedildi.": "KPI target saved.",
+    "KPI hedefi kaldırıldı.": "KPI target removed.",
+    "Temsili hedef örneği; kaydedilmez.": "Sample targets only; nothing is saved.",
+    "Hedefler bu profilde kapalı. Hedef değeri girip kaydedin.":
+        "Targets are off for this profile. Enter and save a target.",
+    "Dönem yüklenince hedef değerlendirilir.": "Targets are evaluated after a period is loaded.",
+    "Hedefler yerel olarak değerlendirildi; yeni ağ isteği yok.":
+        "Targets evaluated locally; no extra network requests.",
+    "Hedefe ulaşıldı": "Target reached",
+    "Hedefe ulaşılmadı": "Target not reached",
+    "Para birimi bilinmiyor": "Currency unknown",
+    "Para birimi uyuşmaz": "Currency mismatch",
+    "Kapsam dışı": "Out of scope",
+    "Hedef geçersiz": "Invalid target",
+    "Dönem tamamlanmadı veya geçersiz": "Period incomplete or invalid",
+    "Tarih işaretleri": "Date markers",
+    "Tarih işareti yok.": "No date markers.",
+    "Bu dönemde tarih işareti yok.": "No date markers in this period.",
+    "Kullanıcı tarihi": "User date",
+    "Tarihi bilinmeyen": "Date unknown",
+    "Dönem dışı": "Outside period",
     "Toplu SEO denetimi": "Bulk SEO audit",
     "Önce URL'leri denetleyin veya temsili örneği açın.": "Audit URLs first or open the sample.",
     "URL seçili profilin hostunda olmalı.": "URL must match the active profile host.",
@@ -472,6 +513,13 @@ def translate(text, language):
     if discover_progress:
         calls, budget = discover_progress.groups()
         return f"Discovering sitemap… {calls}/{budget} requests (budget)."
+    counts = re.fullmatch(r"(\d+) (not|teknik olay)", text)
+    if counts:
+        number, word = counts.groups()
+        singular = number == "1"
+        if word == "not":
+            return f"{number} note" if singular else f"{number} notes"
+        return f"{number} technical event" if singular else f"{number} technical events"
     for pattern, template in (
         (r"Gözlendi \((\d+)\)", "Observed ({0})"),
         (r"Temel OG mevcut \((\d+\+?)\)", "Core OG present ({0})"),

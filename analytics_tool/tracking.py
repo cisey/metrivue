@@ -101,6 +101,15 @@ class History:
               UNIQUE(profile, dedup_key)
             );
             CREATE INDEX IF NOT EXISTS alert_events_lookup ON alert_events(profile, event_time DESC, id DESC);
+            CREATE TABLE IF NOT EXISTS kpi_goals (
+              profile TEXT NOT NULL,
+              metric TEXT NOT NULL,
+              target TEXT NOT NULL,
+              direction TEXT NOT NULL,
+              currency TEXT NOT NULL DEFAULT '',
+              updated TEXT NOT NULL,
+              PRIMARY KEY(profile, metric)
+            );
             """)
 
     @contextmanager
@@ -332,6 +341,39 @@ class History:
         from .alerts import extract_technical_events
         events = extract_technical_events(profile, self.observations(profile))
         return self.record_alert_events(profile, events)
+
+    def kpi_goals(self, profile):
+        from .goals import load_goals
+        with self.db() as con:
+            rows = con.execute(
+                "SELECT metric, target, direction, currency FROM kpi_goals WHERE profile=?",
+                (identity(profile),),
+            ).fetchall()
+        return load_goals(rows)
+
+    def save_kpi_goal(self, profile, metric, target, direction=None, currency="", now=None):
+        from .goals import BY_KEY, format_target, parse_goal
+        if metric not in BY_KEY:
+            raise ValueError("Bilinmeyen hedef metriği.")
+        parsed = parse_goal(metric, target, direction, currency)
+        with self.db() as con:
+            if parsed is None:
+                con.execute("DELETE FROM kpi_goals WHERE profile=? AND metric=?",
+                            (identity(profile), metric))
+                return None
+            con.execute(
+                "INSERT OR REPLACE INTO kpi_goals(profile, metric, target, direction, currency, updated) "
+                "VALUES(?,?,?,?,?,?)",
+                (
+                    identity(profile),
+                    metric,
+                    format_target(parsed["target"]),
+                    parsed["direction"],
+                    parsed["currency"],
+                    stamp(now or utcnow()),
+                ),
+            )
+        return parsed
 
 
 def run_scan(db, profile, cfg, stop, transport=None):
