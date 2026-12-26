@@ -4,7 +4,7 @@
 
 Website health, SEO, traffic and publisher revenue in one local desktop application.
 
-[English](#english) · [Türkçe](#türkçe) · [Windows pilot releases](https://github.com/cisey/metrivue/releases) · [Pilot branch](https://github.com/cisey/metrivue/tree/pilot-onceligi) · [License](LICENSE)
+[Product preview / Tanıtım](https://cisey.github.io/metrivue/) · [English](#english) · [Türkçe](#türkçe) · [Windows pilot releases](https://github.com/cisey/metrivue/releases) · [Pilot branch](https://github.com/cisey/metrivue/tree/pilot-onceligi) · [License](LICENSE)
 
 ## English
 
