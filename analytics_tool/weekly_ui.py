@@ -8,7 +8,7 @@ from types import MappingProxyType
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from . import alerts, weekly
+from . import alerts, weekly, weekly_report
 from .site_profiles import FIELDS
 from .tracking import CATEGORIES, identity
 
@@ -98,8 +98,14 @@ class WeeklyWindow(tk.Toplevel):
         status = ttk.Label(body, textvariable=self.status, wraplength=width - 50)
         status.pack(fill="x", pady=4)
         body.bind("<Configure>", lambda e: status.configure(wraplength=max(300, e.width - 30)))
-        ttk.Label(body, text=self.tr("— bilinmiyor · CTR farkı yüzde puan · kalite önceki / güncel"),
-                  style="Muted.TLabel").pack(anchor="w")
+        legend = ttk.Frame(body)
+        legend.pack(fill="x")
+        ttk.Label(legend, text=self.tr("— bilinmiyor · CTR farkı yüzde puan · kalite önceki / güncel"),
+                  style="Muted.TLabel").pack(side="left")
+        self.export_button = ttk.Button(
+            legend, text=self.tr("Haftalık raporu kaydet"), command=self.export_report,
+        )
+        self.export_button.pack(side="right")
         tables = ttk.Frame(body)
         tables.pack(fill="both", expand=True)
         tables.columnconfigure(0, weight=1)
@@ -302,6 +308,53 @@ class WeeklyWindow(tk.Toplevel):
             self.last_results = results
             self.last_dates = dates
             self.evaluate_loaded_alerts()
+
+    def export_report(self):
+        if not self.sample and not self.sync_profile():
+            return
+        dates = self.dates_text()
+        if self.sample:
+            profile = {
+                "name": "TEMSİLİ", "url": "https://pilot.example/",
+                "ga": "TEMSİLİ", "sc": "TEMSİLİ",
+                "ad_account": "TEMSİLİ", "ad_domain": "TEMSİLİ",
+            }
+            results = weekly.demo()
+            notes = list(self.records.values())
+            events = alerts.demo_events(dates)
+        else:
+            if (self.last_results is None or self.last_dates is None
+                    or tuple(self.last_dates) != tuple(dates)):
+                self.status.set(self.tr("Önce iki dönemin verisini yükleyin."))
+                return
+            profile = dict(self.profile)
+            results = self.last_results
+            notes = list(self.records.values())
+            events = list(self.event_records)
+        try:
+            data = weekly_report.build_data(
+                profile, dates, results, sample=self.sample, notes=notes, events=events,
+            )
+        except ValueError:
+            self.status.set(self.tr(PERIOD_ERROR))
+            return
+        if not messagebox.askyesno(
+            self.tr("Yerel rapor"),
+            self.tr("Haftalık rapor Markdown ve CSV olarak yerelde kaydedilecek. "
+                    "Profil, trafik ve gelir bilgilerini paylaşmadan önce kontrol edin. Devam edilsin mi?"),
+            parent=self,
+        ):
+            return
+        try:
+            paths = weekly_report.save_report(data, self.tr)
+        except OSError as exc:
+            messagebox.showerror(self.title(), self.tr("Rapor kaydedilemedi") + ": " + str(exc), parent=self)
+            return
+        refresh = getattr(getattr(self.app, "overview_tab", None), "refresh_library", None)
+        if callable(refresh):
+            refresh()
+        messagebox.showinfo(self.title(), self.tr("Kaydedildi: ") + " | ".join(path.name for path in paths),
+                            parent=self)
 
     def reload_events(self, sync_rules=True):
         if self.sample or not self.db or not self.profile:

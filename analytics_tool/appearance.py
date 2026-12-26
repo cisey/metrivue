@@ -409,7 +409,20 @@ EN = {
     "Manuel site seçimi": "Manual selection", "Google bağlı": "Google connected", "Google bağlı değil": "Google not connected",
     "Yerel mod": "Local mode", ": seçili": ": selected", ": erişilemiyor": ": unavailable", ": eşlenmedi": ": unmapped",
     "Site profilleri açılamadı: ": "Could not open site profiles: ",
-    "Bilinen veri yok": "No known data", "Son 30 gözlem · sıralı, zaman ölçekli değil": "Last 30 observations · ordered, not time-scaled"
+    "Bilinen veri yok": "No known data", "Son 30 gözlem · sıralı, zaman ölçekli değil": "Last 30 observations · ordered, not time-scaled",
+    "Kalite": "Quality", "Para birimi": "Currency", "Oluşturma UTC": "Generated UTC", "Profil": "Profile",
+    "Kaydedildi: ": "Saved: ", "Haftalık raporu kaydet": "Save weekly report",
+    "Önce iki dönemin verisini yükleyin.": "Load the two periods first.",
+    "Yerel rapor": "Local report",
+    "Haftalık rapor Markdown ve CSV olarak yerelde kaydedilecek. Profil, trafik ve gelir bilgilerini paylaşmadan önce kontrol edin. Devam edilsin mi?": "The weekly report will be saved locally as Markdown and CSV. Check profile, traffic and earnings details before sharing. Continue?",
+    "Önceki / Güncel": "Previous / Current", "Kaynak özeti": "Source summary", "Notlar": "Notes",
+    "Teknik olaylar": "Technical events", "Önceki kalite": "Previous quality", "Güncel kalite": "Current quality",
+    "Kaynak kimliği": "Source ID", "Veri türü": "Data type", "Gerçek veri": "Real data", "TEMSİLİ veri": "SAMPLE data",
+    "Güncel dönem": "Current period", "Mülk · tüm trafik · mülk saati": "Property · all traffic · property timezone",
+    "Mülk · web/final · Pasifik": "Property · web/final · Pacific", "Site · hesap saati": "Site · account timezone",
+    "Bu dönemlerde kayıtlı not yok.": "No saved notes in these periods.",
+    "Bu dönemlerde teknik olay yok.": "No technical events in these periods.",
+    "Eksik değer — olarak gösterilir ve sıfır sayılmaz; 0 gerçek sıfırdır. Kalite 'Tam' değilse, para birimleri farklıysa veya önceki değer sıfırsa yüzde değişim hesaplanmaz. Kaynaklar kendi saat dilimlerindedir; farklı tarih ve kapsam olabilir. Notlar ve teknik olaylar gözlemdir, kesin neden kanıtı değildir. * doğrulanmamış değeri gösterir. Profil, trafik ve gelir bilgilerini paylaşmadan önce kontrol edin.": "Missing values appear as — and are not zero; 0 is a real zero. Percentage change is omitted when quality is not Complete, currencies differ or the previous value is zero. Sources keep their own timezones and may cover different dates or scope. Notes and technical events are observations, not proof of cause. * marks unverified values. Check profile, traffic and earnings details before sharing."
 }
 
 

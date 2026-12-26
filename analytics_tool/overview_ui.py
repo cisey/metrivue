@@ -478,7 +478,7 @@ class OverviewTab(ttk.Frame):
         try:
             paths = sorted(REPORTS.glob("*"), key=lambda p: p.name, reverse=True)
             for path in paths:
-                if path.is_file() and path.suffix in (".md", ".html"):
+                if path.is_file() and path.suffix in (".md", ".html", ".csv"):
                     self.library_tree.insert("", "end", values=(path.name, path.stat().st_size))
         except OSError:
             self.status.set("Yerel rapor kütüphanesi okunamadı.")
