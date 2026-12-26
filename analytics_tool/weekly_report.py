@@ -11,8 +11,9 @@ from pathlib import Path
 import re
 from uuid import uuid4
 
-from . import alerts, revenue_change, search_change, weekly
+from . import alerts, change_comparison, revenue_change, search_change, weekly
 from .config import OUT
+from .tracking import identity
 
 REPORTS = Path(OUT) / "analiz"
 SCOPES = {
@@ -203,13 +204,21 @@ def _collect_events(events, spans, profile, sample):
     return result
 
 
-def build_data(profile, dates, results, sample=False, notes=(), events=(), generated=None):
+def build_data(profile, dates, results, sample=False, notes=(), events=(), generated=None, change=None):
     """Build a pure report snapshot; rejects stale/malformed dates or results."""
     dates = tuple(dates)
     spans = weekly.periods(dates)
     if not isinstance(results, Mapping):
         raise ValueError("invalid results")
     profile = profile if isinstance(profile, Mapping) else {}
+    if change is not None:
+        if (not isinstance(change,change_comparison.Window)
+                or change_comparison.window(change.event,change.days,change.buffer)!=change
+                or change.dates!=dates or not change.ready()):
+            raise ValueError("invalid change window")
+        if change.event.sample!=bool(sample) or (not sample and (not profile or change.event.profile_key!=identity(profile))):
+            raise ValueError("invalid change sample or profile scope")
+        results=change_comparison.project_results(results,profile,dates,sample=sample)
     if sample:
         defaults = {"name": "TEMSİLİ", "url": "https://pilot.example/",
                     "ga": "TEMSİLİ", "sc": "TEMSİLİ",
@@ -249,6 +258,8 @@ def build_data(profile, dates, results, sample=False, notes=(), events=(), gener
             })
     return {
         "sample": bool(sample),
+        "change":change,
+        "ga_timezone":change_comparison.ga_timezone(results) if change else None,
         "profile": {
             "name": sanitize(profile.get("name") or "—", 200),
             "url": sanitize(profile.get("url") or "—", 400),
@@ -266,12 +277,12 @@ def build_data(profile, dates, results, sample=False, notes=(), events=(), gener
 
 
 def title(data, tr):
-    return ("TEMSİLİ — " if data["sample"] else "") + tr("Haftalık performans")
+    return ("TEMSİLİ — " if data["sample"] else "") + tr(change_comparison.LABEL if data.get("change") else "Haftalık performans")
 
 
 def metadata(data, tr):
     previous, current = data["dates"][:2], data["dates"][2:]
-    return (
+    base = (
         (tr("Profil"), data["profile"]["name"]),
         (tr("URL"), data["profile"]["url"]),
         (tr("Önceki dönem"), previous[0] + " – " + previous[1]),
@@ -279,6 +290,19 @@ def metadata(data, tr):
         (tr("Veri türü"), tr("TEMSİLİ veri") if data["sample"] else tr("Gerçek veri")),
         (tr("Oluşturma UTC"), data["generated"]),
     )
+    change=data.get("change")
+    if change:
+        event=change.event
+        base+=( (tr("Değişiklik tarihi"),event.day),
+                (tr("Tarih kaynağı"), "UTC" if event.basis=="utc" else tr("Kullanıcı tarihi")),
+                (tr("Kategori"),tr(event.category)),
+                (tr("Not"),sanitize(event.text,500)),
+                (tr("Zaman / Aralık"),event.instant),
+                (tr("Gün"),str(change.days)),
+                (tr("Bekleme"),str(change.buffer)),
+                (tr("GA4 saat dilimi"),data.get("ga_timezone") or tr("Bilinmiyor")),
+                (tr("Not"),tr(change_comparison.NOTICE)),)
+    return base
 
 
 def sections(data, tr):

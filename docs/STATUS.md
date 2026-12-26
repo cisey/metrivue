@@ -1,5 +1,11 @@
 # Durum / Status
 
+## 2026-12-26 - Değişiklik öncesi / sonrası — taslak paket
+- Haftalık performans günlüğü üzerinden seçili kullanıcı notu veya UTC teknik olay için 7/14/28 eşit gün, olay günü hariç ve 0–3 gün bekleme tamponu. Henüz tamamlanmamış aralık için Google çağrısı engellenir.
+- Mevcut kullanıcı tetikli haftalık veri isteği, net doğrulanmış kaynak/kalite/saat/para birimiyle karşılaştırılır. Arama/gelir katkısı korunur; özel olay çalışması otomatik eşik uyarısı oluşturmaz. Sonuç nedensellik veya düzelme kanıtı değildir. Yerel çıktı ve sentetik örnekler ayrı.
+- 286 başarılı + 1 Windows symlink atlaması (287), SiteHealth 17/17, 7/7 odaklı; gerçek Tk iki boyut, TR/EN ve açık/koyu.
+- Ayrıntılar: [CHANGE_COMPARISON.md](CHANGE_COMPARISON.md). Gerçek hesap kabulü yapılmadı.
+
 ## 2026-12-26 — Arama tıklama farkı teşhisi (taslak)
 
 - Haftalık GSC mülk toplamlarından gösterim ve CTR katkıları tam kesirle ayrılır; ortalama sıra yalnız gözlem, kesin neden değildir.

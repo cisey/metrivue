@@ -872,3 +872,23 @@ def apply_palette(root, theme):
         elif isinstance(w, tk.Canvas):
             w.configure(background=p["surface"])
     return p
+
+EN.update({
+    "Değişiklik öncesi / sonrası":"Change before / after",
+    "Olay günü hariçtir; bekleme yalnız sonraki döneme eklenir. Kullanıcı tarihi veya UTC günü, kaynakların kendi takvim günleriyle karşılaştırılır; saatler dönüştürülmez. Eşzamanlı değişim kesin neden veya düzeltme kanıtı değildir.":"Event day is excluded; waiting days apply only after the event. User or UTC calendar dates are compared with each source's calendar dates, without time-zone conversion. A simultaneous change is not proof of cause or a fix.",
+    "Tarihli bir değişiklik seçin ve dönemleri ayarlayın.":"Select a dated change and set the periods.",
+    "Sonraki dönem henüz tamamlanmadı; Google isteği yapılmaz.":"The after period is not complete yet; no Google request will be made.",
+    "Dönemler hazır. Veriler için Google’dan getir düğmesini kullanın.":"Periods ready. Use Fetch from Google to load data.",
+    "Temsili karşılaştırma; Google isteği yok.":"Sample comparison; no Google request.",
+    "Karşılaştırma yüklendi; yalnız doğrulanmış kaynaklar gösterilir.":"Comparison loaded; only verified sources are shown.",
+    "Değişiklik veya tarihler değişti; dönemleri yeniden ayarlayın.":"Change or dates updated; set periods again.",
+    "Geçersiz değişiklik tarihi veya karşılaştırma süresi.":"Invalid change date or comparison duration.",
+    "Gün":"Days","gün":"days","Bekleme":"Wait","Önce / sonra":"Before / after",
+    "Değişiklik tarihi":"Change date","Tarih kaynağı":"Date basis",
+})
+
+EN.update({"Eşikler kaydedildi; değişiklik dönemi değerlendirilmez.":"Thresholds saved; change window is not evaluated.", "Değişiklik dönemi KPI hedeflerini değerlendirmez.":"Change windows do not evaluate KPI goals."})
+
+EN.update({"GA4 saat dilimi":"GA4 time zone"})
+
+EN.update({"KPI hedefi kaldırıldı; değişiklik dönemi değerlendirilmez.":"KPI goal removed; change window is not evaluated.", "KPI hedefi kaydedildi; değişiklik dönemi değerlendirilmez.":"KPI goal saved; change window is not evaluated."})

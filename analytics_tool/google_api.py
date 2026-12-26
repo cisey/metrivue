@@ -16,7 +16,7 @@ from .config import (
     SECRET,
     TOKEN,
 )
-from .formatting import compose, delta, fix_dim, fmt, safe_api_error, sc_safe_range, ReportRows, report_notes, restricted_metrics, incomplete_report
+from .formatting import compose, delta, fix_dim, fmt, safe_api_error, sc_safe_range, ReportRows, report_notes, restricted_metrics, incomplete_report, valid_provider_timezone
 
 os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
 
@@ -337,6 +337,27 @@ class GoogleClient:
             if len(labels) != len(set(labels)) or not valid:
                 raise ValueError("GA4 dönemleri belirsiz.")
         parsed = parse_ga_response(resp, dims, dual=dual, metric_names=mets)
+        if rep.get("strict_totals") and dual and not dims and not flt:
+            meta = resp.get("metadata")
+            tz = meta.get("timeZone") if isinstance(meta,dict) else None
+            exact_values = {}
+            for row in resp.get("rows",[]):
+                raw=[cell.get("value") for cell in row.get("metricValues",[])]
+                if not all(isinstance(v,str) and v.isascii() and v.isdigit() and len(v)<=19
+                           and int(v)<=9223372036854775807 for v in raw):
+                    exact_values={};break
+                exact_values[row["dimensionValues"][0]["value"]]=[int(v) for v in raw]
+            if (len(exact_values)==2 and valid_provider_timezone(tz)
+                    and type(resp.get("rowCount")) is int and resp["rowCount"]==len(resp.get("rows",[]))
+                    and all(h.get("type")=="TYPE_INTEGER" for h in resp.get("metricHeaders",[]))
+                    and all(not part.incomplete and not part.notes for part in parsed)
+                    and all(key not in meta or meta[key] is False for key in ("subjectToThresholding","dataLossFromOtherRow"))
+                    and all(key not in meta or isinstance(meta[key],list) and not meta[key]
+                            for key in ("samplingMetadatas","dataTruncationReasons"))):
+                for part,span,labels in zip(parsed,(rng,prev),(("cur","date_range_0"),("prev","date_range_1"))):
+                    part[()]=next(exact_values[label] for label in labels if label in exact_values)
+                    part.diagnosis_scope=(prop,"all","property_time",tz,tuple(mets))
+                    part.diagnosis_period=tuple(day.isoformat() for day in span)
         return parsed if dual else (parsed, None)
 
     def make_ga(self, rep, prop, rng, prev, mode=0, excluded_channels=None, cache=None):

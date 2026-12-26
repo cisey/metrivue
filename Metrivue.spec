@@ -1,11 +1,14 @@
 # -*- mode: python ; coding: utf-8 -*-
 # One analysis/collection, two launchers sharing the same _internal libraries.
-from PyInstaller.utils.hooks import collect_data_files
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 datas = [('examples', 'examples')]
 datas += collect_data_files('googleapiclient') + collect_data_files('certifi')
+# Optional Windows IANA data. Each region must be importable via resources.
+datas += collect_data_files('tzdata')
+timezone_packages = collect_submodules('tzdata')
 a = Analysis(['metrivue.py'], pathex=[], binaries=[], datas=datas,
-             hiddenimports=[], hookspath=[], hooksconfig={}, runtime_hooks=[],
+             hiddenimports=timezone_packages, hookspath=[], hooksconfig={}, runtime_hooks=[],
              excludes=[], noarchive=False)
 pyz = PYZ(a.pure)
 
