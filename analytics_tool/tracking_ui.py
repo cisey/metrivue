@@ -5,17 +5,22 @@ import queue
 import sqlite3
 import threading
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, font
 import math
 
 from .config import OUT
-from . import diagnosis, diagnosis_ui, report_display as view
+from . import diagnosis, diagnosis_ui, history_signals, report_display as view
 from .layout import wrapped_label, notice_button, set_indeterminate
 from .tracking import History, settings, run_scan, baseline, comparable_changes, technical_points, demo, NOTICE
 from .technical import scoped
 from .overview_ui import REPORTS
 
 TECH_PREFIX = "Teknik bulgu sayısı · "
+SIGNAL_NOTICE = ("Geçmiş grafikleri içinden metrik seçin. Son değeri önceki dört eşit ve ardışık dönemin "
+                 "medyanıyla karşılaştırırız. MAD, medyandan mutlak uzaklıkların medyanıdır. Eşik medyanın "
+                 "%30’u, MAD’in üç katı ve 10 sayım veya 1 para birimi arasındaki en büyük değerdir. CSV "
+                 "kapsamını siz tanımlarsınız. Haftalık performans → Takibe kaydet ile yüklü ve doğrulanmış "
+                 "oturum, tıklama ve gelir çiftlerini ekleyebilirsiniz.")
 
 
 class TrackingTab(ttk.Frame):
@@ -53,6 +58,9 @@ class TrackingTab(ttk.Frame):
         self.settings_visible = tk.BooleanVar(value=False)
         ttk.Checkbutton(options, text="Takip ayarları", variable=self.settings_visible,
                         command=self.toggle_settings).pack(side="left")
+        method = notice_button(options, SIGNAL_NOTICE, tr=app.tr)
+        method.configure(text="Sapma yöntemi")
+        method.pack(side="right")
         wrapped_label(self, textvariable=self.status).pack(fill="x")
         wrapped_label(self, textvariable=self.alert, style="Alert.TLabel").pack(fill="x")
         self.progress = ttk.Progressbar(self, mode="determinate", value=0)
@@ -85,7 +93,9 @@ class TrackingTab(ttk.Frame):
         self.combo = ttk.Combobox(selectors, textvariable=self.series_var, state="readonly")
         self.combo.pack(fill="x", expand=True)
         self.combo.bind("<<ComboboxSelected>>", self.select_series)
-        graph_body = ttk.Frame(graph)
+        self.signal_text = tk.StringVar(self)
+        self.signal_label = wrapped_label(graph, textvariable=self.signal_text)
+        self.graph_body = graph_body = ttk.Frame(graph)
         graph_body.pack(fill="both", expand=True)
         self.chart = tk.Canvas(graph_body, background="#fff", width=300, height=110, highlightthickness=0)
         self.chart.pack(side="left", fill="both", expand=True, padx=(0, 6))
@@ -113,7 +123,7 @@ class TrackingTab(ttk.Frame):
                         source = source[:-len(" · TEMSİLİ")] + " · SAMPLE"
                     elif source == "GSC API · web · final · sayfa":
                         source = "GSC API · web · final · page"
-                    unit = "clicks" if unit == "tıklama" else unit
+                    unit = {"tıklama": "clicks", "oturum": "sessions"}.get(unit, unit)
                 label = f"{source} · {url} ({unit})"
             while label in labels:
                 label += " ·"
@@ -129,6 +139,7 @@ class TrackingTab(ttk.Frame):
         self.status.relocalize(language)
         self.alert.relocalize(language)
         self.set_series_labels(key)
+        self.show_signal()
         for item, row in zip(self.change_table.get_children(), self._change_rows):
             self.change_table.item(item, values=self.display_change(row))
         # Keep the existing selected point, chart and all selection IDs intact.
@@ -194,6 +205,7 @@ class TrackingTab(ttk.Frame):
         self._change_rows = []
         self.graph_points = []
         self.combo.config(values=[])
+        self.show_signal()
         self.compare_button.configure(state="disabled")
         self.series_var.set("")
         self.change_table.delete(*self.change_table.get_children())
@@ -387,6 +399,8 @@ class TrackingTab(ttk.Frame):
             self.change_table.insert("", "end", values=self.display_change(item))
         for (source, url, unit), points in metrics.items():
             key = f"{source} · {url} ({unit})"
+            while key in self.series:
+                key += " ·"
             self.series[key] = points
             self.series_labels[key] = ("metric", source, url, unit)
         self.set_series_labels(previous)
@@ -402,11 +416,14 @@ class TrackingTab(ttk.Frame):
         self.toggle_settings()
         rows = demo()
         metrics = {("GSC CSV · TEMSİLİ", rows[0]["url"], "tıklama"): [
-                    ("2026-11-01", "2026-11-07", Decimal(1200), "TEMSİLİ"),
-                    ("2026-11-08", "2026-11-14", Decimal(700), "TEMSİLİ")],
+                    ("2024-10-06", "2024-10-12", Decimal(1150), "2024-11-20T12:00:00+00:00"),
+                    ("2024-10-13", "2024-10-19", Decimal(1180), "2024-11-20T12:00:00+00:00"),
+                    ("2024-10-20", "2024-10-26", Decimal(1160), "2024-11-20T12:00:00+00:00"),
+                    ("2024-10-27", "2024-11-02", Decimal(1170), "2024-11-20T12:00:00+00:00"),
+                    ("2024-11-03", "2024-11-09", Decimal(700), "2024-11-20T12:00:00+00:00")],
                    ("AdSense · TEMSİLİ", "pilot.example", "USD"): [
-                    ("2026-11-01", "2026-11-07", Decimal(10), "TEMSİLİ"),
-                    ("2026-11-08", "2026-11-14", Decimal(6), "TEMSİLİ")]}
+                    ("2024-10-27", "2024-11-02", Decimal(10), "2024-11-20T12:00:00+00:00"),
+                    ("2024-11-03", "2024-11-09", Decimal(6), "2024-11-20T12:00:00+00:00")]}
         self.load_charts({rows[0]["url"]: rows}, metrics)
         self.status.set("TEMSİLİ · veri kaydedilmedi, ağ isteği yapılmadı.")
 
@@ -414,10 +431,38 @@ class TrackingTab(ttk.Frame):
         key = self.selected_series_key()
         self.compare_button.configure(state="normal" if key.startswith(TECH_PREFIX) else "disabled")
         self.graph_points = self.series.get(key, [])
+        self.show_signal()
         self.point_table.delete(*self.point_table.get_children())
         for point in self.graph_points:
             self.point_table.insert("", "end", values=self.display_point(point))
         self.draw()
+
+    def show_signal(self):
+        key = self.selected_series_key()
+        if not key or self.series_labels[key][0] != "metric":
+            self.signal_text.set("")
+            self.signal_label.pack_forget()
+            return
+        tr = self.app.tr
+        _, source, _, unit = self.series_labels[key]
+        if self.sample and source == "AdSense · TEMSİLİ":
+            source = "AdSense"
+        result = history_signals.evaluate(source, unit, self.graph_points)
+        title = tr("TEMSİLİ") + " · " if self.sample else ""
+        title += tr("Yerel sapma") + " · " + tr(result.state)
+        if result.center is not None:
+            change = (result.current - result.center) * 100 / result.center
+            title += f"  {change:+.1f}%   ·   {result.start} → {result.end}   ·   "
+            title += f"{result.current} {tr(unit) if unit in ('oturum', 'tıklama') else unit}"
+            title += f"\n{result.first} → {result.last}   ·   " + tr("4 dönem medyanı") + f" {result.center}"
+            title += f"   ·   MAD {result.mad}   ·   " + tr("Mutlak eşik") + f" {result.threshold}"
+            floor = 1 if source == "AdSense" else 10
+            title += "\n" + tr("Eşik bu üç değerin en büyüğüdür") + f" · {tr('Medyanın %30’u')} · 3 × MAD · {floor}"
+            title += "   ·   " + tr("Sinyal nedeni açıklamaz.")
+        self.signal_text.set(title)
+        self.signal_label.configure(style="Alert.TLabel" if result.state in ("Düşüş sinyali", "Artış sinyali") else "TLabel")
+        if not self.signal_label.winfo_manager():
+            self.signal_label.pack(fill="x", before=self.graph_body, pady=(0, 4))
 
     def compare(self):
         tr = self.app.tr
@@ -466,7 +511,10 @@ class TrackingTab(ttk.Frame):
                                 anchor="nw", width=max(1, width-16), font=("Segoe UI", 8),
                                 fill=p["muted"], tags=("chart-caption",))
         caption_bottom = c.bbox(caption)[3]
-        left, right = 68, max(70, width - 24)
+        date_font = font.Font(c, family="Segoe UI", size=8)
+        label_width = date_font.measure("0000-00-00") + 8
+        left, right = 68, max(70, width - max(24, label_width // 2))
+        all_dates_fit = (right - left) / len(points) >= label_width
         top = max(26, caption_bottom + 12)
         bottom = max(top + 1, height - 38)
         for i in range(3):
@@ -481,5 +529,6 @@ class TrackingTab(ttk.Frame):
                 c.create_oval(x-4, y-4, x+4, y+4, fill=p["accent"], outline="", tags=("chart-point",))
             else:
                 c.create_text(x, bottom-6, text="?", fill=p["warn"], tags=("chart-point",))
-            if i in (0, len(points)-1) or len(points) <= 5:
-                c.create_text(x, bottom+12, text=start[:10], font=("Segoe UI", 8), fill=p["text"])
+            if i in (0, len(points)-1) or (len(points) <= 5 and all_dates_fit):
+                c.create_text(x, bottom+12, text=start[:10], font=date_font,
+                              fill=p["text"], tags=("chart-date",))

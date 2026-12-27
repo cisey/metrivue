@@ -32,8 +32,13 @@ def identity(profile):
 
 def metric_identity(profile, source, legacy=False):
     scope = profile.get("_legacy_scope", [profile["sc"], profile["ad_account"], profile["ad_domain"]]) if legacy else [profile["sc"], profile["ad_account"], profile["ad_domain"]]
-    keys = scope[:1] if source.startswith(("GSC CSV", "GSC API")) else scope[1:]
-    return hashlib.sha256(json.dumps([identity(profile), *keys, "gsc" if source.startswith(("GSC CSV", "GSC API")) else "ads"], ensure_ascii=False).encode()).hexdigest()
+    if source.startswith("GA4"):
+        keys, provider = [profile.get("ga", "")], "ga4"
+    elif source.startswith("GSC"):
+        keys, provider = scope[:1], "gsc"
+    else:
+        keys, provider = scope[1:], "ads"
+    return hashlib.sha256(json.dumps([identity(profile), *keys, provider], ensure_ascii=False).encode()).hexdigest()
 
 
 def baseline(rows, new):
@@ -236,10 +241,21 @@ class History:
     def series(self, profile):
         with self.db() as con:
             self.migrate_legacy_metrics(profile, con)
-            rows = con.execute("SELECT source,url,start,end,unit,value,imported FROM metrics WHERE profile IN (?,?) ORDER BY start,end", (metric_identity(profile, "GSC CSV"), metric_identity(profile, "AdSense")))
+            keys = tuple(metric_identity(profile, provider) for provider in ("GA4", "GSC", "AdSense"))
+            rows = con.execute("SELECT profile,source,url,start,end,unit,value,imported FROM metrics "
+                               "WHERE profile IN (?,?,?) ORDER BY start,end", keys)
             out = {}
-            for source, url, start, end, unit, value, imported in rows:
-                out.setdefault((source, url, unit), []).append((start, end, Decimal(value), imported))
+            for key, source, url, start, end, unit, value, imported in rows:
+                expected = keys[0] if source.startswith("GA4") else keys[1] if source.startswith("GSC") else keys[2]
+                if key != expected:
+                    continue
+                try:
+                    number = Decimal(value)
+                    if not number.is_finite():
+                        number = None
+                except (ArithmeticError, ValueError):
+                    number = None
+                out.setdefault((source, url, unit), []).append((start, end, number, imported))
             return out
 
     def alert_rules(self, profile):

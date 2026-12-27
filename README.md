@@ -200,6 +200,21 @@ python metrivue.py --adsense-demo
 
 ### Takip ve Geçmiş
 
+**Yerel sapma** için Geçmiş grafikleri’nde bir metrik seçin. Çevrimdışı örnek için
+**Temsili örnek** ardından GSC CSV serisini seçin. **Haftalık performans → Takibe kaydet**
+yalnız açık normal rapordaki doğrulanmış GA4 oturum, GSC mülk tıklama ve AdSense
+gelir çiftlerini yerel geçmişe ekler. Aynı dönem güncellenir. Ek istek yapılmaz.
+Profil, kaynak, saat dilimi, CSV filtresi, URL ve para birimi ayrımları korunur.
+CSV kapsamını kullanıcı bildirir. Kalite kanıtı saklanmamış GSC API sayfa serileri
+grafikte kalır, sapma hesabına girmez.
+
+Son kayıt önceki dört ardışık, eşit uzunlukta tam hafta dönemiyle karşılaştırılır.
+Kayıt anında dönem sonu en az dört gün önce olmalıdır (AdSense için üç gün).
+En az üç pozitif referans ve en az 20 sayım veya 5 para birimi medyan gerekir.
+Mutlak fark, medyanın %30’u, medyandan mutlak sapmaların medyanının (MAD) üç katı
+ve 10 sayım veya 1 para birimi arasındaki en büyük değere ulaşırsa sinyal görünür.
+Bu yerel kural nedeni veya istatistiksel anlamlılığı kanıtlamaz.
+
 **Akıllı teşhis ve düzeltme takibi**
 
 1. **Site Denetimi → Çoklu URL** içinde denetlenmiş tek satırı seçip **Akıllı teşhis**’i açın. HTTP 404/410 ve 5xx, robots meta ve X-Robots-Tag, boş başlık ve canonical sayısı için kanıtı, olası açıklamayı ve ilk kontrolü inceleyin.
@@ -521,6 +536,10 @@ python metrivue.py --adsense-demo
 3. In **Monitor → History charts → Diagnose and compare**, choose two UTC scans for the same profile and exact URL. One scan gives an initial observation. A redirect, incomplete HTML or a failed scan cannot establish a fix. **Compare scans** jumps to raw evidence. Save local Markdown if needed.
 
 Diagnosis makes no extra requests. “No longer observed” applies only to the selected check. Verify canonical targets, Google indexing and any traffic or earnings effects separately.
+
+**Monitor → History charts** shows local deviations for the selected metric. Try Sample data and choose GSC CSV. **Weekly performance → Save to Monitor** saves verified GA4 sessions, GSC property clicks and AdSense earnings from the loaded regular comparison only. No extra requests. Page-level API history without quality evidence stays chart-only. CSV filters are user-declared.
+
+The last saved value needs four preceding consecutive periods of equal whole weeks. Allow four days before recording (three for AdSense). At least three prior values must be positive, with a median of at least 20 counts or 5 currency units. The absolute change must reach the largest of 30% of the median, three median absolute deviations and 10 counts or one currency unit. The rule cannot establish a cause or statistical significance.
 
 **Monitor → Scan now** records local observations. Add same-host URLs or transfer selected multi-URL entries. Enable an interval plan (default 24 hours) only while the app is running; request budget and delay are adjustable. Plans for multiple sites run sequentially; missed runs are not accumulated. Stop disables future runs; Cancel requests current-scan cancellation. Monitoring is page-level, not full link crawling. HTTP/static HTML changes are observations, not proof of a fix. Recent 200 changes and charts are local; no OS background service or email.
 
