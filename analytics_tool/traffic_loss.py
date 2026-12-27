@@ -113,7 +113,8 @@ def load_comparison(previous_path, current_path, property_name, dates):
         property_contains(property_name, "https://" + domain + "/")
     else:
         property_contains(property_name, property_name)
-    return compare_pages(read_pages(previous_path, property_name), read_pages(current_path, property_name))
+    return PageComparison.from_pages(read_pages(previous_path, property_name),
+                                     read_pages(current_path, property_name), "csv", property_name, dates)
 
 
 def sc_envelope_clear(response):
@@ -149,6 +150,14 @@ class PageComparison(list):
     """Existing rows plus strict provenance; the legacy display still uses rows."""
     diagnosis_scope = None
 
+    @classmethod
+    def from_pages(cls, previous, current, source, prop, dates):
+        # Retain membership before the outer join folds missing rows and blank clicks into None.
+        rows = cls(compare_pages(previous, current))
+        rows.page_scope = (source, prop, tuple(dates))
+        rows.period_urls = (frozenset(previous), frozenset(current))
+        return rows
+
 
 def google_comparison(client, prop, dates, today=None):
     """Fetch at most two exact-property, final web page reports."""
@@ -183,7 +192,7 @@ def google_comparison(client, prop, dates, today=None):
         return pages
     previous = fetch(p0, p1, "Önceki dönem")
     current = fetch(c0, c1, "Bu dönem")
-    rows = PageComparison(compare_pages(previous, current))
+    rows = PageComparison.from_pages(previous, current, "google", prop, dates)
     if all(verified):
         rows.diagnosis_scope = (prop, tuple(dates))
     return rows, GOOGLE_NOTICE + " " + " · ".join(notes)

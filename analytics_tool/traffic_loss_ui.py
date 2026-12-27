@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 from .config import OUT
+from .content_groups_ui import GroupWindow
 from . import report_display as view
 from .layout import wrapped_label, result_split, set_indeterminate
 from .index_inspection_ui import open_inspection
@@ -54,6 +55,12 @@ class TrafficLossTab(ttk.Frame):
                                      command=self.switch_source)
             button.pack(side="left", padx=(0, 14))
             self.source_buttons.append(button)
+        self.groups_window = None
+        self.groups_current = False
+        self.groups_button = ttk.Button(source_bar, text="İçerik grupları", command=self.open_groups, state="disabled")
+        self.groups_button.pack(side="left", padx=4)
+        for var in (*self.paths, *self.dates, self.property, self.confirmed, self.source):
+            var.trace_add("write", self.invalidate_groups)
         self.form_visible = tk.BooleanVar(value=True)
         ttk.Checkbutton(source_bar, text="Karşılaştırma ayarları", variable=self.form_visible,
                         command=self.toggle_form).pack(side="right")
@@ -162,7 +169,24 @@ class TrafficLossTab(ttk.Frame):
             self.example_button.config(state="disabled" if self.profile_name else "normal")
             self.status.set("İki CSV seçip tarih ve filtreleri onaylayın.")
 
+    def invalidate_groups(self, *_):
+        self.groups_current = False
+        self.groups_button.configure(state="disabled")
+        if self.groups_window and self.groups_window.winfo_exists():
+            self.groups_window.destroy()
+        self.groups_window = None
+
+    def open_groups(self):
+        if not self.groups_current or self.busy or not self.app:
+            return
+        if not self.groups_window or not self.groups_window.winfo_exists():
+            self.groups_window = GroupWindow(self)
+        self.groups_window.deiconify()
+        self.groups_window.lift()
+        self.groups_window.rules.focus_set()
+
     def clear_results(self):
+        self.invalidate_groups()
         self.tree.delete(*self.tree.get_children())
         self.first = None
         self.loaded_scope = None
@@ -302,7 +326,7 @@ class TrafficLossTab(ttk.Frame):
             self.show_selected_detail()
         else:
             self.set_detail("Karşılaştırılabilir negatif tıklama farkı bulunmadı.")
-        self.update_query_action()
+        self.update_query_action(loaded=True)
 
     def compare_google(self):
         profile = self.app.active_profile() if self.app else None
@@ -372,7 +396,12 @@ class TrafficLossTab(ttk.Frame):
             "Bu URL için yerel teknik tarama kaydı yok. Hızlı URL kontrolü ile denetleyebilirsiniz."
         )
 
-    def update_query_action(self, event=None):
+    def update_query_action(self, event=None, *, loaded=False):
+        if loaded:
+            # Form inputs may have changed while a Google worker was running.
+            current = (self.property.get().strip(), tuple(d.get().strip() for d in self.dates))
+            self.groups_current = self.loaded_scope == current and self.loaded_source == self.source.get()
+        self.groups_button.configure(state="normal" if self.app and self.groups_current and not self.busy else "disabled")
         enabled = self.app and self.tree.selection() and self.loaded_scope and not self.busy and (
             self.sample or self.loaded_source == "google")
         self.query_button.config(state="normal" if enabled else "disabled")

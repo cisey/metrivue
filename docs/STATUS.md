@@ -1,5 +1,11 @@
 # Durum / Status
 
+## 2026-12-27 — İçerik grubu kayıpları · pilot adayı
+
+Taban `96ff6bc3b17e454a8ad05b1542a1626584fa56ce`. Trafik kaybında yüklü Search Console sayfa tıklamaları aynı mülk ve eşit dönemlerde yol kurallarına göre bölünür. Her tam URL tek gruba girer. Brüt kayıp, artış ve net değişim yalnız iki ölçümlü URL’lerde toplanır. Boş hücre, eksik satır ve sıfır ayrıdır. API sınırında veya doğrulanamayan API kapsamında katkı gösterilmez. Kurallar geçicidir. Ek istek, yeni izin, rapor veya AI dosyası değişikliği yoktur.
+
+Çevrimdışı Windows doğrulaması, 11 yeni test dahil 343 keşif testinde 342 başarı ve tabanla aynı 1 sembolik bağlantı atlaması, ayrıca SiteHealth 17/17. Gerçek `metrivue.pyw` girişinde sentetik örnek, CSV ve sahte API yanıtlarıyla 840×650 ve 1334×678, TR/EN, açık/koyu ve artırılmış Tk yazı ölçeği sınandı. Altı demo, yardım ve sürüm çıktısı tabanla aynı. Canlı Google hesabı, gerçek yayıncı verisi, EXE ve kullanıcı kabulü kapsam dışı.
+
 ## 2026-12-27 — Akıllı teşhis ve düzeltme takibi · pilot adayı
 
 Taban `47f7cceb89bfd59bdfd80b7839e008304d213010`. Çoklu URL ve Takip aynı yerel kuralları kullanır. Doğrudan HTTP hatası, noindex/none, boş başlık ve canonical sayısı için gözlem, olasılık, ilk kontrol ve yeniden doğrulama ayrılır. Takip listesine ekleme yalnız taslağı değiştirir. Aynı profil ve tam URL’deki UTC kayıtlarıyla karşılaştırma ve yerel Markdown mevcut geçmişi kullanır. Eksik kanıt düzelme sayılmaz. Google raporları ve AI analiz dosyası değişmedi.

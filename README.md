@@ -376,6 +376,18 @@ yerel `ciktilar/traffic_pilot.sqlite3` dosyasında tutulur. Gerçek önceki
 kayıt yoksa bu açıkça belirtilir. CSV'nin filtre ve tarih bilgileri
 kullanıcı beyanıdır; bu metadata CSV'den doğrulanmaz.
 
+Karşılaştırmadan sonra **İçerik grupları**’nı açın. Her satıra `Rehber = /rehber`
+gibi bir kural yazıp **Hesapla**’yı seçin. Yol ve alt yollar büyük/küçük harfe
+duyarlıdır. Aynı grup adını tekrarlayabilirsiniz. Sorgu parametreleri kurala
+girmez, her tam URL bir kez sayılır. **Çakışan** ve **Atanmamış** ayrı kalır.
+Grubu seçerek URL’leri ve iki dönemin tıklamalarını inceleyin.
+
+Kayıp payı, iki dönemde de ölçülen URL’lerin brüt tıklama kaybındaki paydır.
+Artışlar net değişime girer. Boş ve eksik değerler hesap dışı kalır, ölçülen
+sıfır sayılır. CSV kırpılması bilinemez. API sınırına ulaşılırsa veya API
+kapsamı doğrulanamazsa yalnız URL sayıları verilir. Gruplama ek istek yapmaz.
+Kurallar yalnız açık karşılaştırmada tutulur ve AI dosyasına girmez.
+
 **Temsili örnek** düğmesi dış ağa bağlanmadan örneği gösterir.
 Komut satırından aynı hesaplama ve temsili teknik yanıt:
 
@@ -459,6 +471,10 @@ Manage sites stores confirmed mappings in local `site_profiles.json`. Switching 
 **Traffic → Page performance:** choose a mapped profile, connect and set the period. GA4 exact pageLocation/views, GSC web page statistics and AdSense PAGE_URL earnings are separate sources. Up to 5,000 rows per source; missing rows are not zero. Exact URLs, including `?m=1`, remain distinct. Site-filtered PAGE_URL data is queried only inside the supported recent window (29 UTC days as a safety margin), ending at least three UTC days earlier. If unsupported, empty or limited, earnings remain unknown; skipped sources are labelled not queried, currency comes from the response. Other successful sources remain available. Local technical evidence has its own scan date.
 
 **Traffic → Traffic loss:** explicitly fetch two equal complete GSC periods, default 28 + 28 days with a four-day lag, web/final data and up to 5,000 rows per period. Or import two nonoverlapping equal-length page CSVs offline, specifying the property and matching filters; CSV metadata is user-declared. Compare to prioritize known loss. Missing URLs are not zero. A manually triggered quick check inspects HTTP, robots meta/header and canonical for the selected URL; observations stay in local `ciktilar/traffic_pilot.sqlite3`. No history is invented.
+
+After comparing, open **Content groups**. Enter one rule per line such as `Guide = /guide` and select **Calculate**. Paths include child paths and are case-sensitive. Repeat a name to combine paths. Rules ignore query parameters, but each exact URL counts once. **Overlapping** and **Unassigned** have separate rows. Select a group to see its URLs.
+
+Loss share uses gross clicks lost across loaded pairs. Gains count toward the net change. Measured zeros count, blanks and missing rows stay out. CSV truncation is unknown. Capped or unverified API results show URL counts only. Grouping makes no requests. Rules stay in the current comparison and are excluded from the AI brief.
 
 The selected Google row can open **Search queries**, up to two explicit requests using the same loaded property, URL and periods. Top/anonymous/missing rows are not page totals; real CSV input cannot generate query data. **Google index status** makes one manual URL Inspection request with the existing read-only scope and an approved property. Google's recorded crawl, canonical and indexing state are separate from live technical checks; not a live indexing test, submission or causal proof.
 
