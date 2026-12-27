@@ -138,3 +138,21 @@ The active pilot includes packages 1–9 (weekly summaries and local notes; tech
 ### English · research backlog (not implemented)
 
 The eight proposed items are: (1) query-mix-adjusted CTR decomposition, (2) CSV missing-as-zero sensitivity, (3) URL privacy checks, (4) intended noindex checks, (5) same-page fragment links, (6) internal-link removal simulation, (7) Google Search versus Discover, and (8) AdSense ad requests versus match rate. The first six are designed to use already-loaded evidence; the last two require supported official quotas and explicit user-initiated requests. The first release gate remains the existing pilot packages, real account/Windows acceptance, independent review, and packaging. Each new feature is a separate candidate, not a shipped claim; no paid services, automatic external requests, invented measurements, or disclosure of sensitive data.
+
+## 28 Aralık 2026 · Ubersuggest SEO becerilerinden ilham (onaylı yol haritası)
+
+**Kaynak:** [Ubersuggest SEO skills](https://github.com/ubersuggest/seo-skills) (Apache-2.0). Açık kaynak beceri tarifleri ile sağlayıcının canlı veri hizmeti farklıdır: dokuz beceriden sekizi Ubersuggest MCP'sine bağlıdır. Metrivue bu hizmete, ücretli API'ye veya yeni hesap erişimine bağımlı olmayacak; yalnız yöntemleri inceleyip mevcut yerel kanıt ve isteğe bağlı resmi Google verileriyle özgün çözüm geliştirecektir. MCP/skill kurulumu veya üçüncü taraf veri gönderimi bu aşamada yoktur.
+
+Bu üç kalem Aşama 4 ve mevcut araştırma listesiyle ilişkili tamamlayıcı özelliklerdir; yinelenen uygulamalar yerine ortak veri ve önceliklendirme motoru kullanılır. Mevcut iki pilot paketi, gerçek kabul ve yayın kapıları değişmez.
+
+| Sıra | Geliştirme | Kabul ölçütü |
+| --- | --- | --- |
+| 1 | **Sıradaki en önemli SEO işi** | Yüklenmiş teknik/GSC/GA4 kanıtından dikkate değer tek sonraki işi seç; gerekçe, etkilenen URL, kanıt, güven düzeyi ve doğrulama adımı açık olsun. Yetersiz veri varsa önceliği belirleyemediğini bildir; otomatik site değişikliği, nedensellik ve tahmini gelir iddiası yok. |
+| 2 | **İçerik fırsatları** | Mevcut GSC sorgu/sayfa çiftleriyle yüksek gösterim-düşük CTR fırsatları, mevcut içerik kümelerindeki boşluk adayları ve eğilimler. Pozisyon/sorgu karışımı ve eksik/kırpılmış verileri ayır; yeni harici arama hacmi veya rakip verisi uydurma; gerçek dış rakip kıyasını bu ücretsiz yerel kapsama dahil etme. |
+| 3 | **Öncelikli teknik denetim ve eylem planı** | Mevcut SiteHealth/bulk tarama bulgularını etki ve doğrulama güvenine göre topla; tekrarlı nedenleri grupla, her kaleme düzeltme, yeniden kontrol ve mevcut takip akışına geçiş öner. Kullanıcı işaretlemeden veya izin vermeden değişiklik yapma; düşük kanıtı kritik kesin sorun diye sunma. |
+
+Bütün paketler bağımsız test, TR/EN ve ortak tasarım denetimi, yerel gizlilik, eksik veri/gerçek sıfır ayrımı ve ayrı pilot incelemesi gerektirir.
+
+### English · complementary SEO workflows (approved backlog, not implemented)
+
+Inspired by Ubersuggest's public Apache-2.0 skill descriptions, plan (1) one evidence-backed next SEO action, (2) content opportunities using loaded GSC impressions, CTR and content-group evidence, and (3) prioritized technical findings with concrete remediation and re-check steps. Reuse the existing analysis engines; do not duplicate previous roadmap items or invent query volume, competitor or revenue measurements. No Ubersuggest MCP, paid service, automatic data transmission or site changes. The current pilot sequence and release gates remain unchanged.
