@@ -1,5 +1,11 @@
 # Durum / Status
 
+## 2026-12-28 — URL taşıma denetimi · pilot adayı
+
+Taban `fb31bd8085e23b13835447df6761c17348e11dfb`. Çoklu URL’de yerel CSV planı ayrı incelenir. Tekrar, çakışma, ortak hedef, zincir ve döngüler satır numaralarıyla gösterilir. Eski adresin istek zinciri ile hedefin bağımsız kaydı kendi UTC zamanlarında değerlendirilir. Eksik ya da bozuk kayıt doğrulama sayılmaz. Sorgu değerleri gizlenir. Harita kaydedilmez, yeni istek veya AI çıktısı oluşturulmaz.
+
+Windows’ta 15 yeni çevrimdışı test dahil 358 keşif testinde 357 başarı ve tabanla aynı sembolik bağlantı atlaması, ayrıca SiteHealth 17/17. Gerçek `metrivue.pyw` girişinde temsili CSV ve yerel yanıtlarla TR/EN, açık/koyu, 840×650, 1334×678 ve klavye geçişleri sınandı. Bu denetimler canlı siteyi, gerçek Google hesabını, EXE yayınını veya fiziksel kullanıcı kabulünü kapsamaz.
+
 ## 2026-12-27 — İçerik grubu kayıpları · pilot adayı
 
 Taban `96ff6bc3b17e454a8ad05b1542a1626584fa56ce`. Trafik kaybında yüklü Search Console sayfa tıklamaları aynı mülk ve eşit dönemlerde yol kurallarına göre bölünür. Her tam URL tek gruba girer. Brüt kayıp, artış ve net değişim yalnız iki ölçümlü URL’lerde toplanır. Boş hücre, eksik satır ve sıfır ayrıdır. API sınırında veya doğrulanamayan API kapsamında katkı gösterilmez. Kurallar geçicidir. Ek istek, yeni izin, rapor veya AI dosyası değişikliği yoktur.

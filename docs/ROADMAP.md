@@ -61,6 +61,10 @@ Benzer araçlardan ilham: Supermetrics (veri birleştirme), Screaming Frog (tara
 Databox (performans takibi), sitespeed.io (performans geçmişi). Herhangi bir üçüncü
 taraf proje kodu bu ilk sürüme eklenmemiştir.
 
+## Pilot adayı · 2026-12-28
+
+- **URL taşıma denetimi** yerel CSV planındaki tekrar, çakışma, zincir ve döngüleri, açık Çoklu URL taramalarının HTTP, canonical ve robots kanıtından ayrı gösterir. Bağımsız inceleme ve pilot dalına alma onayı bekleniyor.
+
 ## Pilot adayı · 2026-12-27
 
 - **İçerik grubu kayıpları** için yerel pilot. Yüklenmiş Search Console sayfa çiftleri yol kurallarına göre bölünür. İlk kullanıcı kontrolü, brüt kayıp payını ve net değişimi seçili grubun URL’lerinden doğrulamaktır.
