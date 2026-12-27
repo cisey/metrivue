@@ -135,7 +135,7 @@ class BriefTests(unittest.TestCase):
             self.assertEqual(a.read_text(encoding="utf8"),text)
 
 class BriefUiTests(unittest.TestCase):
-    def test_actual_button_layout_and_offline_export(self):
+    def test_actual_button_layout_and_preview_exact_save_cancel(self):
         try:app=tk.Tk()
         except tk.TclError as exc:self.skipTest(str(exc))
         self.addCleanup(app.destroy)
@@ -145,7 +145,7 @@ class BriefUiTests(unittest.TestCase):
             app.ui_preferences={"theme":"light","language":"tr"};app.palette=PALETTES["light"]
             app.tr=lambda text:translate(text,app.ui_preferences["language"]);app.tracking_tab=MagicMock();app.tracking_tab.database.return_value=history
             app.overview_tab=OverviewTab(app,app,lambda:None)
-            with patch("analytics_tool.weekly_report.REPORTS",reports),patch("analytics_tool.overview_ui.REPORTS",reports),patch("analytics_tool.weekly_ui.messagebox.askyesno",return_value=True) as ask,patch("analytics_tool.weekly_ui.messagebox.showinfo") as info:
+            with patch("analytics_tool.weekly_report.REPORTS",reports),patch("analytics_tool.overview_ui.REPORTS",reports):
                 sample=WeeklyWindow(app,sample=True)
                 for width,height in ((840,650),(1334,678)):
                     sample.geometry(f"{width}x{height}+0+0")
@@ -154,11 +154,52 @@ class BriefUiTests(unittest.TestCase):
                         for button in (sample.ai_brief_button,sample.export_button):
                             self.assertTrue(button.winfo_ismapped());self.assertGreaterEqual(button.winfo_width(),button.winfo_reqwidth());self.assertLessEqual(button.winfo_rootx()-sample.winfo_rootx()+button.winfo_width(),sample.winfo_width())
                         self.assertEqual(sample.ai_brief_button.cget("text"),label)
-                sample.ai_brief_button.invoke();ask.assert_called_once();info.assert_called_once();app.client.assert_not_called();app.tracking_tab.database.assert_not_called()
-                saved=list(reports.iterdir());self.assertEqual(len(saved),1);self.assertTrue(saved[0].name.startswith("TEMSILI_"));self.assertIn("# SAMPLE / AI analysis brief",saved[0].read_text(encoding="utf8"))
-                real=WeeklyWindow(app);real.export_ai_brief();self.assertEqual(ask.call_count,1)
-                real.last_results=real_results(real.dates_text());real.last_dates=real.dates_text();real.export_ai_brief();self.assertEqual(ask.call_count,2)
-                real.last_dates=DATES;real.export_ai_brief();self.assertEqual(ask.call_count,2);self.assertEqual(len(list(reports.iterdir())),2)
+                app.ui_preferences.update(theme="light",language="en");apply_palette(sample,"light");localize(sample,"en")
+                with patch("analytics_tool.ai_brief.build",wraps=ai_brief.build) as build:
+                    sample.ai_brief_button.invoke()
+                    preview=sample.ai_brief_preview
+                    self.assertEqual(build.call_count,1)
+                    self.assertTrue(preview.winfo_exists())
+                    self.assertEqual(preview.redact_var.get(),"money")
+                    self.assertIn("[redacted]",preview.preview_text)
+                    self.assertNotIn("9 USD",preview.preview_text)
+                    self.assertEqual(preview.displayed_text(),preview.preview_text)
+                    self.assertEqual(list(reports.iterdir()) if reports.exists() else [],[])
+                    preview.redact_var.set("amounts");preview.relative_var.set(True);preview.refresh_preview()
+                    self.assertEqual(build.call_count,2)
+                    self.assertNotIn("2024-03-",preview.preview_text)
+                    self.assertIn("D+0",preview.preview_text)
+                    self.assertEqual(preview.displayed_text(),preview.preview_text)
+                    expected=preview.preview_text
+                    preview.save_button.invoke()
+                    self.assertEqual(build.call_count,2)
+                    saved=list(reports.iterdir());self.assertEqual(len(saved),1)
+                    self.assertTrue(saved[0].name.startswith("TEMSILI_"))
+                    self.assertEqual(saved[0].read_bytes(),expected.encode("utf8"))
+                    self.assertIn("# SAMPLE / AI analysis brief",expected)
+                app.client.assert_not_called();app.tracking_tab.database.assert_not_called()
+                sample.ai_brief_button.invoke()
+                second=sample.ai_brief_preview
+                before={p.name for p in reports.iterdir()}
+                second.cancel_button.invoke()
+                self.assertEqual({p.name for p in reports.iterdir()},before)
+                self.assertFalse(second.winfo_exists())
+                real=WeeklyWindow(app);real.export_ai_brief()
+                self.assertFalse(hasattr(real,"ai_brief_preview") and real.ai_brief_preview.winfo_exists())
+                self.assertEqual(real.status.get(),"Load the two periods first.")
+                real.last_results=real_results(real.dates_text());real.last_dates=real.dates_text()
+                real_preview=real.export_ai_brief()
+                before={p.name for p in reports.iterdir()}
+                real.update()
+                real_preview.update()
+                real_preview.focus_force()
+                real_preview.update()
+                real_preview.event_generate("<Escape>")
+                app.update()
+                self.assertFalse(real_preview.winfo_exists())
+                self.assertEqual({p.name for p in reports.iterdir()},before)
+                real.last_dates=DATES;self.assertIsNone(real.export_ai_brief())
+                self.assertEqual({p.name for p in reports.iterdir()},before)
                 app.client.assert_not_called();self.assertEqual(app.client.mock_calls,[])
                 real.destroy();sample.destroy()
 
