@@ -1,0 +1,37 @@
+name: Pilot candidate checks
+
+on:
+  push:
+    branches: ['codex/pilot-*']
+  pull_request:
+    branches: [pilot-onceligi]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pilot-candidate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-tests:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository || !startsWith(github.head_ref, 'codex/pilot-')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: 'x64'
+      - name: Install existing test dependencies
+        run: python -m pip install -r requirements.txt
+      - name: SiteHealth tests
+        run: python -B -X utf8 -m unittest test_sitehealth -v
+      - name: Full offline test suite
+        run: python -B -X utf8 -m unittest discover -s tests -v
+      - name: Existing layout checks
+        run: python -B -X utf8 -c "from analytics_tool.app import App; from metrivue import check_overview_layout, check_pilot_layout; app=App(); check_overview_layout(app); check_pilot_layout(app); app.destroy()"
