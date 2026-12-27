@@ -9,12 +9,10 @@ from tkinter import ttk, messagebox
 import math
 
 from .config import OUT
-from . import report_display as view
-from .appearance import localize
+from . import diagnosis, diagnosis_ui, report_display as view
 from .layout import wrapped_label, notice_button, set_indeterminate
 from .tracking import History, settings, run_scan, baseline, comparable_changes, technical_points, demo, NOTICE
 from .technical import scoped
-from .technical_diff import timeline, report, save_report
 from .overview_ui import REPORTS
 
 TECH_PREFIX = "Teknik bulgu sayısı · "
@@ -81,7 +79,7 @@ class TrackingTab(ttk.Frame):
         panel.add(log, text="Son değişimler")
         selectors = ttk.Frame(graph)
         selectors.pack(fill="x", pady=4)
-        self.compare_button = ttk.Button(selectors, text="Teknik karşılaştırma", state="disabled",
+        self.compare_button = ttk.Button(selectors, text="Teşhis ve karşılaştırma", state="disabled",
                                          command=self.compare)
         self.compare_button.pack(side="right", padx=(6, 0))
         self.combo = ttk.Combobox(selectors, textvariable=self.series_var, state="readonly")
@@ -228,18 +226,29 @@ class TrackingTab(ttk.Frame):
         return settings(profile, self.urls.get("1.0", "end").splitlines(), int(self.hours.get()),
                         int(self.budget.get()), float(self.delay.get()))
 
-    def add_selected(self):
+    def add_selected(self, url=None):
+        """Stage exact URLs in the editor only. A scan or schedule is a separate action."""
         profile = self.app.active_profile()
         tab = self.app.technical_tab
         if not profile or tab.sample or not self.available():
-            return
-        urls = self.urls.get("1.0", "end").splitlines()
-        for item in tab.tree.selection():
-            url = tab.tree.item(item, "values")[0]
-            if scoped(profile["url"], url) == url:
-                urls.append(url)
-        self.urls.delete("1.0", "end")
-        self.urls.insert("1.0", "\n".join(dict.fromkeys(url for url in urls if url.strip())))
+            return False
+        candidates = [url] if url is not None else [tab.tree.item(i, "values")[0] for i in tab.tree.selection()]
+        valid = [item for item in dict.fromkeys(candidates) if item and scoped(profile["url"], item) == item]
+        if self.sample and valid:
+            # Never show a real draft alongside sample charts. Preserve the editor and the saved plan.
+            try:
+                self.refresh(profile)
+                self.plan_status(profile)
+            except (OSError, ValueError, sqlite3.Error):
+                self.status.set("Yerel geçmiş açılamadı.")
+                return False
+        draft = self.urls.get("1.0", "end-1c")
+        present = {line.strip() for line in draft.splitlines()}
+        additions = [item for item in valid if item not in present]
+        if additions:
+            prefix = "\n" if draft and not draft.endswith("\n") else ""
+            self.urls.insert("end", prefix + "\n".join(additions))
+        return bool(valid)
 
     def enable(self):
         profile = self.app.active_profile()
@@ -350,13 +359,16 @@ class TrackingTab(ttk.Frame):
             self.status.set("Metrikler kaydedilemedi: " + type(exc).__name__)
 
     def refresh(self, profile):
-        self.sample = False
         db = self.database()
         rows = db.observations(profile)
+        metrics = db.series(profile)
         groups = {}
         for row in rows:
             groups.setdefault(row["url"], []).append(row)
-        self.load_charts(groups, db.series(profile))
+        if self.sample and self.comparison and self.comparison.winfo_exists():
+            self.comparison.destroy()
+        self.sample = False
+        self.load_charts(groups, metrics)
 
     def load_charts(self, groups, metrics):
         previous = self.selected_series_key()
@@ -383,6 +395,8 @@ class TrackingTab(ttk.Frame):
     def example(self):
         if not self.available():
             return
+        if self.comparison and self.comparison.winfo_exists():
+            self.comparison.destroy()
         self.sample = True
         self.settings_visible.set(False)
         self.toggle_settings()
@@ -411,10 +425,12 @@ class TrackingTab(ttk.Frame):
         if not key.startswith(TECH_PREFIX):
             return
         url = key[len(TECH_PREFIX):]
-        title = tr("Teknik karşılaştırma")
+        title = tr(diagnosis.TITLE)
         sample = self.sample
         if sample:
             rows = demo()
+            for row in rows[:2]:
+                row.update(chain=[(row["url"], 200)], html_complete=True, x_robots=[])
             rows[0].update(title="", canonical=[], robots=[], h1=["Rehber"])
             rows[1].update(title="Pilot", canonical=[], robots=["robots: noindex"], h1=["Pilot"])
         else:
@@ -426,69 +442,9 @@ class TrackingTab(ttk.Frame):
             except (OSError, ValueError, sqlite3.Error):
                 messagebox.showerror(title, tr("Yerel geçmiş açılamadı"), parent=self)
                 return
-        scans = timeline(rows, url)
-        times = list(scans)
-        if len(times) < 2:
-            messagebox.showinfo(title, tr("İki farklı geçerli tarama zamanı gerekli."), parent=self)
-            return
         if self.comparison and self.comparison.winfo_exists():
             self.comparison.destroy()
-        self.comparison = window = tk.Toplevel(self)
-        window.title(title)
-        window.transient(self.winfo_toplevel())
-        window.geometry(f"{min(840, self.winfo_screenwidth()-40)}x{min(640, self.winfo_screenheight()-100)}")
-        frame = ttk.Frame(window, padding=10)
-        frame.pack(fill="both", expand=True)
-        controls = ttk.Frame(frame)
-        controls.pack(fill="x")
-        controls.columnconfigure(1, weight=1)
-        before, after = [ttk.Combobox(controls, state="readonly", width=25) for _ in range(2)]
-        for row, (label, combo) in enumerate((("Önce", before), ("Sonra", after))):
-            ttk.Label(controls, text=label).grid(row=row, column=0, sticky="w", padx=(0, 8), pady=2)
-            combo.grid(row=row, column=1, sticky="ew", pady=2)
-        before.configure(values=times[:-1])
-        before.current(len(times)-2)
-        palette = self.app.palette
-        body = tk.Text(frame, wrap="word", background=palette["surface"], foreground=palette["text"],
-                       selectbackground=palette["selected"], selectforeground=palette["selected_text"],
-                       padx=10, pady=8, relief="flat")
-
-        def render(event=None):
-            later = times[before.current()+1:]
-            after.configure(values=later)
-            if after.get() not in later:
-                after.current(len(later)-1)
-            text = report(scans[before.get()], scans[after.get()], tr, sample)
-            body.configure(state="normal")
-            body.delete("1.0", "end")
-            body.insert("1.0", text)
-            body.configure(state="disabled")
-
-        def save():
-            try:
-                path = save_report(REPORTS, body.get("1.0", "end-1c"), sample)
-            except OSError as exc:
-                messagebox.showerror(tr("Rapor kaydedilemedi"), str(exc), parent=window)
-                return
-            self.app.overview_tab.refresh_library()
-            messagebox.showinfo(title, str(path), parent=window)
-
-        actions = ttk.Frame(frame)
-        actions.pack(side="bottom", fill="x")
-        ttk.Button(actions, text="Kapat", command=window.destroy).pack(side="right")
-        ttk.Button(actions, text="Yerel Markdown kaydet", command=save).pack(side="left")
-        scroll = ttk.Scrollbar(frame, command=body.yview)
-        scroll.pack(side="right", fill="y", pady=8)
-        body.configure(yscrollcommand=scroll.set)
-        body.pack(fill="both", expand=True, pady=8)
-        for combo in (before, after):
-            combo.bind("<<ComboboxSelected>>", render)
-        def relocalize(language):
-            window.title(tr("Teknik karşılaştırma"))
-            render()
-
-        window._mv_relocalize = relocalize
-        localize(window, self.app.ui_preferences["language"])
+        self.comparison = diagnosis_ui.show(self, url, rows, sample, REPORTS)
 
     def draw(self):
         c = self.chart

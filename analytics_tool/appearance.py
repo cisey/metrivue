@@ -981,3 +981,65 @@ EN.update({
     "Önizleme yalnız yerelde kaydedilir; hiçbir yapay zekâ API'sine veri gönderilmez. Gizleme tam anonimlik garantisi değildir; kalan toplamlar hassas olabilir. Kaydetmeden önce tam metni inceleyin.": "The preview is saved locally only; nothing is sent to any AI API. Redaction is not a guarantee of anonymity; remaining aggregates may be sensitive. Review the exact text before saving.",
     "Yerel analiz dosyası önizlemesi": "Local analysis brief preview",
 })
+
+EN.update({
+    "Akıllı teşhis ve düzeltme takibi": "Smart diagnosis and fix tracking",
+    "Teşhis ve karşılaştırma": "Diagnose and compare",
+    "Seçili URL’de HTTP 404/410 ve 5xx, robots, title ve canonical sayısı incelenir. Statik HTML ve HTTP, Google’ın dizin kararını veya trafik ve gelir değişiminin nedenini göstermez.":
+        "Checks for this URL cover HTTP 404/410 and 5xx, robots, title and canonical count. Static HTML and HTTP cannot establish Google's indexing decision or the cause of a traffic or earnings change.",
+    "Değişiklikten sonra Takip’te aynı tam URL’yi Şimdi tara ile kontrol edin. Teşhis ve karşılaştırma ekranında iki UTC kaydını seçin.":
+        "After your change, use Scan now in Monitor for the same exact URL. Select both UTC scans in Diagnose and compare.",
+    "Akıllı teşhis": "Smart diagnosis",
+    "Takip listesine ekle": "Add to monitor list",
+    "Takip listesi değişmedi. Profili ve takip durumunu kontrol edin.": "Monitor list unchanged. Check the profile and monitor status.",
+    "Bu kayıt Takip geçmişine otomatik eklenmez. Profildeki URL listesini gözden geçirin. Değişiklikten önce ve sonra Şimdi tara ile kayıt alın.":
+        "This scan is not stored in Monitor history automatically. Review the URL list in your profile. Use Scan now before and after the change.",
+    "Henüz denetlenmedi.": "Not checked yet.",
+    "İkinci tarama kaydı yok": "No second scan recorded",
+    "Canonical hedefi ayrıca doğrulanmalı.": "Verify the canonical target separately.",
+    "Geçerli ve benzersiz tarama zamanı bulunamadı.": "No valid, unique scan time was found.",
+    "Geçersiz veya çakışan zamanlar dışarıda bırakıldı.": "Invalid or duplicate scan times were excluded.",
+    "HTTP erişimi": "HTTP access",
+    "Robots yönergesi": "Robots directive",
+    "Canonical sayısı": "Canonical count",
+    "Yönlendirme veya doğrulanamayan istek zinciri": "Redirect or unverified request chain",
+    "Alan kaydı eksik": "Field evidence missing",
+    "noindex/none sinyali yok": "noindex/none absent",
+    "Yönerge belirsiz": "Ambiguous directive",
+    "title dolu": "non-empty title",
+    "title eksik veya boş": "empty or missing title",
+    "boş href": "empty href",
+    "İlk gözlem": "First observation",
+    "Önceki durum bilinmiyor": "Previous state unknown",
+    "Sürüyor": "Still present",
+    "Olasılık": "Possible explanation",
+    "Önce kontrol edin": "Check first",
+    "Yeniden doğrulama": "How to recheck",
+    "Kanıt yetersiz": "Insufficient evidence",
+    "İstek zincirini ve HTML kapsamını kontrol edin.": "Check the request chain and HTML coverage.",
+    "Bu bulguların giderildiği doğrulanamadı.": "The evidence cannot establish that these issues were fixed.",
+    "Bu taramada incelenen dört kontrolde bulgu yok.": "No findings in these four checks on this scan.",
+    "Sayfa kaldırılmış veya sunucu isteği karşılayamamış olabilir.":
+        "The page may have been removed or the server may have failed to serve the request.",
+    "404/410 için yayın durumunu ve adresi, 5xx için sunucu kayıtlarını kontrol edin.":
+        "For 404/410, check publication status and the URL. For 5xx, check server logs.",
+    "Sayfa yayında kalacaksa aynı URL’de doğrudan HTTP 200 ve tam HTML arayın.":
+        "If the page should remain live, look for a direct HTTP 200 and complete HTML at the same URL.",
+    "Bu kural ilgili tarayıcının sayfayı dizine eklemesini engelleyebilir.":
+        "This directive may prevent the target crawler from indexing the page.",
+    "Hedef tarayıcıyı ve yayın amacını kontrol edin. Meta için şablona, X-Robots-Tag için sunucuya bakın.":
+        "Check the target crawler and publishing intent. Inspect the template for meta tags and the server for X-Robots-Tag.",
+    "Dizine eklenmesi isteniyorsa hem meta hem HTTP başlığında noindex/none sinyalini yeniden kontrol edin.":
+        "If indexing is intended, recheck both the meta tags and HTTP header for noindex/none.",
+    "Şablon boş bir başlık üretiyor veya başlığı yalnız JavaScript ekliyor olabilir.":
+        "The template may emit an empty title, or JavaScript may be adding the title later.",
+    "Yayınlanan HTML’deki title alanını ve sayfanın başlık ayarını kontrol edin.":
+        "Check the title element in the published HTML and the page title setting.",
+    "Tam HTML’de boş olmayan bir title arayın.": "Look for a non-empty title in the complete HTML.",
+    "Şablon ve SEO eklentisi canonical etiketini atlıyor veya ikisi de ekliyor olabilir.":
+        "The template and SEO plugin may be omitting or duplicating the canonical tag.",
+    "Tercih edilen URL’yi belirleyin ve şablon ile eklenti çıktısını karşılaştırın.":
+        "Identify the preferred URL and compare the template and plugin output.",
+    "Tek dolu canonical beklenir. Hedefin doğru olduğunu ayrıca kontrol edin.":
+        "Look for one non-empty canonical. Check the intended target separately.",
+})

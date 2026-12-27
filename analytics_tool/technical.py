@@ -36,6 +36,39 @@ NOTICE = ("Yalnız seçili host; dış bağlantılar ve JavaScript taranmaz. rob
           "İstek sınırı, ağ hatası veya robots engeli kırık bağlantı anlamına gelmez.")
 
 
+# Google distinguishes bare noindex/none from the value of max-image-preview.
+# A header may additionally prefix a rule with a crawler token. Do not treat
+# arbitrary parameter values or malformed words as evidence of index blocking.
+_ROBOTS_PARAMETER = frozenset(("max-image-preview", "max-snippet", "max-video-preview", "unavailable_after"))
+_ROBOTS_WORD = re.compile(r"\b(?:noindex|none)\b", re.I | re.ASCII)
+_ROBOTS_BLOCK = re.compile(r"^(noindex|none)(?=$|\s)", re.I | re.ASCII)
+
+
+def robots_directives(value, *, header=False):
+    """Return observed bare blocking tokens and whether related text is ambiguous."""
+    tokens, ambiguous = set(), False
+    for part in value.split(","):
+        part = part.strip()
+        name, sep, rest = part.partition(":")
+        name = name.strip().lower()
+        if header and sep and name not in _ROBOTS_PARAMETER and re.fullmatch(r"[a-z][a-z0-9_-]*", name):
+            part = rest.strip()
+            name, sep, rest = part.partition(":")
+            name = name.strip().lower()
+        if sep and name in _ROBOTS_PARAMETER:
+            if name == "max-image-preview" and rest.strip().lower() in ("none", "standard", "large"):
+                continue
+            if _ROBOTS_WORD.search(rest):
+                ambiguous = True
+            continue
+        match = _ROBOTS_BLOCK.match(part)
+        if match:
+            tokens.add(match[1].lower())
+        elif _ROBOTS_WORD.search(part):
+            ambiguous = True
+    return tuple(sorted(tokens)), ambiguous
+
+
 def scoped(base, candidate):
     try:
         candidate = urldefrag(candidate)[0]
@@ -561,7 +594,7 @@ class Crawl:
         x_robots = tuple(_header_values(headers, "X-Robots-Tag"))
         if status is not None and 200 <= status < 300 and not error:
             evidence["x_robots"] = x_robots
-        if any(re.search(r"\b(?:noindex|none)\b", val, re.I) for val in x_robots):
+        if any(robots_directives(val, header=True)[0] for val in x_robots):
             add(2, "X-Robots-Tag noindex sinyali (aracı kapsamı kontrol edilmeli)")
         content_type = headers.get("Content-Type", "").lower()
         if status == 200 and not error and ("html" in content_type or not content_type and b"<html" in body[:1024].lower()):
@@ -675,7 +708,7 @@ class Crawl:
                     open_graph_core_checked=True,
                     **lang_evidence,
                 )
-            if any(re.search(r"\b(?:noindex|none)\b", val, re.I) for val in signals["robots"]):
+            if any(robots_directives(val.partition(":")[2])[0] for val in signals["robots"]):
                 add(3, "Meta noindex sinyali")
             if not page.title.strip():
                 add(2, "Title eksik")

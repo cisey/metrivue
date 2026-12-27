@@ -61,6 +61,10 @@ Benzer araçlardan ilham: Supermetrics (veri birleştirme), Screaming Frog (tara
 Databox (performans takibi), sitespeed.io (performans geçmişi). Herhangi bir üçüncü
 taraf proje kodu bu ilk sürüme eklenmemiştir.
 
+## Pilot adayı · 2026-12-27
+
+- Çoklu URL’de seçilen teknik kayıttan yerel teşhis ve Takip taslağına geçiş. Aynı profil ve tam URL’de iki UTC gözlemiyle dört kontrol yeniden değerlendirilir. Sonraki adım, bu akışın gerçek yayında kullanıcı onayıyla sınanmasıdır.
+
 ## Pilot dalı ilerleme özeti (2026-12-26)
 
 Doğrulanan kaynak tabanı: `a582220d6d4d32d018dfdc40966f3c6bdb2db5c0` (PR #25 birleştirmesi). Aşağıdaki paketlerin kaynak pilotuna birleştirilmesi, fiziksel kullanıcı veya gerçek Google kabulü ya da güncel EXE yayını anlamına gelmez.
@@ -107,5 +111,7 @@ Doğrulanan kaynak tabanı: `a582220d6d4d32d018dfdc40966f3c6bdb2db5c0` (PR #25 b
 
 
 ## Roadmap summary (English)
+
+The pilot candidate adds local diagnosis for four static checks and follow-up using existing Monitor history. A user-approved live-site walkthrough remains open.
 
 The active pilot includes packages 1–9 (weekly summaries and local notes; technical scan comparison; local threshold alerts; bulk SEO; URL import/pause/resume; KPI goals/date markers; HTML language/viewport evidence; safe weekly CSV/Markdown; Windows regressions), the desktop theme and English preview (PRs #16/#18/#20/#21), local earnings attribution (#23), search clicks decomposition (#24), dated before/after comparison (#25), plus the local scope/quality/consistency panel (weekly and detailed loaded contexts) and the scrollable local AI-brief preview with default-safe revenue redaction, all-amount redaction and relative dates. The preview writes the exact bytes shown, performs no provider or AI API call, and is local-only; redaction is not an anonymity guarantee and remaining aggregates may still be sensitive. The scope panel uses only already-loaded provenance, keeps missing metadata unknown and true zero distinct from no rows, and never sums unlike sources. These are source features in the working branch, not proof of current public binaries or live-account acceptance. No extra automatic Google calls or paid service; source identities, missing values and sample/real separation remain strict. Technical and statistical observations do not establish causation. The next release gate is the [real acceptance checklist](PILOT.md), official Google panel reconciliation, fresh Windows package verification and explicit owner approval before main or publication. PSI/CrUX and other prospective ideas above are proposals, not shipped claims. Rust is out of current scope.

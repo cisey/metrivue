@@ -1,5 +1,11 @@
 # Durum / Status
 
+## 2026-12-27 — Akıllı teşhis ve düzeltme takibi · pilot adayı
+
+Taban `47f7cceb89bfd59bdfd80b7839e008304d213010`. Çoklu URL ve Takip aynı yerel kuralları kullanır. Doğrudan HTTP hatası, noindex/none, boş başlık ve canonical sayısı için gözlem, olasılık, ilk kontrol ve yeniden doğrulama ayrılır. Takip listesine ekleme yalnız taslağı değiştirir. Aynı profil ve tam URL’deki UTC kayıtlarıyla karşılaştırma ve yerel Markdown mevcut geçmişi kullanır. Eksik kanıt düzelme sayılmaz. Google raporları ve AI analiz dosyası değişmedi.
+
+Windows’ta sentetik, çevrimdışı denetimlerde keşif paketi 330 başarılı ve 1 sembolik bağlantı atlaması (331 test), SiteHealth 17/17 ve yeni teşhis testleri 10/10. Gerçek `metrivue.pyw` girişinde 840×650 ve 1334×678 boyutları, TR/EN ve açık/koyu tema sınandı. Altı CLI demosu, yardım ve sürüm çıktısı tabanla aynı. Canlı site, Google hesabı, EXE yayını ve fiziksel kullanıcı kabulü bu doğrulamaya dahil değildir.
+
 ## 2026-12-27 — Bağımsız güvenlik / doğruluk kontrolü (pilot adayı)
 
 OpenCode / Evren DeepSeek V4.1 Flash yerel kapsam-önizleme paketi: `787d2d173eb6ed49f69f9602bb594f66f028912d`. Ayrı denetim dalında yeniden çalıştırılan tam set: 316 başarılı, 1 Windows symlink atlaması; SiteHealth 17/17. Ardından doğrulanan ve giderilen sorunlar:

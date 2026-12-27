@@ -200,9 +200,13 @@ python metrivue.py --adsense-demo
 
 ### Takip ve Geçmiş
 
-**Geçmiş grafikleri** içinde teknik URL serisini seçin. **Teknik karşılaştırma**
-ile aynı profil ve tam URL için iki UTC taramasını karşılaştırıp yerel Markdown
-kaydedebilirsiniz. Eski kayıtta bulunmayan değerler bilinmiyor olarak gösterilir.
+**Akıllı teşhis ve düzeltme takibi**
+
+1. **Site Denetimi → Çoklu URL** içinde denetlenmiş tek satırı seçip **Akıllı teşhis**’i açın. HTTP 404/410 ve 5xx, robots meta ve X-Robots-Tag, boş başlık ve canonical sayısı için kanıtı, olası açıklamayı ve ilk kontrolü inceleyin.
+2. Seçili profilde **Takip listesine ekle** yalnızca adresi taslağa ekler. Listeyi kontrol edip değişiklikten önce ve sonra **Şimdi tara** ile kayıt alın.
+3. **Takip → Geçmiş grafikleri → Teşhis ve karşılaştırma** içinde aynı profil ve tam URL’nin iki UTC kaydını seçin. Tek kayıt ilk gözlemdir. Yönlendirme, eksik HTML veya başarısız tarama düzelme kanıtı sayılmaz. **Teknik karşılaştırma** ham alanlara götürür. İsterseniz raporu yerel Markdown olarak kaydedin.
+
+Teşhis ek istek yapmaz. “Artık gözlenmedi” yalnız seçili kontroldeki değişimi anlatır. Canonical hedefinin doğruluğu, Google dizin kararı ve trafik veya gelir etkisi ayrıca doğrulanmalıdır.
 
 Site profili seçip **Takip** sekmesine geçin. Aynı hostta takip
 etmek istediğiniz tam URL'leri yazın veya Site Denetimi → Çoklu URL'deki seçili
@@ -479,7 +483,15 @@ python metrivue.py --adsense-demo
 
 ### Monitor and history
 
-**History charts → Compare scans** compares two UTC observations of the same profile and exact URL, with local Markdown output; unknown historical fields stay unknown. **Monitor → Scan now** records local observations. Add same-host URLs or transfer selected multi-URL entries. Enable an interval plan (default 24 hours) only while the app is running; request budget and delay are adjustable. Plans for multiple sites run sequentially; missed runs are not accumulated. Stop disables future runs; Cancel requests current-scan cancellation. Monitoring is page-level, not full link crawling. HTTP/static HTML changes are observations, not proof of a fix. Recent 200 changes and charts are local; no OS background service or email.
+**Smart diagnosis and fix tracking**
+
+1. In **Site audit → Multiple URLs**, select one audited row and open **Smart diagnosis**. Review evidence, possible explanations and first checks for HTTP 404/410 or 5xx, robots meta and X-Robots-Tag, empty titles and canonical counts.
+2. For a selected profile, **Add to monitor list** only stages the URL. Review the list and use **Scan now** before and after making a change.
+3. In **Monitor → History charts → Diagnose and compare**, choose two UTC scans for the same profile and exact URL. One scan gives an initial observation. A redirect, incomplete HTML or a failed scan cannot establish a fix. **Compare scans** jumps to raw evidence. Save local Markdown if needed.
+
+Diagnosis makes no extra requests. “No longer observed” applies only to the selected check. Verify canonical targets, Google indexing and any traffic or earnings effects separately.
+
+**Monitor → Scan now** records local observations. Add same-host URLs or transfer selected multi-URL entries. Enable an interval plan (default 24 hours) only while the app is running; request budget and delay are adjustable. Plans for multiple sites run sequentially; missed runs are not accumulated. Stop disables future runs; Cancel requests current-scan cancellation. Monitoring is page-level, not full link crawling. HTTP/static HTML changes are observations, not proof of a fix. Recent 200 changes and charts are local; no OS background service or email.
 
 After real GSC CSV and AdSense data have been loaded, save metric periods with a consistent user-declared filter name. Exact-URL clicks and site earnings by currency remain separate; rerunning a period updates its last known value. Missing technical values stay unknown. SQLite history is `ciktilar/tracking.sqlite3`. [Synthetic monitor sample](examples/takip_TEMSILI.txt) does not write history or make requests.
 
