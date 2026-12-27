@@ -8,7 +8,7 @@ def timeline(rows, url):
     """Exclude invalid and ambiguous instants instead of guessing scan order."""
     scans = {}
     for row in rows:
-        if row.get("url") != url:
+        if not isinstance(row, dict) or row.get("url") != url or not isinstance(row.get("scanned"), str):
             continue
         try:
             instant = datetime.fromisoformat(row["scanned"].replace("Z", "+00:00"))
@@ -77,7 +77,7 @@ def evidence(row):
     valid_status = _is_valid_int(status)
     chain = row.get("chain")
     final = row.get("final_url")
-    if (chain and valid_status and not row.get("error")
+    if (isinstance(chain, (list, tuple)) and chain and valid_status and not row.get("error")
             and isinstance(chain[-1], (list, tuple)) and len(chain[-1]) == 2
             and chain[-1][1] == status):
         final = chain[-1][0]

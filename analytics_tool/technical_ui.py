@@ -4,7 +4,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from . import bulk_seo, language_audit, url_list
+from . import bulk_seo, diagnosis_ui, language_audit, url_list
 from .appearance import apply_palette, localize
 from . import report_display as view
 from .layout import wrapped_label, notice_button, result_split
@@ -403,6 +403,7 @@ class TechnicalTab(ttk.Frame):
         self.results = {}
         self.sitemap_evidence = None
         self.bulk_window = None
+        self.diagnosis_window = None
         self.import_window = None
         self._job_label = ""
         self._worker = None
@@ -427,6 +428,8 @@ class TechnicalTab(ttk.Frame):
         self.discover_button.pack(side="left", padx=4)
         self.example_button = ttk.Button(actions, text="Temsili örnek", command=self.example)
         self.example_button.pack(side="left")
+        self.diagnose_button = ttk.Button(actions, text="Akıllı teşhis", command=self.diagnose, state="disabled")
+        self.diagnose_button.pack(side="left", padx=5)
         actions = ttk.Frame(self)
         actions.pack(fill="x", pady=4)
         self.all_button = ttk.Button(actions, text="Tümünü seç", command=lambda: self.tree.selection_set(self.tree.get_children()))
@@ -485,6 +488,8 @@ class TechnicalTab(ttk.Frame):
             self.show_detail()
 
     def reset(self, profile=None, keep_dialog=False):
+        self.close_diagnosis()
+        self.diagnose_button.configure(state="disabled")
         if self.bulk_window and self.bulk_window.winfo_exists():
             self.bulk_window.destroy()
         self.bulk_window = None
@@ -634,11 +639,49 @@ class TechnicalTab(ttk.Frame):
 
     def show_detail(self, event=None):
         selected = self.tree.selection()
-        if selected:
-            row = self.results.get(self.tree.item(selected[0], "values")[0])
-            self.write_detail(detail(row, self.app.tr) if row else "Henüz denetlenmedi.")
-        else:
-            self.write_detail("")
+        url = self.tree.item(selected[0], "values")[0] if selected else None
+        row = self.results.get(url)
+        available = len(selected) == 1 and row and not self.scan_button.instate(["disabled"])
+        self.diagnose_button.configure(state="normal" if available else "disabled")
+        text = self.app.tr("Henüz denetlenmedi.") if selected else ""
+        self.write_detail(detail(row, self.app.tr) if row else text)
+
+    def close_diagnosis(self):
+        if self.diagnosis_window and self.diagnosis_window.winfo_exists():
+            self.diagnosis_window.destroy()
+        self.diagnosis_window = None
+
+    def diagnose(self):
+        selected = self.tree.selection()
+        if len(selected) != 1 or self.scan_button.instate(["disabled"]):
+            return
+        url = self.tree.item(selected[0], "values")[0]
+        row = self.results.get(url)
+        if not row:
+            return
+        profile = self.app.active_profile() if not self.sample else None
+        can_add = profile and scoped(profile["url"], url) == url
+
+        def add_to_monitor():
+            # Use the URL displayed in this snapshot, even if the table selection has moved.
+            tab = self.app.tracking_tab
+            if self.app.active_profile() != profile or self.results.get(url) is not row:
+                self.close_diagnosis()
+                return
+            if not tab.add_selected(url):
+                messagebox.showinfo(self.app.tr("Akıllı teşhis"), self.app.tr("Takip listesi değişmedi. Profili ve takip durumunu kontrol edin."),
+                                    parent=self.diagnosis_window)
+                return
+            self.close_diagnosis()
+            self.app.open_section(tab)
+            tab.settings_visible.set(True)
+            tab.toggle_settings()
+            tab.urls.see("end")
+            tab.urls.focus_set()
+
+        self.close_diagnosis()
+        self.diagnosis_window = diagnosis_ui.show(self, url, [row], self.sample, REPORTS, audit=True,
+                                                   add_to_monitor=add_to_monitor if can_add else None)
 
     def options(self):
         budget, delay = int(self.budget.get()), float(self.delay.get())
@@ -648,6 +691,9 @@ class TechnicalTab(ttk.Frame):
 
     def busy(self, busy):
         self.app._set_busy(busy)
+        if busy:
+            self.close_diagnosis()
+            self.diagnose_button.configure(state="disabled")
         for control in (self.entry, self.budget_entry, self.delay_entry, self.discover_button,
                         self.example_button, self.scan_button, self.all_button, self.import_button,
                         self.bulk_button):
@@ -655,6 +701,7 @@ class TechnicalTab(ttk.Frame):
         self.cancel_button.config(state="normal" if busy else "disabled")
         self.pause_button.config(state="normal" if busy else "disabled")
         if not busy:
+            self.show_detail()
             self.pause.clear()
             self._refresh_pause_text()
 
