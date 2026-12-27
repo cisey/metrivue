@@ -68,6 +68,21 @@ class DiagnosisTests(unittest.TestCase):
             self.assertIn("Ambiguous directive", text)
             self.assertNotIn("No longer observed", text)
 
+    def test_preview_none_is_not_an_indexing_directive(self):
+        for directive in ("max-image-preview:none", "max-image-preview: none", "MAX-IMAGE-PREVIEW: NONE"):
+            for tags, headers in ((GOOD + f'<meta name="robots" content="{directive}">', None),
+                                  (GOOD, {"X-Robots-Tag": directive}),
+                                  (GOOD, {"X-Robots-Tag": "googlebot: " + directive})):
+                row = scan(2, tags, headers=headers)
+                self.assertIs(d.checks(row, EN)[d.ROBOTS].found, False)
+                self.assertFalse(any("noindex" in msg for _, msg in row["issues"]))
+                self.assertIn("No longer observed", summary(row, scan(1, GOOD + BLOCKED)))
+        for directive in ("max-image-preview: none, noindex", "googlebot: max-image-preview:none, none"):
+            row = scan(2, headers={"X-Robots-Tag": directive})
+            self.assertIs(d.checks(row, EN)[d.ROBOTS].found, True)
+        malformed = scan(2, GOOD + '<meta name="robots" content="max-image-preview: noindex">')
+        self.assertIsNone(d.checks(malformed, EN)[d.ROBOTS].found)
+
     def test_failed_partial_redirect_or_unverified_scan_cannot_clear_a_finding(self):
         old = scan(1, BLOCKED)
         new = scan(2)

@@ -1,8 +1,8 @@
 """Explain selected static observations without fetching, persisting or inferring causality."""
 from dataclasses import dataclass
-import re
 from typing import Optional
 
+from .technical import robots_directives
 from .technical_diff import timeline
 
 TITLE = "Akıllı teşhis ve düzeltme takibi"
@@ -12,7 +12,6 @@ START = ("Bu kayıt Takip geçmişine otomatik eklenmez. Profildeki URL listesin
          "Değişiklikten önce ve sonra Şimdi tara ile kayıt alın.")
 RECHECK = ("Değişiklikten sonra Takip’te aynı tam URL’yi Şimdi tara ile kontrol edin. "
            "Teşhis ve karşılaştırma ekranında iki UTC kaydını seçin.")
-DIRECTIVE = re.compile(r"(?:^|[,:\s])(noindex|none)(?=$|[,\s])", re.IGNORECASE | re.ASCII)
 
 
 @dataclass(frozen=True)
@@ -68,12 +67,11 @@ def _robots(meta, headers, tr):
     sources.extend(("X-Robots-Tag", value) for value in headers)
     tokens = {}
     for source, value in sources:
-        matched = False
-        for match in DIRECTIVE.finditer(value):
-            matched = True
-            tokens[f"{source} · {match[1].lower()}"] = None
-        if not matched and re.search(r"\b(?:noindex|none)\b", value, re.IGNORECASE):
+        found, ambiguous = robots_directives(value, header=source == "X-Robots-Tag")
+        if ambiguous:
             return Evidence(None, tr("Yönerge belirsiz"))
+        for token in found:
+            tokens[f"{source} · {token}"] = None
     if tokens:
         return Evidence(True, " + ".join(tokens))
     return Evidence(False, tr("noindex/none sinyali yok"))
