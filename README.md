@@ -348,6 +348,21 @@ Aynı profilin daha önce yüklenmiş gerçek Sayfa Analizi verisi varsa tam
 URL eşleşmesiyle tıklama ve tahmini gelir görünür, teknik öncelik eşitliğinde
 sıralamaya katılır. Eksik metrik bilinmiyor kalır.
 
+**Site Denetimi → Çoklu URL → URL taşıma** ile [temsili planı](examples/url_tasima_TEMSILI.csv)
+açabilir veya **CSV aç** ile kendi planınızı inceleyebilirsiniz. UTF-8 dosyada ilk satır
+`old_url,new_url` ya da `eski_url,yeni_url` olmalı. Virgül, noktalı virgül ve sekme
+desteklenir. Sınır 1 MiB ve 2.000 veri satırıdır. İki tam HTTP(S) adresi girin.
+Kimlik bilgisi ve `#` bölümü kabul edilmez. Sorgular ayrı tutulur, değerleri gizlenir.
+
+CSV tek başına da incelenir. Boş, geçersiz, yinelenen ve çakışan satırlar ile
+ortak hedefler, zincirler ve döngüler **planı** anlatır. Bir satırı seçerek
+ilgili satırları ve varsa açık Çoklu URL kayıtlarını görün. **Tutarlı** sonucu,
+eski URL’den beklenen adrese tek 301/308 adımı, son yanıtta ve hedefin ayrı
+kaydında 200, tam HTML, kendi adresine tek canonical ve her iki kayıtta da
+engelleyici robots sinyali görülmemesini gerektirir. Gözlemlerin zamanları
+ayrıdır. Sonuç Google’ın dizin kararını veya güncel erişimi doğrulamaz.
+Dosya değişmez, eşleme kaydedilmez, tarama veya API çağrısı başlatılmaz.
+
 Google hesabı olmadan **Temsili örnek** veya:
 
 ```sh
@@ -542,6 +557,10 @@ python metrivue.py --overview-demo
 ### Technical SEO
 
 **Site audit → Multi-URL** discovers sitemap entries declared by robots.txt or /sitemap.xml and child sitemaps, then scans selected URLs (Ctrl/Shift or select all). The start URL remains selectable. Results cover HTTP redirects/status, canonical, title/description/H1/noindex, and same-host links. HTTP 404/410 is broken; network errors, robots blocks and exhausted budget are unknown. Default 100 requests and 0.5s delay; robots and redirects count, cancellation waits for in-flight requests. No different-host crawling, JavaScript rendering or complete Google indexing audit; Python robots interpretation is approximate. Local bulk checks, list import, pause/resume and incomplete-scan reporting are documented in the [roadmap](docs/ROADMAP.md). Previously loaded matching page clicks/earnings may inform priority, without inventing missing values. Single-page checks preserve original CLI/JSON findings and text/clipboard support.
+
+**Site audit → Multi-URL → URL migration** checks an [example plan](examples/url_tasima_TEMSILI.csv) or a local UTF-8 CSV with `old_url,new_url` headers. Use commas, semicolons or tabs and absolute HTTP(S) URLs without userinfo or fragments. Files over 1 MiB or 2,000 data rows are rejected. Query strings are matched separately and their values are hidden.
+
+Select a row to inspect plan conflicts, shared targets, chains and loops separately from recorded HTTP hops. **Consistent** requires one 301/308 hop to the expected URL, a 200 response there and a separate direct 200 target record. Both need complete HTML, a single self-canonical and no observed blocking signal in meta or HTTP headers. Each observation has its own time. Coverage is limited to loaded Multi-URL records for the current host and port. No Google indexing conclusion, new requests, saved mappings or edits to the input file.
 
 ```sh
 python metrivue.py --seo-demo

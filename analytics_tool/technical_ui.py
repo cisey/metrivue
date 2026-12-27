@@ -10,6 +10,7 @@ from . import report_display as view
 from .layout import wrapped_label, notice_button, result_split
 from .overview_ui import REPORTS
 from .technical import Crawl, NOTICE, demo, detail, priority, scoped
+from .url_migration_ui import MigrationWindow, activate_button
 from .page_analysis import show_number
 from SiteHealth import validate_http_url
 
@@ -415,7 +416,12 @@ class TechnicalTab(ttk.Frame):
         bar.pack(fill="x", pady=6)
         ttk.Label(bar, text="Site URL").pack(side="left")
         self.entry = ttk.Entry(bar, textvariable=self.url, width=42)
+        self.migration_window = None
+        self.migration_button = ttk.Button(bar, text="URL taşıma", command=self.open_migration)
+        self.migration_button.pack(side="right", padx=(4, 0))
+        self.migration_button.bind("<Return>", activate_button)
         self.entry.pack(side="left", padx=4, fill="x", expand=True)
+        self.url.trace_add("write", self.close_migration)
         actions = ttk.Frame(self)
         actions.pack(fill="x", pady=(0, 4))
         ttk.Label(actions, text="İstek bütçesi").pack(side="left")
@@ -646,6 +652,21 @@ class TechnicalTab(ttk.Frame):
         text = self.app.tr("Henüz denetlenmedi.") if selected else ""
         self.write_detail(detail(row, self.app.tr) if row else text)
 
+    def open_migration(self):
+        if self.app.busy:
+            return
+        if not self.migration_window or not self.migration_window.winfo_exists():
+            self.migration_window = MigrationWindow(self)
+        self.migration_window.lift()
+        self.migration_window.open_button.focus_set()
+
+    def close_migration(self, *_):
+        if self.migration_window and self.migration_window.winfo_exists():
+            self.migration_window.checks = None
+            self.migration_window.queries.clear()
+            self.migration_window.destroy()
+        self.migration_window = None
+
     def close_diagnosis(self):
         if self.diagnosis_window and self.diagnosis_window.winfo_exists():
             self.diagnosis_window.destroy()
@@ -692,11 +713,12 @@ class TechnicalTab(ttk.Frame):
     def busy(self, busy):
         self.app._set_busy(busy)
         if busy:
+            self.close_migration()
             self.close_diagnosis()
             self.diagnose_button.configure(state="disabled")
         for control in (self.entry, self.budget_entry, self.delay_entry, self.discover_button,
                         self.example_button, self.scan_button, self.all_button, self.import_button,
-                        self.bulk_button):
+                        self.bulk_button, self.migration_button):
             control.config(state="disabled" if busy else "normal")
         self.cancel_button.config(state="normal" if busy else "disabled")
         self.pause_button.config(state="normal" if busy else "disabled")

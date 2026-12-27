@@ -1,0 +1,13 @@
+old_url,new_url
+https://pilot.example/eski,https://pilot.example/rehber
+https://pilot.example/rehber,https://pilot.example/yeni-rehber
+https://pilot.example/,https://pilot.example/rehber
+https://pilot.example/arsiv,https://pilot.example/dosya
+https://pilot.example/dosya,https://pilot.example/arsiv
+https://pilot.example/eski,https://pilot.example/rehber
+https://pilot.example/kategori,https://pilot.example/bir
+https://pilot.example/kategori,https://pilot.example/iki
+https://pilot.example/silinmis,
+,https://pilot.example/urun
+/yazilar,https://pilot.example/yazilar
+https://pilot.example/tasinacak,https://pilot.example/son

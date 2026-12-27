@@ -1093,3 +1093,86 @@ EN.update({
          "Loss share uses gross clicks lost across comparable pairs. "
          "With no gross loss the share is undefined. Rules are never written to disk."),
 })
+
+EN.update({
+    "Yerel denetim": "Local check",
+    "URL taşıma": "URL migration",
+    "URL taşıma denetimi": "URL migration check",
+    "CSV aç": "Open CSV",
+    "Tüm satırlar": "All rows",
+    "Kanıt eksik": "Evidence missing",
+    "Tutarlı": "Consistent",
+    "Boş satır": "Blank row",
+    "Sütun sayısı": "Column count",
+    "Eski URL geçersiz": "Invalid old URL",
+    "Yeni URL geçersiz": "Invalid new URL",
+    "Eski URL boş": "Missing old URL",
+    "Yeni URL boş": "Missing new URL",
+    "Tekrar": "Duplicate",
+    "Hedef çakışması": "Conflicting targets",
+    "Ortak hedef": "Shared target",
+    "Aynı adres": "Same URL",
+    "Planda döngü": "Planned loop",
+    "Planda zincir": "Planned chain",
+    "Değerlendirilmedi": "Not evaluated",
+    "Kayıt yok": "No record",
+    "Kısmi tarama": "Partial scan",
+    "Doğrulanamadı": "Unverified",
+    "Taramada döngü": "Observed loop",
+    "Gözlenen yanıt": "Observed response",
+    "Yönlendirme yok": "No redirect",
+    "Yanlış son URL": "Wrong final URL",
+    "Hedef 200 değil": "Target not 200",
+    "Çok adımlı": "Multiple hops",
+    "Kalıcı · hedef 200": "Permanent · 200",
+    "Geçici · hedef 200": "Temporary · 200",
+    "Eksik veya boş": "Missing or blank",
+    "Son URL ile aynı": "Matches final URL",
+    "Son URL’den farklı": "Differs from final URL",
+    "Adres çözülemedi": "Unresolved URL",
+    "İlk satırda old_url ve new_url başlıkları olmalı.": "Use old_url and new_url in the header row.",
+    "2.000 satır sınırı aşıldı. Dosya değerlendirilmedi.":
+        "More than 2,000 rows. The file was not evaluated.",
+    "CSV planı": "CSV plan",
+    "Eski URL’den geçiş": "From old URL",
+    "Eski URL": "Old URL",
+    "Yeni URL": "New URL",
+    "İlk satırı inceleyin. Tekrarı plandan çıkarın.": "Check the first occurrence and remove the duplicate.",
+    "İki tam HTTP(S) adresi girin. Kullanıcı bilgisi ve # bölümü kullanmayın.":
+        "Enter two absolute HTTP(S) URLs without credentials or # fragments.",
+    "Her eski adres için tek ve farklı bir hedef seçin.":
+        "Choose one distinct destination for each old URL.",
+    "Tarama döngüde durdu. Yönlendirme kurallarını iki uçta da kontrol edin.":
+        "The scan stopped in a loop. Check both redirect rules.",
+    "Kalıcı taşıma için eski adresi tek adımda beklenen 200 sayfasına yönlendirmeyi kontrol edin.":
+        "For a permanent move, check for a single redirect to the expected page returning HTTP 200.",
+    "Birden çok sayfanın aynı hedefte birleştirilmesi amaçlandı mı kontrol edin.":
+        "Check whether these pages were meant to be consolidated.",
+    "Hedefin kendi HTTP yanıtını, canonical adresini ve tarayıcıya özel robots kurallarını inceleyin.":
+        "Review the target response, canonical URL and crawler-specific robots directives.",
+    "Tek kalıcı adım ve iki ayrı 200 kaydı tutarlı. Bu gözlem Google’ın dizin kararını göstermez.":
+        "One permanent hop and two 200 records agree. This does not establish Google indexing.",
+    "Çoklu URL’de her iki adresin kayıtlarını ayrı ayrı kontrol edip CSV’yi yeniden açın.":
+        "Check both URLs separately in Multi-URL and reopen the CSV.",
+    "Tek hedef": "Single target",
+    "Yalnız CSV planı": "CSV plan only",
+    "Çoklu URL kayıtları": "Multi-URL records",
+    "Ağ isteği yok. Sorgular karşılaştırılır, değerleri gizlenir.":
+        "No requests. Queries are compared with their values hidden.",
+    "CSV seçin veya temsili örneği açın.": "Choose a CSV or open the sample.",
+    "CSV’de veri satırı yok.": "No data rows in this CSV.",
+    "{0} satır · İncele {1} · Kanıt eksik {2} · Tutarlı {3}":
+        "Rows {0} · Review {1} · Missing evidence {2} · Consistent {3}",
+    "Sinyal yok": "No signal",
+    "Son yanıtta canonical": "Final response canonical",
+    "UTF-8 CSV · En çok 1 MiB ve 2.000 veri satırı": "UTF-8 CSV · Up to 1 MiB and 2,000 data rows",
+    "Virgül, noktalı virgül veya sekme kullanın. Başlıklar eski_url ve yeni_url da olabilir.":
+        "Use commas, semicolons or tabs. The headers eski_url and yeni_url also work.",
+    "Yüklenmiş tarama yoksa yalnız eşlemeler incelenir. Kaynak dosya değiştirilmez.":
+        "With no loaded scan, only the plan is checked. The file is read-only.",
+    "Bu filtreye uyan satır yok.": "No rows match this filter.",
+    "Eski URL kaydı": "Old URL record",
+    "Hedefin ayrı kaydı": "Independent target record",
+    "Her kayıt kendi zamanına ve son yanıtına aittir. Robots sinyali tarayıcıya özel olabilir.":
+        "Each record reflects its own time and final response. Robots signals may be crawler-specific.",
+})

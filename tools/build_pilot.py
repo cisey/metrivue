@@ -17,7 +17,7 @@ FILES = (
 )
 MODULES = (
     "technical_diff.py", "diagnosis.py", "diagnosis_ui.py", "change_comparison.py",
-    "content_groups.py", "content_groups_ui.py",
+    "content_groups.py", "content_groups_ui.py", "url_migration.py", "url_migration_ui.py",
     "__init__.py", "alerts.py", "app.py", "appearance.py", "bulk_seo.py", "config.py", "cross_signals.py", "diagnostics.py", "exporters.py", "formatting.py", "goals.py", "google_api.py", "language_audit.py",
     "index_inspection.py", "index_inspection_ui.py", "integration.py", "layout.py", "local_transfer.py", "markers.py", "overview.py", "overview_display.py", "overview_ui.py", "page_analysis.py", "page_analysis_ui.py",
     "publisher.py", "publisher_ui.py", "report_display.py", "report_scope.py", "query_analysis.py", "query_analysis_ui.py", "site_profiles.py", "site_profiles_ui.py", "technical.py",
@@ -25,6 +25,7 @@ MODULES = (
     "technical_ui.py", "tracking.py", "tracking_ui.py", "traffic_loss.py", "traffic_loss_ui.py", "url_list.py",
 )
 EXAMPLES = (
+    "url_tasima_TEMSILI.csv",
     "adsense_merkezi_TEMSILI.txt", "genel_bakis_TEMSILI.html", "genel_bakis_TEMSILI.md",
     "sayfa_analizi_TEMSILI.txt", "takip_TEMSILI.txt", "teknik_seo_TEMSILI.txt",
     "trafik_onceki_TEMSILI.csv", "trafik_sonraki_TEMSILI.csv", "trafik_sonuc_TEMSILI.txt",
