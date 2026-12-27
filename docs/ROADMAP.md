@@ -63,6 +63,8 @@ taraf proje kodu bu ilk sürüme eklenmemiştir.
 
 ## Pilot adayı · 2026-12-27
 
+- **İçerik grubu kayıpları** için yerel pilot. Yüklenmiş Search Console sayfa çiftleri yol kurallarına göre bölünür. İlk kullanıcı kontrolü, brüt kayıp payını ve net değişimi seçili grubun URL’lerinden doğrulamaktır.
+
 - Çoklu URL’de seçilen teknik kayıttan yerel teşhis ve Takip taslağına geçiş. Aynı profil ve tam URL’de iki UTC gözlemiyle dört kontrol yeniden değerlendirilir. Sonraki adım, bu akışın gerçek yayında kullanıcı onayıyla sınanmasıdır.
 
 ## Pilot dalı ilerleme özeti (2026-12-26)

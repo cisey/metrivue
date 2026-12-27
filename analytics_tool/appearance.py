@@ -1043,3 +1043,53 @@ EN.update({
     "Tek dolu canonical beklenir. Hedefin doğru olduğunu ayrıca kontrol edin.":
         "Look for one non-empty canonical. Check the intended target separately.",
 })
+
+EN.update({
+    "İçerik grupları": "Content groups", "İçerik grubu kayıpları": "Content group losses",
+    "Kural bilgisi": "Rule guide", "Hesapla": "Calculate", "CSV · örnek dönemler": "CSV · sample periods",
+    "Her satır bir kural · Grup adı = /yol · Örnek: Rehber = /rehber":
+        "One rule per line · Group name = /path · Example: Guide = /guide",
+    "Rehber = /rehber\nTest = /testler": "Guide = /rehber\nTest = /testler",
+    "Çift / URL": "Pairs / URLs", "Kayıp": "Loss", "Artış": "Gain", "Net": "Net",
+    "Kayıp payı": "Loss share", "Atanmamış": "Unassigned", "Çakışan": "Overlapping",
+    "Satır yok": "No row", "Boş hücre": "Blank cell",
+    "Bu kurala uyan URL yok.": "No URLs match this rule.",
+    "API · web · final · istenen dönemler (PT)": "API · web · final · requested periods (PT)",
+    "CSV · mülk, tarihler ve filtreler kullanıcı beyanı": "CSV · user-declared property, dates and filters",
+    "Kapsam veya satırlar uyuşmuyor. Yeniden karşılaştırın.": "Scope or row mismatch. Compare again.",
+    "En çok 100 satır ve 32.768 karakter girin.": "Enter up to 100 lines and 32,768 characters.",
+    "En az bir grup kuralı girin.": "Enter at least one group rule.",
+    "Geçersiz kural. Satır {line}": "Invalid rule on line {line}",
+    "Karşılaştırmayı gruplamak için Hesapla’yı seçin.": "Select Calculate to group this comparison.",
+    "Satır {0} → {1} · Satır yok {2} → {3} · Boş tıklama {4} → {5}":
+        "Rows {0} → {1} · Missing rows {2} → {3} · Blank clicks {4} → {5}",
+    "API satır sınırına ulaşıldı. Kısmi kapsam, katkı hesaplanmadı.":
+        "API row limit reached. Partial coverage, contributions unavailable.",
+    "API kapsamı doğrulanamadı. Yalnız URL sayıları gösterilir.":
+        "API scope unverified. Only URL counts are shown.",
+    "İki dönemde de satır yok.": "No rows in either period.",
+    "Karşılaştırılabilir URL çifti yok.": "No comparable URL pairs.",
+    "{0}/{1} URL · Tıklama {2} → {3} · Kayıp {4} · Artış {5} · Net {6:+}":
+        "{0}/{1} URLs · Clicks {2} → {3} · Loss {4} · Gain {5} · Net {6:+}",
+    "CSV’nin kırpılıp kırpılmadığı bilinmiyor.": "CSV truncation unknown.",
+    "API yalnız üst satırları döndürebilir.": "The API may return only top rows.",
+    "Yalnız yüklü çiftler. Site toplamı gösterilmez.": "Loaded pairs only. No site total.",
+    ("Her satıra bir kural yazın. Aynı grup adıyla birden çok yol kullanılabilir.\n\n"
+        "Rehber = /rehber\nRehber = /ipuclari\n\n"
+        "/rehber kendi yolunu ve alt yolları, /rehber/ yalnız bu dizini, / yalnız ana sayfayı seçer. "
+        "Büyük ve küçük harfler farklıdır. Kural mülk içindeki tüm hostlara uygulanır. "
+        "Sorgu parametreleri kurala girmez. Tam URL’ler ayrı kalır.\n\n"
+        "Birden çok gruba uyan URL yalnız Çakışan satırında sayılır. "
+        "Eksik satır ve boş hücre hesap dışı kalır. Ölçülen sıfır hesaba katılır. "
+        "Kayıp payı, iki dönemde de ölçülmüş URL’lerdeki brüt tıklama kaybı üzerinden hesaplanır. "
+        "Brüt kayıp yoksa pay tanımsızdır. Kurallar diske kaydedilmez."):
+        ("Enter one rule per line. Repeat a group name to include several paths.\n\n"
+         "Guide = /guide\nGuide = /tips\n\n"
+         "/guide matches itself and its descendants, /guide/ only that directory, / only the homepage. "
+         "Paths are case-sensitive and apply to all hosts in the property. "
+         "Rules ignore query parameters. Each exact URL stays separate.\n\n"
+         "URLs matching multiple groups count only in Overlapping. "
+         "Missing rows and blank cells are excluded. Measured zeros count. "
+         "Loss share uses gross clicks lost across comparable pairs. "
+         "With no gross loss the share is undefined. Rules are never written to disk."),
+})
