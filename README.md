@@ -8,6 +8,8 @@ Website health, SEO, traffic and publisher revenue in one local desktop applicat
 
 ## Türkçe
 
+**28 Aralık 2026 · Güncel geliştirme pilotu (PR #49–52):** İlk kullanım ve örnek akışı sadeleştirildi; kaynak kanıtına ve ilgili URL'ye geçiş, veri dönemlerinin ayrımı, teknik araçların kompakt düzeni ve TR/EN arayüzü iyileştirildi. AdSense for Content (AFC) ayrı kapsam olarak karşılaştırılabilir. Windows pilotu `afb66ae` üzerinde 623 test başarılı, 1 ortam atlaması; SiteHealth 17/17. Ayrı yerel Windows paketi hazırlanıp bağlı gerçek hesapta AFC'nin iki dönem kapsamı doğrulandı. Bu bir genel kullanıcı kabulü veya kamuya açık yeni sürüm değildir.
+
 **Çoklu URL → Eylem planı** son yedi günün aynı kökenli doğrudan taramalarını gruplar. Önce HTTP 404/410 ve 5xx, sonra tam HTML'deki başlık ve canonical sorunları, son olarak Google metin araması için noindex amacı incelenir. Grup içindeki yerel satırı açarak teşhise geçin. Gerçek profilde Takip'e ekleme ve yeniden tarama ayrı manuel adımlardır.
 
 Metrivue, bağımsız SiteHealth ve GMetrics Desk projelerinin Python sürümlerinden
@@ -568,6 +570,8 @@ HTTP 400 `INVALID_ARGUMENT` verdi. Daha sonra site filtresiyle HTTP 200/boş PAG
 
 
 ## English
+
+**28 December 2026 · Current development pilot (PRs #49–52):** Simplified first-run/demo flow, evidence and exact-URL navigation, displayed vs requested report periods, compact audit tools and TR/EN localization. AdSense for Content (AFC) can be compared as a separate scope. At `afb66ae`, 623 tests passed, one environment-specific test skipped; SiteHealth 17/17. A separate local Windows build was prepared and AFC scope for two periods verified in one connected account. This is not broad user acceptance or a new public release.
 
 **Multi-URL → Action plan** groups direct same-origin observations from the last seven days. Review HTTP 404/410 and 5xx first, then title and canonical findings in complete HTML, then noindex intent for Google text Search. Open a local row for diagnosis. Adding to Monitor and rescanning require separate manual steps with a real profile.
 
