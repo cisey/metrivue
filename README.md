@@ -423,6 +423,12 @@ yerel `ciktilar/traffic_pilot.sqlite3` dosyasında tutulur. Gerçek önceki
 kayıt yoksa bu açıkça belirtilir. CSV'nin filtre ve tarih bilgileri
 kullanıcı beyanıdır; bu metadata CSV'den doğrulanmaz.
 
+**Varsayımsal senaryo** yalnız onaylanan CSV karşılaştırmasında açılır.
+İki dönemde ölçülen URL’lerin net farkını, tek taraflı URL’lerin dönmeyen
+tarafını sıfır varsayan sonuçla karşılaştırır. Boş hücre, boş dönem veya
+ölçülmüş çift yoksa senaryo hesaplanmaz. Gerçek sıfır korunur. Tarih,
+filtre ve mülk beyana dayanır. CSV kırpılması bilinemez. Sonuç kaydedilmez.
+
 Karşılaştırmadan sonra **İçerik grupları**’nı açın. Her satıra `Rehber = /rehber`
 gibi bir kural yazıp **Hesapla**’yı seçin. Yol ve alt yollar büyük/küçük harfe
 duyarlıdır. Aynı grup adını tekrarlayabilirsiniz. Sorgu parametreleri kurala
@@ -524,6 +530,8 @@ After comparing, open **Content groups**. Enter one rule per line such as `Guide
 Loss share uses gross clicks lost across loaded pairs. Gains count toward the net change. Measured zeros count, blanks and missing rows stay out. CSV truncation is unknown. Capped or unverified API results show URL counts only. Grouping makes no requests. Rules stay in the current comparison and are excluded from the AI brief.
 
 The selected Google row can open **Search queries**, up to two explicit requests using the same loaded property, URL and periods. Top/anonymous/missing rows are not page totals; real CSV input cannot generate query data. **Google index status** makes one manual URL Inspection request with the existing read-only scope and an approved property. Google's recorded crawl, canonical and indexing state are separate from live technical checks; not a live indexing test, submission or causal proof.
+
+**What-if scenario** compares measured CSV pairs with a separate estimate assuming zero only for absent rows. Blank clicks, empty periods or no measured overlap block the estimate. Scope is declared and truncation unknown. Nothing is saved.
 
 **Search queries → CTR breakdown** reuses both loaded exact-page periods. CTR is shared clicks divided by shared impressions. Holding each query’s impression share at its two-period mean gives the within-query change. The remainder is the weight effect. Require two shared queries, at least 100 shared impressions and 80% of returned impressions per period. Coverage is relative to returned rows only. Missing or anonymous queries are never zeros. The 5,000-row limit, zero impressions or uncertain data block the breakdown. Observational only, no extra requests or exports. The sample’s **CTR · Simpson example** uses a separate synthetic pair.
 
