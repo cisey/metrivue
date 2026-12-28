@@ -32,6 +32,23 @@ class Privacy(unittest.TestCase):
     def test_fragment_email(self):
         self.assertEqual(one("#name%2Btag%40example.org").emails, 1)
 
+    def test_slash_leading_values(self):
+        for suffix in ("?token=/abc", "?password=/foo", "?token=//abc", "#route?token=/foo",
+                       "?next=https://site.example/path?token=/foo", "?token=/", "?token=?x"):
+            with self.subTest(suffix=suffix):
+                self.assertEqual(one(suffix), Counts(1, 1, 1, 0, 0, 0))
+
+    def test_path_segments_are_not_parameter_names(self):
+        for suffix in ("?next=/path/token=foo", "#/route/password=foo", "?token=&path=/a/uid=1",
+                       "?utm_source=https://site.example/token=x"):
+            self.assertEqual(one(suffix), Counts(1, 0, 0, 0, 0, 0))
+
+    def test_slash_secret_never_echoed(self):
+        result = one("#route?token=//" + MARK)
+        self.assertEqual(result.secrets, 1)
+        for language in ("en", "tr"):
+            self.assertNotIn(MARK, repr(result) + describe(result, False, language))
+
     def test_encoded_key(self):
         self.assertEqual(one("?%74%6fken=abc").secrets, 1)
 

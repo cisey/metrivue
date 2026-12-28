@@ -50,11 +50,10 @@ def _inspect(raw):
                 flags.add("id")
             if CREDENTIAL.search(normalized.replace("+", " ")):
                 flags.add("secret")
-            for field in re.split(r"[&;?/#]", normalized):
-                key, sep, value = field.partition("=")
-                if not sep or not value.strip():
-                    continue
-                key = re.sub(r"[-_. ]", "", key.casefold())
+            # Inspect raw fields and nested route starts without splitting values
+            # on slashes or treating path segments as independent parameters.
+            for match in re.finditer(r"(?:^|[&;?#])([^&;?#=]+)=(?=[^&;])", normalized):
+                key = re.sub(r"[-_. ]", "", match.group(1).casefold())
                 if key in SECRET:
                     flags.add("secret")
                 if key in IDENTITY:
