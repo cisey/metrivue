@@ -219,8 +219,17 @@ def collect(client, profile, resources, dates):
     return results
 
 
-def demo(dates=None):
+def demo(dates=None, revenue_pair=None):
     spans = periods(tuple(dates or defaults()))
+    ads_values = ((12, 1200, 2400, 20, 10, 2), (9, 1500, 2700, 18, 6, 1.8))
+    if revenue_pair is not None:
+        # Explicit, local-only synthetic fixture: preserve the originating sample totals.
+        from decimal import Decimal
+        amounts = tuple(Decimal(str(value)) for value in revenue_pair)
+        if len(amounts) != 2 or any(not value.is_finite() or value < 0 for value in amounts):
+            raise ValueError("Invalid sample revenue")
+        ads_values = tuple((value, pages, impressions, clicks, value * 1000 / pages, ratio)
+                           for value, (_, pages, impressions, clicks, _, ratio) in zip(amounts, ads_values))
     scope = ("sample", "sample", "ACCOUNT_TIME_ZONE")
     return {
         "GA4": tuple(Total(values,scope=("sample","all","property_time","Etc/UTC",tuple(GA)),
@@ -231,6 +240,5 @@ def demo(dates=None):
                      for values, span in zip(((200, 5000, 4, 8.43), (250, 5000, 5, 7.52)), spans)),
         "AdSense": tuple(Total(values, currency="USD", scope=scope,
                                period=tuple(day.isoformat() for day in span))
-                         for values, span in zip(((12, 1200, 2400, 20, 10, 2),
-                                                  (9, 1500, 2700, 18, 6, 1.8)), spans)),
+                         for values, span in zip(ads_values, spans)),
     }

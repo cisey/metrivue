@@ -60,6 +60,17 @@ def write_preferences(path, values):
 # UI text only. Existing exports, metric names, API keys, and dynamic evidence stay intact.
 EN = {
     "Ne yapmak istiyorsunuz?": "What would you like to do?",
+    "Tam URL filtresi": "Exact URL filter",
+    "Diğer URL kayıtları": "Other URL records",
+    "Sonraki getirme dönemi": "Next fetch period",
+    "Gösterilen: ": "Displaying: ",
+    "Geçerli dönemleri yeniden seçin.": "Choose valid periods again.",
+    "Gelir kırılımları · yalnız seçili dönem": "Revenue breakdown · selected period only",
+    "Değişimi incele": "Examine change",
+    "Kazanç değişimi için aynı dönemleri getirin.": "Fetch the same periods to analyze earnings change.",
+    "Mevcut haftalık görünümü değiştirmek için dönemleri onaylayın.": "Confirm replacing the periods in the existing weekly view.",
+    "Haftalık dönemleri değiştir": "Change weekly periods",
+    "Örnek gelir değişimi · destekleyici metrikler temsili.": "Sample revenue change · supporting metrics are illustrative.",
     "Örnekle dene": "Try a sample",
     "Temsili veriler · ağ isteği yapılmaz.": "Sample data · no network requests.",
     "Sitemi denetle": "Audit my site",
