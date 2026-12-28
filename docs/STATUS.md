@@ -1,5 +1,11 @@
 # Durum / Status
 
+## 2026-12-28 — İngilizce canlı rapor uyarıları ve iletişim kutuları · pilot adayı
+
+Gerçek Windows pilotu `d5ba78d` üzerinde GA4/GSC sayfa raporu ve AdSense site gelir toplamı/kırılımı başarıyla getirildi. Google kapsam uyarısı nedeniyle güvenilir gelir farkı gösterilmedi. Bu denemede İngilizce modunda Türkçe kalan uygulama kaynaklı rapor durumları ve site profili onayı görüldü.
+
+Bu düzeltme sayfa/gelir raporları ve kapsam/kalite panelindeki uygulama üretimi uyarıları çevrilmiş görünümle sunar. Ham sağlayıcı mesajı, kullanıcı adı, tam URL, Türkçe kanonik durum, veri kalitesi, hesaplama ve çıktı formatları korunur; native düğme metinleri işletim sistemi diline bağlıdır. Ana pencere/site profili iletişim kutuları iki dilde kontrol edilir. Gerçek hesap yeni adayda ve Windows paketinde ayrıca denenecektir.
+
 ## 2026-12-28 — Teknik eylem planı · pilot adayı
 
 Çoklu URL'nin yedi günlük doğrudan gözlemleri aynı kökende, etkin oturum ve profil içinde değerlendirilir. SiteHealth yalnız aynı tam adresin durumunu karşılaştırır. Çelişki, yönlendirme, eksik kanıt veya eski kayıt dışarıda kalır. Statik noindex için yayın amacı kullanıcıya bırakılır. Eş düzeyde daha çok farklı URL önce gelir. Gruplar örtüşebilir ve ortak neden kanıtlamaz. Teşhise geçiş, Takip'e ekleme ve yeniden tarama ayrı kullanıcı adımlarıdır.

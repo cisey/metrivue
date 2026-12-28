@@ -9,7 +9,7 @@ import tempfile
 import tkinter as tk
 from tkinter import ttk
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from analytics_tool.appearance import PALETTES, apply_palette, localize, translate, walk
 from analytics_tool import report_display as view
@@ -19,6 +19,7 @@ from analytics_tool.page_analysis_ui import PageAnalysisTab
 from analytics_tool.publisher_ui import PublisherTab
 from analytics_tool.tracking_ui import TrackingTab, TECH_PREFIX
 from analytics_tool.technical_ui import TechnicalTab
+from analytics_tool.site_profiles_ui import manage_profiles
 
 
 class ReportingLanguageTests(unittest.TestCase):
@@ -185,6 +186,28 @@ class ReportingLanguageTests(unittest.TestCase):
         # A legacy flattened caption cannot know where provider text ends.
         opaque = " | GA4: " + provider
         self.assertEqual(view.page_status_tail(opaque, "en"), opaque)
+
+    def test_site_profile_prompt_follows_active_language(self):
+        a = self.app
+        a.profile_store = MagicMock(profiles={}, active=None)
+        a.sites = {"Google: sc-domain:pilot.example": "sc-domain:pilot.example"}
+        a.props, a.accts, a.ad_sites = {}, {}, {}
+        a.profiles_available = lambda: True
+        a.refresh_profile_selection = MagicMock()
+        for language, save_label, title, question in (
+                ("en", "Save and select", "Site profile", "Do you own the entered URL"),
+                ("tr", "Kaydet ve seç", "Site profili", "Girilen URL ve Google")):
+            self.switch(language)
+            manage_profiles(a, "sc-domain:pilot.example")
+            dialog = next(child for child in a.winfo_children() if isinstance(child, tk.Toplevel))
+            button = next(widget for widget in walk(dialog)
+                          if isinstance(widget, ttk.Button) and widget.cget("text") == save_label)
+            with patch("analytics_tool.site_profiles_ui.messagebox.askyesno", return_value=False) as ask:
+                button.invoke()
+                self.assertEqual(ask.call_args.args[0], title)
+                self.assertIn(question, ask.call_args.args[1])
+                a.profile_store.put.assert_not_called()
+            dialog.destroy()
 
     def test_monitor_chart_caption_reserves_space_above_points_and_ticks(self):
         tab = self.app.tracking_tab

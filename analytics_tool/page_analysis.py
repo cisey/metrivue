@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from SiteHealth import validate_http_url
 from .formatting import adsense_period_matches, currency_code, format_position, google_api_error_reason
 from .traffic_loss import property_contains
+from .localized_status import page_status
 
 LIMIT = 5000
 NOTICE = ("Tam URL eşleşmesi; farklı host, yol, sorgu ve mobil URL'ler ayrı kalır. "
@@ -225,7 +226,7 @@ def collect(client, profile, access, start, end, history_path):
     except (OSError, ValueError, sqlite3.Error):
         statuses["Teknik"] = "Yerel geçmiş okunamadı"
         history = {}
-    return joined_pages(profile, sources["GA4"], sources["GSC"], sources["AdSense"], history), statuses, currency
+    return joined_pages(profile, sources["GA4"], sources["GSC"], sources["AdSense"], history), {k: page_status(v) for k, v in statuses.items()}, currency
 
 
 def show_number(value):

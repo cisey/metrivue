@@ -5,6 +5,7 @@ stored on loaded totals, statuses and report payloads; missing metadata stays
 unknown and true zero stays distinct from "no rows".
 """
 from collections.abc import Mapping
+from .localized_status import LocalizedStatus, combine, generated_phrase
 from datetime import date
 import tkinter as tk
 from tkinter import ttk
@@ -328,12 +329,12 @@ def publisher_model(data, sample=False, profile=None):
         parts = [data.get("account"), data.get("site")]
         mapping = " · ".join(str(part) for part in parts if part) or None
     statuses = data.get("statuses") if isinstance(data.get("statuses"), dict) else {}
-    details = [str(value) for value in statuses.values() if value]
+    details = [value for value in statuses.values() if isinstance(value, str) and value]
     limits = []
     for label, status in statuses.items():
         text = str(status)
         if any(word in text for word in ("satır", "Kesilmiş", "eksik", "uyarı", "10 sayfa")):
-            limits.append(f"{label}: {text}")
+            limits.append(combine(generated_phrase(label), ": ", status) if isinstance(status, LocalizedStatus) else f"{label}: {text}")
     source = {
         "source": "AdSense", "sample": bool(sample), "local_mapping": mapping,
         "requested_scope": "Site · hesap takvimi · hesap saat dilimi (ad dönmez) · para birimi",
@@ -516,7 +517,7 @@ def format_lines(model, tr):
             elif quality in ("Eşleşme yok", "Sorgu hatası"):
                 warnings.append(tr(str(quality)))
         for detail in row.get("limit_details", ()):
-            warnings.append(detail)
+            warnings.append(tr(detail) if isinstance(detail, LocalizedStatus) else detail)
         warnings = list(dict.fromkeys(warnings))
         lines.append(tr("Uyarılar") + ": " + ("; ".join(warnings) if warnings else tr("Uyarı yok")))
         lines.append(tr("Satır sınırı") + ": " + limit_text)
@@ -526,9 +527,9 @@ def format_lines(model, tr):
             reasons = "; ".join(_reason_text(tr, reason) for reason in row.get("reasons", ()))
             lines.append(tr("Karşılaştırma") + ": " + tr("Hesaplanamadı") + " — " + reasons)
         if row.get("details") and model.get("kind") != "query":
-            lines.append(tr("Sağlayıcı/rapor durumu") + ": " + " | ".join(str(item) for item in row["details"]))
+            lines.append(tr("Sağlayıcı/rapor durumu") + ": " + " | ".join(tr(item) if isinstance(item, LocalizedStatus) else str(item) for item in row["details"]))
         elif row.get("details"):
-            lines.append(tr("Dönen satırlar") + ": " + " | ".join(str(item) for item in row["details"]))
+            lines.append(tr("Dönen satırlar") + ": " + " | ".join(tr(item) if isinstance(item, LocalizedStatus) else str(item) for item in row["details"]))
         if row.get("policy_independent"):
             lines.append(tr("Resmî politika kayıtları seçili gelir döneminden bağımsızdır; boş liste güvence değildir."))
     lines.append("")

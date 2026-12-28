@@ -169,7 +169,7 @@ class App(tk.Tk):
 
     def report_callback_exception(self, exc_type, value, tb):
         diagnostic_failure("tk.callback", value, tb)
-        messagebox.showerror("Metrivue", "İşlem tamamlanamadı. Teşhis kaydı için diagnostics/metrivue.log dosyasını kontrol edin.")
+        messagebox.showerror("Metrivue", self.tr("İşlem tamamlanamadı. Teşhis kaydı için diagnostics/metrivue.log dosyasını kontrol edin."))
 
     def open_section(self, target):
         parent = target.master
@@ -222,7 +222,7 @@ class App(tk.Tk):
         try:
             write_preferences(self.ui_path, self.ui_preferences)
         except OSError:
-            messagebox.showwarning("Görünüm", "Görünüm ayarları kaydedilemedi; bu oturumda uygulanır.")
+            messagebox.showwarning(self.tr("Görünüm"), self.tr("Görünüm ayarları kaydedilemedi; bu oturumda uygulanır."))
 
     def toggle_theme(self):
         self.ui_preferences["theme"] = "dark" if self.ui_preferences["theme"] == "light" else "light"
@@ -241,7 +241,7 @@ class App(tk.Tk):
 
     def profiles_available(self):
         if self.busy or self.traffic_tab.busy or self.set_health_url.is_busy():
-            messagebox.showinfo("İşlem sürüyor", "Siteyi değiştirmeden önce mevcut işlemin tamamlanmasını bekleyin.")
+            messagebox.showinfo(self.tr("İşlem sürüyor"), self.tr("Siteyi değiştirmeden önce mevcut işlemin tamamlanmasını bekleyin."))
             return False
         return self.profile_store is not None
 
@@ -307,7 +307,7 @@ class App(tk.Tk):
         try:
             self.profile_store.select(None if self.profile_combo.current() == 0 else name)
         except (OSError, ValueError) as exc:
-            messagebox.showerror("Site seçilemedi", str(exc))
+            messagebox.showerror(self.tr("Site seçilemedi"), self.tr(str(exc)))
             self.refresh_profile_selection()
             return
         self.apply_profile()
@@ -376,17 +376,17 @@ class App(tk.Tk):
         self.health_snapshot = scan_snapshot(url, mode, findings, evidence)
 
     def choose_google_config(self):
-        messagebox.showinfo("Google bağlantısı", "Google Cloud'dan indirdiğiniz Masaüstü uygulaması OAuth JSON dosyasını seçin. "
-                            "Dosya bu uygulamanın klasörüne client_secret.json olarak kaydedilecek. Web istemcisi uygun değildir.")
-        path = filedialog.askopenfilename(parent=self, title="Google Masaüstü OAuth JSON dosyası", filetypes=[("JSON", "*.json")])
+        messagebox.showinfo(self.tr("Google bağlantısı"), self.tr("Google Cloud'dan indirdiğiniz Masaüstü uygulaması OAuth JSON dosyasını seçin. "
+                            "Dosya bu uygulamanın klasörüne client_secret.json olarak kaydedilecek. Web istemcisi uygun değildir."))
+        path = filedialog.askopenfilename(parent=self, title=self.tr("Google Masaüstü OAuth JSON dosyası"), filetypes=[("JSON", "*.json")])
         if not path:
             return False
-        if Path(SECRET).exists() and not messagebox.askyesno("OAuth JSON", "Mevcut client_secret.json değiştirilsin mi?"):
+        if Path(SECRET).exists() and not messagebox.askyesno("OAuth JSON", self.tr("Mevcut client_secret.json değiştirilsin mi?")):
             return False
         try:
             install_desktop_secret(path, SECRET)
         except (ValueError, OSError) as exc:
-            messagebox.showerror("OAuth JSON", str(exc) if isinstance(exc, ValueError) else "Dosya okunamadı veya uygulama klasörüne yazılamadı.")
+            messagebox.showerror("OAuth JSON", self.tr(str(exc)) if isinstance(exc, ValueError) else self.tr("Dosya okunamadı veya uygulama klasörüne yazılamadı."))
             return False
         return True
 
@@ -415,14 +415,14 @@ class App(tk.Tk):
     def disconnect_google(self):
         if self.busy or self.traffic_tab.busy:
             return
-        if not messagebox.askyesno("Yerel oturumu sil",
-                                    "Bu klasördeki Google oturumu (token.json) silinsin mi? "
-                                    "Kaydedilmiş raporlar, profiller ve geçmiş kalır. Tarayıcıdaki Google oturumu ve Google izinleri kapanmaz."):
+        if not messagebox.askyesno(self.tr("Yerel oturumu sil"),
+                                    self.tr("Bu klasördeki Google oturumu (token.json) silinsin mi? "
+                                    "Kaydedilmiş raporlar, profiller ve geçmiş kalır. Tarayıcıdaki Google oturumu ve Google izinleri kapanmaz.")):
             return
         try:
             forget_local_token(TOKEN)
         except OSError:
-            messagebox.showerror("Oturum silinemedi", "token.json silinemedi. Dosya izinlerini kontrol edin.")
+            messagebox.showerror(self.tr("Oturum silinemedi"), self.tr("token.json silinemedi. Dosya izinlerini kontrol edin."))
             return
         self.clear_google_views()
         self._set_busy(False)
@@ -452,27 +452,27 @@ class App(tk.Tk):
         idx = self.tree.index(selected[0])
         url = sc_row_url(self.cur_name, table["cols"], table["rows"][idx])
         if url is None:
-            messagebox.showinfo("URL yok", "Tam URL içeren Search Console sayfa raporunu seçin.")
+            messagebox.showinfo(self.tr("URL yok"), self.tr("Tam URL içeren Search Console sayfa raporunu seçin."))
             return
         if self.set_health_url(url):
             self.open_section(self.health_tab)
         else:
-            messagebox.showinfo("Denetim sürüyor", "Mevcut denetimin bitmesini bekleyin.")
+            messagebox.showinfo(self.tr("Denetim sürüyor"), self.tr("Mevcut denetimin bitmesini bekleyin."))
 
     def export_combined(self):
         if self.busy or not self.tables or not self.health_snapshot:
-            messagebox.showinfo("Veri eksik", "Önce metrikleri ve bir site denetimini tamamlayın.")
+            messagebox.showinfo(self.tr("Veri eksik"), self.tr("Önce metrikleri ve bir site denetimini tamamlayın."))
             return
-        if not messagebox.askyesno("Birleşik rapor", "Rapor farklı site ve dönem bilgileri içerebilir. Gelir ve URL verilerini paylaşmadan önce kontrol edin. Kaydedilsin mi?"):
+        if not messagebox.askyesno(self.tr("Birleşik rapor"), self.tr("Rapor farklı site ve dönem bilgileri içerebilir. Gelir ve URL verilerini paylaşmadan önce kontrol edin. Kaydedilsin mi?")):
             return
         path = filedialog.asksaveasfilename(defaultextension=".md", filetypes=[("Markdown", "*.md")], initialfile="metrivue_rapor.md")
         if path:
             try:
                 with open(path, "w", encoding="utf-8") as out:
                     out.write(combined_markdown(self.tables, self.names, self.last_info, self.health_snapshot))
-                messagebox.showinfo("Kaydedildi", path)
+                messagebox.showinfo(self.tr("Kaydedildi"), path)
             except OSError as ex:
-                messagebox.showerror("Kayıt hatası", str(ex))
+                messagebox.showerror(self.tr("Kayıt hatası"), str(ex))
 
     # ---------------- arayüz ----------------
     def build_ui(self):
@@ -752,7 +752,7 @@ class App(tk.Tk):
         if selected_only:
             sel = self.lb.curselection()
             if not sel:
-                messagebox.showinfo("Rapor seç", "Önce soldaki listeden bir rapor seç.")
+                messagebox.showinfo(self.tr("Rapor seç"), self.tr("Önce soldaki listeden bir rapor seç."))
                 return
             only_name = self.names[sel[0]]
         prop = self.props.get(self.cb_prop.get())
@@ -764,13 +764,13 @@ class App(tk.Tk):
         if profile:
             ga, sc, ad, domain = resolve_resources(profile, self.props, self.sites, self.accts, self.ad_sites)
             if (prop, site, acct, ad_site) != (self.props.get(ga), self.sites.get(sc), self.accts.get(ad), domain):
-                messagebox.showerror("Kaynak eşleşmesi", "Site eşleşmesi değişti. Siteyi yeniden seçin.")
+                messagebox.showerror(self.tr("Kaynak eşleşmesi"), self.tr("Site eşleşmesi değişti. Siteyi yeniden seçin."))
                 return
         mode = self.cb_mode.current()
         if not prop and not site and not acct:
             messagebox.showinfo(
-                "Site seç",
-                "En az bir kaynak seçmelisin (Analytics, Search Console veya AdSense).",
+                self.tr("Site seç"),
+                self.tr("En az bir kaynak seçmelisin (Analytics, Search Console veya AdSense)."),
             )
             return
         if only_name is not None:
@@ -784,7 +784,7 @@ class App(tk.Tk):
             elif only_name == COMBO_NAME and not (prop and acct):
                 missing = "Analytics ve AdSense"
             if missing:
-                messagebox.showinfo("Kaynak seç", f"Bu rapor için {missing} kaynağı seçili olmalı.")
+                messagebox.showinfo(self.tr("Kaynak seç"), self.tr("Bu rapor için {source} kaynağı seçili olmalı.").format(source=self.tr(missing)))
                 return
         try:
             s, e = resolve_range(self.cb_range.get(), self.e_start.get(), self.e_end.get())
@@ -797,7 +797,7 @@ class App(tk.Tk):
                         entry.insert(0, value.isoformat())
                         entry.config(state="disabled")
         except Exception as ex:
-            messagebox.showerror("Tarih hatası", f"Tarih okunamadı: {ex}\nBiçim: 2026-10-19")
+            messagebox.showerror(self.tr("Tarih hatası"), self.tr("Tarih okunamadı: {error}\nBiçim: 2026-10-19").format(error=self.tr(str(ex))))
             return
         compare = self.var_cmp.get()
         ps, pe = prev_range(s, e)
@@ -1043,20 +1043,20 @@ class App(tk.Tk):
             self.update_profile_status()
             self.var_status.set("Kütüphane hatası")
             if getattr(sys, "frozen", False):
-                messagebox.showerror("Paket hatası", "Taşınabilir paketin Google bileşenleri eksik. "
-                                     "ZIP dosyasını yeniden çıkarın.\n" + m[1])
+                messagebox.showerror(self.tr("Paket hatası"), self.tr("Taşınabilir paketin Google bileşenleri eksik. "
+                                     "ZIP dosyasını yeniden çıkarın.\n") + m[1])
             elif self.tried_install:
                 messagebox.showerror(
-                    "Kütüphane hatası",
-                    "Kurulumdan sonra da yüklenemedi:\n" + m[1] + "\n\nKullanılan Python:\n" + m[2],
+                    self.tr("Kütüphane hatası"),
+                    self.tr("Kurulumdan sonra da yüklenemedi:\n") + m[1] + self.tr("\n\nKullanılan Python:\n") + m[2],
                 )
             elif messagebox.askyesno(
-                "Kütüphane eksik",
-                "Bu uygulamanın kullandığı Python'da gerekli kütüphane yüklenemedi:\n"
+                self.tr("Kütüphane eksik"),
+                self.tr("Bu uygulamanın kullandığı Python'da gerekli kütüphane yüklenemedi:\n")
                 + m[1]
-                + "\n\nKullanılan Python:\n"
+                + self.tr("\n\nKullanılan Python:\n")
                 + m[2]
-                + "\n\nŞimdi otomatik kurulsun mu? (1-2 dakika sürebilir)",
+                + self.tr("\n\nŞimdi otomatik kurulsun mu? (1-2 dakika sürebilir)"),
             ):
                 self.tried_install = True
                 self.var_status.set("Kütüphaneler kuruluyor, bekle...")
@@ -1068,7 +1068,7 @@ class App(tk.Tk):
             self.var_status.set("Bağlantı hatası")
             self.connected = False
             self._set_busy(False)
-            messagebox.showerror("Bağlantı hatası", m[1])
+            messagebox.showerror(self.tr("Bağlantı hatası"), m[1])
         elif kind == "progress":
             self.pbar["maximum"] = m[2]
             self.pbar["value"] = m[1]
@@ -1107,7 +1107,7 @@ class App(tk.Tk):
             return
         t = self.cur_table
         if not t or t.get("error"):
-            messagebox.showinfo("Veri yok", "Önce 'Getir'e bas ve soldan geçerli bir tablo seç.")
+            messagebox.showinfo(self.tr("Veri yok"), self.tr("Önce 'Getir'e bas ve soldan geçerli bir tablo seç."))
             return
         os.makedirs(OUT, exist_ok=True)
         default = sanitize_filename(
@@ -1122,26 +1122,26 @@ class App(tk.Tk):
         try:
             export_table_csv(t, path)
         except OSError as ex:
-            messagebox.showerror("CSV kaydedilemedi", str(ex))
+            messagebox.showerror(self.tr("CSV kaydedilemedi"), str(ex))
             return
-        messagebox.showinfo("Kaydedildi", path)
+        messagebox.showinfo(self.tr("Kaydedildi"), path)
 
     def export_all(self):
         if self.busy:
             return
         if not self.tables:
-            messagebox.showinfo("Veri yok", "Önce 'Getir'e bas.")
+            messagebox.showinfo(self.tr("Veri yok"), self.tr("Önce 'Getir'e bas."))
             return
         try:
             path = export_markdown_report(self.tables, self.names, self.last_info, out_dir=OUT)
         except OSError as ex:
-            messagebox.showerror("Markdown kaydedilemedi", str(ex))
+            messagebox.showerror(self.tr("Markdown kaydedilemedi"), str(ex))
             return
         messagebox.showinfo(
-            "Kaydedildi",
-            "Rapor şuraya kaydedildi:\n"
+            self.tr("Kaydedildi"),
+            self.tr("Rapor şuraya kaydedildi:\n")
             + path
-            + "\n\nBu dosyayı bir yapay zeka aracına yükleyip soru sorabilirsin.",
+            + self.tr("\n\nBu dosyayı bir yapay zeka aracına yükleyip soru sorabilirsin."),
         )
         _open_folder(OUT)
 

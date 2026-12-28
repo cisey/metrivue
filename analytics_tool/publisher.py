@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 
 from .formatting import adsense_period_matches, currency_code
 from .page_analysis import number
+from .localized_status import combine, generated_phrase
 
 DIMENSIONS = {"Trafik kaynağı": "TRAFFIC_SOURCE_NAME", "Tarayıcı": "BROWSER_TYPE_NAME",
               "İşletim sistemi": "OS_TYPE_NAME"}
@@ -47,9 +48,9 @@ def policies(client, profile):
         token = response.get("nextPageToken")
         if not token:
             break
-    status = f"{len(rows)} eşleşen kayıt" if rows else "Eşleşen kayıt yok; uygunluk garantisi değil"
+    status = generated_phrase(f"{len(rows)} eşleşen kayıt" if rows else "Eşleşen kayıt yok; uygunluk garantisi değil")
     if token:
-        status += " · İlk 10 sayfa; liste eksik"
+        status = combine(status, generated_phrase("İlk 10 sayfa; liste eksik"), sep=" · ")
     return rows, status
 
 
@@ -82,38 +83,38 @@ def report(client, profile, start, end, dimension=None):
     expected = ["ESTIMATED_EARNINGS"] + ([dimension] if dimension else [])
     unknown = [] if dimension else (None, None, True)
     if not adsense_period_matches(response, start, end):
-        return unknown, "AdSense dönemi doğrulanamadı"
+        return unknown, generated_phrase("AdSense dönemi doğrulanamadı")
     if len(names) != len(expected) or set(names) != set(expected):
-        return unknown, "AdSense sütunları doğrulanamadı"
+        return unknown, generated_phrase("AdSense sütunları doğrulanamadı")
     index = names.index("ESTIMATED_EARNINGS")
     currency = currency_code(headers[index].get("currencyCode"))
     rows = response.get("rows", [])
     matched = str(response.get("totalMatchedRows", len(rows)))
     if not re.fullmatch("[0-9]{1,19}", matched):
-        return unknown, "AdSense satır sayısı doğrulanamadı"
+        return unknown, generated_phrase("AdSense satır sayısı doğrulanamadı")
     matched = int(matched)
     if matched < len(rows) or (not dimension and len(rows) > 1):
-        return unknown, "AdSense satır sayısı doğrulanamadı"
+        return unknown, generated_phrase("AdSense satır sayısı doğrulanamadı")
     if "totalMatchedRows" in response and matched == 0:
-        return unknown, "Satır yok; sıfır varsayılmadı"
+        return unknown, generated_phrase("Satır yok; sıfır varsayılmadı")
     if any(len(row.get("cells", [])) != len(names) for row in rows):
-        return unknown, "AdSense sütunları doğrulanamadı"
+        return unknown, generated_phrase("AdSense sütunları doğrulanamadı")
     incomplete = bool(response.get("warnings")) or matched > len(rows) or not currency
-    note = " · API uyarısı veya eksik sonuç" if incomplete else ""
+    note = combine(" · ", generated_phrase("API uyarısı veya eksik sonuç")) if incomplete else ""
     if response.get("warnings"):
-        note += ": " + "; ".join(" ".join(str(w).split())[:500] for w in response["warnings"])
+        note = combine(note, ": ", "; ".join(" ".join(str(w).split())[:500] for w in response["warnings"]))
     if dimension:
         key = names.index(dimension)
         return [(row["cells"][key]["value"], number(row["cells"][index].get("value")), currency)
-                for row in rows], (f"{len(rows)} satır" if rows else "Satır yok; sıfır varsayılmadı") + note
+                for row in rows], combine(generated_phrase(f"{len(rows)} satır" if rows else "Satır yok; sıfır varsayılmadı"), note)
     if conflicting_total(response):
-        return unknown, "AdSense toplamı satırla uyuşmuyor"
+        return unknown, generated_phrase("AdSense toplamı satırla uyuşmuyor")
     # Aggregate queried directly, never obtained by summing breakdowns.
     cells = response.get("totals", {}).get("cells", [])
     if not cells and len(rows) == 1:
         cells = rows[0].get("cells", [])
     value = number(cells[index].get("value")) if len(cells) == len(names) else None
-    return (value, currency, incomplete), ("Toplam alındı" if value is not None else "Toplam bilinmiyor") + note
+    return (value, currency, incomplete), combine(generated_phrase("Toplam alındı" if value is not None else "Toplam bilinmiyor"), note)
 
 
 def previous_period(start, end):
@@ -170,7 +171,7 @@ def collect(client, profile, access, start, end):
             return result
         except Exception as exc:
             status = getattr(getattr(exc, "resp", None), "status", None)
-            statuses[label] = "Alınamadı (" + (f"HTTP {status}" if status else type(exc).__name__) + ")"
+            statuses[label] = generated_phrase("Alınamadı (" + (f"HTTP {status}" if status else type(exc).__name__) + ")")
             return fallback
     policy = load("Politika", lambda: policies(client, profile), [])
     breakdown = []
