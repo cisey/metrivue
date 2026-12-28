@@ -449,7 +449,8 @@ class TrackingTab(ttk.Frame):
             source = "AdSense"
         result = history_signals.evaluate(source, unit, self.graph_points)
         title = tr("TEMSİLİ") + " · " if self.sample else ""
-        title += tr("Yerel sapma") + " · " + tr(result.state)
+        title += tr("Son kayıtlı ölçüm" if result.center is not None else "Yerel sapma")
+        title += " · " + tr(result.state)
         if result.center is not None:
             change = (result.current - result.center) * 100 / result.center
             title += f"  {change:+.1f}%   ·   {result.start} → {result.end}   ·   "
@@ -459,6 +460,9 @@ class TrackingTab(ttk.Frame):
             floor = 1 if source == "AdSense" else 10
             title += "\n" + tr("Eşik bu üç değerin en büyüğüdür") + f" · {tr('Medyanın %30’u')} · 3 × MAD · {floor}"
             title += "   ·   " + tr("Sinyal nedeni açıklamaz.")
+            title += "\n" + tr("Daha yeni eksik dönemler bilinmiyor.")
+        if source.startswith("GSC CSV · "):
+            title += " " + tr("CSV dışa aktarım zamanı ve filtreleri doğrulanamaz.")
         self.signal_text.set(title)
         self.signal_label.configure(style="Alert.TLabel" if result.state in ("Düşüş sinyali", "Artış sinyali") else "TLabel")
         if not self.signal_label.winfo_manager():

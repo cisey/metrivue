@@ -190,6 +190,25 @@ class LocalHistory(unittest.TestCase):
         self.assertEqual(save(0, False), 1)
         self.assertEqual(self.db.series(PROFILE)[key][0][2], 0)
 
+    def import_csv_with_missing_last_week(self):
+        for i, values in enumerate(((100, 100), (100, 100), (40, None))):
+            dates, _ = loaded(2 * i)
+            traffic = dict(property=PROFILE["sc"], filter_label="Web", dates=dates,
+                           rows=[(PROFILE["url"], *values, None)])
+            self.db.import_metrics(PROFILE, traffic=traffic)
+        return self.db.series(PROFILE)[CSV, PROFILE["url"], UNIT]
+
+    def test_missing_last_csv_week_does_not_overwrite_or_extend_saved_history(self):
+        rows = self.import_csv_with_missing_last_week()
+        self.assertEqual(len(rows), 5)
+        last = signals.evaluate(CSV, UNIT, rows)
+        self.assertEqual((last.start, last.end, last.current), ("2024-01-29", "2024-02-04", 40))
+        dates, _ = loaded(4)
+        missing = dict(property=PROFILE["sc"], filter_label="Web", dates=dates,
+                       rows=[(PROFILE["url"], None, None, None)])
+        self.assertEqual(self.db.import_metrics(PROFILE, traffic=missing), 0)
+        self.assertEqual(self.db.series(PROFILE)[CSV, PROFILE["url"], UNIT], rows)
+
     def test_existing_csv_filters_and_currencies_never_pool(self):
         for i in (0, 2, 4):
             dates, _ = loaded(i)
@@ -304,6 +323,20 @@ class LocalHistory(unittest.TestCase):
                 win.dates[0].set("2024-01-02")
                 win.monitor_button.invoke()
                 note.assert_called_once()
+            self.import_csv_with_missing_last_week()
+            tab.refresh(PROFILE)
+            tab.combo.current(next(i for i, k in enumerate(tab._series_keys) if tab.series_labels[k][1] == CSV))
+            tab.select_series()
+            for lang, label, gap, csv_note in (
+                    ("en", "Last saved measurement", "Later missing periods", "CSV export time"),
+                    ("tr", "Son kayıtlı ölçüm", "Daha yeni eksik dönemler", "CSV dışa aktarım zamanı")):
+                root.ui_preferences.update(language=lang)
+                root.apply_appearance()
+                root.update()
+                text = tab.signal_text.get()
+                for token in (label, gap, csv_note, "2024-02-04"):
+                    self.assertIn(token, text)
+                self.assertNotIn("2024-02-11", text)
             tab.reset()
             self.assertFalse(tab.signal_text.get())
         finally:

@@ -205,7 +205,9 @@ python metrivue.py --adsense-demo
 yalnız açık normal rapordaki doğrulanmış GA4 oturum, GSC mülk tıklama ve AdSense
 gelir çiftlerini yerel geçmişe ekler. Aynı dönem güncellenir. Ek istek yapılmaz.
 Profil, kaynak, saat dilimi, CSV filtresi, URL ve para birimi ayrımları korunur.
-CSV kapsamını kullanıcı bildirir. Kalite kanıtı saklanmamış GSC API sayfa serileri
+Sinyal son kayıtlı ölçümün tarihine aittir. Yeni bir dönem eksikse kaydedilmez,
+önceki ölçüm korunur ve yeni dönemin durumu bilinmez. CSV kapsamını kullanıcı
+bildirir. Kayıt zamanı dışa aktarım tarihini, filtreleri veya eksiksizliği doğrulamaz. Kalite kanıtı saklanmamış GSC API sayfa serileri
 grafikte kalır, sapma hesabına girmez.
 
 Son kayıt önceki dört ardışık, eşit uzunlukta tam hafta dönemiyle karşılaştırılır.
@@ -541,7 +543,7 @@ python metrivue.py --adsense-demo
 
 Diagnosis makes no extra requests. “No longer observed” applies only to the selected check. Verify canonical targets, Google indexing and any traffic or earnings effects separately.
 
-**Monitor → History charts** shows local deviations for the selected metric. Try Sample data and choose GSC CSV. **Weekly performance → Save to Monitor** saves verified GA4 sessions, GSC property clicks and AdSense earnings from the loaded regular comparison only. No extra requests. Page-level API history without quality evidence stays chart-only. CSV filters are user-declared.
+**Monitor → History charts** shows local deviations for the selected metric. Try Sample data and choose GSC CSV. **Weekly performance → Save to Monitor** saves verified GA4 sessions, GSC property clicks and AdSense earnings from the loaded regular comparison only. No extra requests. Page-level API history without quality evidence stays chart-only. Signals describe the last saved measurement. A missing later period leaves earlier values intact and its status unknown. CSV filters are user-declared. The local save time cannot verify the export time, filters or completeness.
 
 The last saved value needs four preceding consecutive periods of equal whole weeks. Allow four days before recording (three for AdSense). At least three prior values must be positive, with a median of at least 20 counts or 5 currency units. The absolute change must reach the largest of 30% of the median, three median absolute deviations and 10 counts or one currency unit. Whole weeks balance weekdays and weekends. The rule does not model annual seasonality, holidays or campaigns. Gaps and incomplete periods block evaluation, but totals alone cannot reveal an unreported missing day. The rule cannot establish a cause or statistical significance.
 
