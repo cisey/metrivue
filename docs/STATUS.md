@@ -1,5 +1,20 @@
 # Durum / Status
 
+## 2026-12-28 — Kullanım akışı UX denetimi, paket 2 · pilot adayı
+
+Taban: \`4e8a93cfaf21b9de56a1b1764101ae7f809487d5\` (PR #49).
+Başlangıç ekranı yinelenen site yönetimi ve boş durum metninden arındırıldı.
+Özeti güncelle yalnız kayıtlı profil veya rapor görünümünde bulunur. Gelir
+ekranından mevcut haftalık gelir farkı analizine aynı dönemler ve aynı site
+eşleştirmesiyle geçilir; Google isteğini kullanıcı ayrıca başlatır. Örnek
+gelir tutarları aynı 10 → 6 USD'dir; destekleyici metrikler açıkça
+temsili kalır. Tam URL'nin diğer kayıtları tek tıklamada birebir
+URL filtresiyle gösterilir; sorgu değişkeni ve kaynak kapsamı korunur.
+Sayfa ve gelir ekranlarında düzenlenebilir tarih, sonraki getirme dönemidir;
+yüklenmiş raporun gösterilen dönemi ayrı ve açık etiketlenir. Gelir
+kırılımları yalnız seçili döneme aittir. Yeni API/otomatik istek, şema veya
+gerçek hesap kabulü yoktur.
+
 ## 2026-12-28 — Kullanım akışı UX denetimi, paket 1 · pilot adayı
 
 Taban: \`81d9d50de0b4d742927e301e6282ad91385916d9\`. İlk açılışta boş tablo

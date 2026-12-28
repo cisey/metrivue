@@ -29,6 +29,7 @@ class OverviewTab(ttk.Frame):
         self.summary = tk.StringVar()
         self.filter = tk.StringVar(value="Tümü")
         self.query = tk.StringVar()
+        self.exact_query = None
         self.start = ttk.Frame(self, padding=(20, 15))
         self.start.pack(fill="x")
         ttk.Label(self.start, text="Ne yapmak istiyorsunuz?", font=("Segoe UI", 18, "bold")).pack(anchor="w", pady=(0, 10))
@@ -46,23 +47,19 @@ class OverviewTab(ttk.Frame):
             ttk.Label(row, text=description).pack(side="left", padx=8)
         ttk.Label(self.start, text="Veriler yerelde saklanır. Ölçülmeyen değer bilinmiyor; sıfır değil.",
                   style="Muted.TLabel", wraplength=650).pack(anchor="w", pady=12)
-        utilities = ttk.Frame(self.start)
+        self.utilities = utilities = ttk.Frame(self.start)
         utilities.pack(anchor="w", pady=4)
-        self.start_manage = ttk.Button(utilities, text="Siteleri yönet",
-                                       command=lambda: app.open_profiles(manual_url=(app.health_snapshot or {}).get("url")))
-        self.start_manage.pack(side="left", padx=(0, 5))
-        self.start_refresh = ttk.Button(utilities, text="Özeti güncelle", command=self.refresh)
-        self.start_refresh.pack(side="left", padx=(0, 5))
-        ttk.Button(utilities, text="Haftalık performans", command=self.show_weekly).pack(side="left", padx=(0, 5))
+        self.start_refresh = ttk.Button(utilities, text="Özeti güncelle", command=self.refresh, state="disabled")
+        self.start_weekly = ttk.Button(utilities, text="Haftalık performans", command=self.show_weekly)
+        self.start_weekly.pack(side="left", padx=(0, 5))
         ttk.Button(utilities, text="Rapor klasörü", command=self.folder).pack(side="left")
-        ttk.Label(self.start, text="Özeti güncellemek için önce site profili kaydedin.",
-                  style="Muted.TLabel").pack(anchor="w")
+
         self.bar = bar = ttk.Frame(self)
         bar.pack(fill="x", pady=(0, 4))
         self.combine_button = ttk.Button(bar, text="Özeti güncelle", command=self.refresh)
         self.combine_button.pack(side="left", padx=(0, 6))
-        ttk.Button(bar, text="Siteyi denetle",
-                   command=self.open_audit).pack(side="left", padx=(0, 6))
+        self.audit_button = ttk.Button(bar, text="Siteyi denetle", command=self.open_audit)
+        self.audit_button.pack(side="left", padx=(0, 6))
         ttk.Button(bar, text="Trafik kaybı", command=lambda: app.open_section(app.traffic_tab)).pack(side="left", padx=(0, 6))
         ttk.Button(bar, text="Temsili örnek", command=self.example).pack(side="left")
         self.more = ttk.Menubutton(bar, text="Rapor işlemleri")
@@ -118,7 +115,7 @@ class OverviewTab(ttk.Frame):
         combo.bind("<<ComboboxSelected>>", lambda _: self.render_actions())
         ttk.Label(filters, text="URL / bulgu ara", style="Card.TLabel").pack(side="left")
         ttk.Entry(filters, textvariable=self.query, width=25).pack(side="left", padx=5, fill="x", expand=True)
-        self.query.trace_add("write", lambda *_: self.render_actions())
+        self.query.trace_add("write", self.query_changed)
 
         # The chart panel competes only for horizontal space. The table and
         # detail have independent rows and remain usable with charts expanded.
@@ -151,8 +148,12 @@ class OverviewTab(ttk.Frame):
 
         detail_frame = ttk.Frame(actions)
         detail_frame.grid(row=2, column=0, sticky="ew", pady=(4, 0))
-        self.source_button = ttk.Button(detail_frame, text="Kaynak sekmesine git", command=self.jump)
-        self.source_button.pack(side="right", anchor="n", padx=(6, 0))
+        tools = ttk.Frame(detail_frame)
+        tools.pack(side="right", anchor="n", padx=(6, 0))
+        self.source_button = ttk.Button(tools, text="Kaynak sekmesine git", command=self.jump)
+        self.source_button.pack(fill="x")
+        self.related_button = ttk.Button(tools, command=self.show_related, state="disabled")
+        self.related_button.pack(fill="x", pady=(4, 0))
         self.source_button.configure(state="disabled")
         self.tree.bind("<Return>", lambda _: self.jump() if not self.source_button.instate(("disabled",)) else None)
         self.detail = tk.Text(detail_frame, height=4, wrap="word", state="disabled", takefocus=True)
@@ -193,8 +194,11 @@ class OverviewTab(ttk.Frame):
             for widget in (self.bar, self.guide, self.summary_bar, self.notebook):
                 widget.pack_forget()
             self.start.pack(fill="x", before=self.status_row)
+            self.status_label.pack_forget()
         else:
             self.start.pack_forget()
+            if not self.status_label.winfo_manager():
+                self.status_label.pack(side="left", fill="x", expand=True)
             self.bar.pack(fill="x", pady=(0, 4), before=self.status_row)
             self.summary_bar.pack(fill="x", before=self.status_row)
             self.notebook.pack(fill="both", expand=True)
@@ -203,7 +207,14 @@ class OverviewTab(ttk.Frame):
         enabled = bool(self.app.active_profile())
         for button in (self.start_refresh, self.combine_button):
             button.configure(state="normal" if enabled else "disabled")
-        self.start_manage.configure(state="normal" if self.app.profile_store is not None else "disabled")
+        if enabled:
+            if not self.start_refresh.winfo_manager():
+                self.start_refresh.pack(side="left", padx=(0, 5), before=self.start_weekly)
+            if not self.combine_button.winfo_manager():
+                self.combine_button.pack(side="left", padx=(0, 6), before=self.audit_button)
+        else:
+            self.start_refresh.pack_forget()
+            self.combine_button.pack_forget()
         if enabled:
             if not self.next_button.winfo_manager():
                 self.next_button.pack(side="right", padx=3)
@@ -212,6 +223,9 @@ class OverviewTab(ttk.Frame):
 
     def set_status(self, text):
         self._status_key = text
+        if not self.data and text not in ("Henüz rapor yüklenmedi.", "Site değişti; sonuçları yeniden birleştirin."):
+            if not self.status_label.winfo_manager():
+                self.status_label.pack(side="left", fill="x", expand=True)
         if text.startswith("Kaydedildi: "):
             self.status.set(self.app.tr("Kaydedildi: ") + text[len("Kaydedildi: "):])
         else:
@@ -335,18 +349,33 @@ class OverviewTab(ttk.Frame):
             if app.active_profile() == profile and self.current_seo(profile) == result and self.select_exact_url(tech.tree, url):
                 app.open_section(tech)
 
-    def show_weekly(self):
+    def show_weekly(self, dates=None, revenue=False):
         if self.weekly and self.weekly.winfo_exists():
             if not self.weekly.sample and self.weekly.sync_profile():
                 self.weekly.reload_events(sync_rules=False)
                 self.weekly.show_events()
             self.weekly.deiconify()
             self.weekly.lift()
-            return
-        self.weekly = WeeklyWindow(self.app)
+            if dates is not None and tuple(dates) != self.weekly.dates_text():
+                if not messagebox.askyesno(self.app.tr("Haftalık dönemleri değiştir"),
+                                           self.app.tr("Mevcut haftalık görünümü değiştirmek için dönemleri onaylayın."),
+                                           parent=self.weekly):
+                    return self.weekly
+                for var, value in zip(self.weekly.dates, dates):
+                    var.set(value)
+            if revenue:
+                self.weekly.bottom_tabs.select(self.weekly.revenue_tab)
+                if not self.weekly.last_results:
+                    self.weekly.set_status("Kazanç değişimi için aynı dönemleri getirin.")
+            return self.weekly
+        self.weekly = WeeklyWindow(self.app, initial_dates=dates)
         draft = self.weekly_drafts.pop(self.weekly.profile_id, None)
         if draft:
             self.weekly.restore_draft(draft)
+        if revenue:
+            self.weekly.bottom_tabs.select(self.weekly.revenue_tab)
+            self.weekly.set_status("Kazanç değişimi için aynı dönemleri getirin.")
+        return self.weekly
 
     def resize_overview(self, event):
         if event.widget is not self:
@@ -427,6 +456,7 @@ class OverviewTab(ttk.Frame):
         self.chart_toggle.configure(state="disabled")
         self.show_start(True)
         self.source_button.configure(state="disabled")
+        self.related_button.configure(state="disabled")
         self.next_button.configure(state="normal" if self.app.active_profile() else "disabled")
         self.tree.delete(*self.tree.get_children())
         self.source_tree.delete(*self.source_tree.get_children())
@@ -627,7 +657,9 @@ class OverviewTab(ttk.Frame):
         self.tree.delete(*self.tree.get_children())
         index = self.filter_box.current()
         selected = FILTERS[index] if 0 <= index < len(FILTERS) else FILTERS[0]
-        query = self.query.get().casefold().strip()
+        literal = self.query.get().strip()
+        query = literal.casefold()
+        exact = self.exact_query == literal and bool(literal)
         matches = []
         for idx, row in enumerate(self.data["actions"]):
             if selected in LEVELS.values() and LEVELS[row[0]] != selected:
@@ -638,7 +670,9 @@ class OverviewTab(ttk.Frame):
                 continue
             if selected == "Trafik kaybı" and row[1] not in ("Search Console CSV", "Search Console API"):
                 continue
-            if query:
+            if exact and row[2] != literal:
+                continue
+            if query and not exact:
                 english = " ".join((view.label(row[1], "en"), row[2],
                                     *(view.detail(value, "en", self.data["sample"]) for value in row[3:])))
                 if query not in (" ".join(map(str, row[1:])) + " " + english).casefold():
@@ -655,6 +689,7 @@ class OverviewTab(ttk.Frame):
             warning = self.data.get("period_warning")
             caution = self.app.tr("Teknik bulgular kesin neden değildir.")
             self.status.set(f"{len(matches)}/{len(self.data['actions'])} {self.app.tr('eylem')} · " +
+                             (self.app.tr("Tam URL filtresi") + " · " if exact else "") +
                             (view.label(warning, self._language) + " · " if warning else "") + caution)
         if matches:
             item = selection[0] if selection and self.tree.exists(selection[0]) else str(matches[0][0])
@@ -664,7 +699,22 @@ class OverviewTab(ttk.Frame):
             self.select()
         else:
             self.source_button.configure(state="disabled")
+            self.related_button.configure(state="disabled")
             self.write_detail(self.app.tr("Bu filtrede eylem yok; kaynak durumlarını kontrol edin."))
+
+    def query_changed(self, *_):
+        if self.query.get().strip() != self.exact_query:
+            self.exact_query = None
+        self.render_actions()
+
+    def show_related(self):
+        if not self.data or not self.tree.selection():
+            return
+        row = self.data["actions"][int(self.tree.selection()[0])]
+        self.filter_box.current(0)
+        self.exact_query = row[2]
+        self.query.set(row[2])
+        self.render_actions()
 
     def copy_prompt(self):
         prompt = ("Ekli Metrivue raporunu incele. Yalnız rapordaki doğrulanabilir verilere dayan. "
@@ -682,6 +732,10 @@ class OverviewTab(ttk.Frame):
         if not sel or not self.data:
             return
         row = self.data["actions"][int(sel[0])]
+        count = sum(other[2] == row[2] for other in self.data["actions"]) - 1
+        self.related_button.configure(
+            text=self.app.tr("Diğer URL kayıtları") + f" ({count})",
+            state="normal" if count > 0 else "disabled")
         evidence, advice, timing = (view.detail(value, self._language, self.data["sample"]) for value in row[3:])
         sample_target = self.sample_target(row) if self.data["sample"] else None
         can_jump = not self.data["sample"] or sample_target is not None

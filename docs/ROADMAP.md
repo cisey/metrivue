@@ -11,9 +11,12 @@ Beş ana sekme korunur; yeni ürün özelliği veya ağ isteği eklenmez.
   profil ön koşulları. F01 kapsamı sınırlı: karşılığı olmayan veya farklı
   dönemli kaynak satırları kullanılmaz; gerçek kaynakları örnekle doldurmaz.
   F05: profil kaydının yerel raporları yeniden yükleme gereksinimi korunur.
-- **Paket 2 (bekliyor, F06–F08):** Gelirden mevcut kazanç değişimine doğrudan
-  erişim; seçili tam URL'nin diğer kayıtları; mevcut rapor kaynak/dönem
-  etiketlerinin tutarlılığı (örnek ve gerçek ayrı).
+- **Paket 2 (aday, F06–F08):** Gelirden mevcut kazanç değişimine doğrudan
+  erişim (aynı profil ve dönem; otomatik veri isteği yok); seçili tam URL'nin
+  diğer kayıtları; sonraki getirme ve gösterilen dönem etiketlerinin
+  ayrılması (örnek ve gerçek ayrı). Başlangıçtaki yinelenen/etkisiz
+  kontroller kaldırıldı. Ayrıntılı raporların varsayılan kaynak gecikme
+  açıklaması F12 ile birlikte kontrol edilecek.
 - **Paket 3 (bekliyor, F09–F12):** DPI/klavye, çoklu URL araçlarını
   sadeleştirme, CSV adımlarını gruplama, kalan görünüm yerelleştirmesi.
   Bütçe/bekleme, iptal ve farklı tarama kapsamları korunur.

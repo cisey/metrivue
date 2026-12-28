@@ -117,7 +117,7 @@ class App(tk.Tk):
         self.profile_combo = ttk.Combobox(bar, width=12, state="readonly")
         self.profile_combo.pack(side="left", padx=8, fill="x", expand=True)
         self.profile_combo.bind("<<ComboboxSelected>>", self.select_profile)
-        self.profile_button = ttk.Button(bar, text="Siteleri yönet", command=self.open_profiles)
+        self.profile_button = ttk.Button(bar, text="Siteleri yönet", command=self.open_profiles_from_header)
         self.profile_button.pack(side="left")
         self.btn_connect = ttk.Button(bar, text="Google'a Bağlan", command=self.connect_google)
         self.btn_connect.pack(side="left", padx=8)
@@ -245,6 +245,10 @@ class App(tk.Tk):
             messagebox.showinfo(self.tr("İşlem sürüyor"), self.tr("Siteyi değiştirmeden önce mevcut işlemin tamamlanmasını bekleyin."))
             return False
         return self.profile_store is not None
+
+    def open_profiles_from_header(self):
+        manual_url = (self.health_snapshot or {}).get("url") if not self.active_profile() else None
+        self.open_profiles(manual_url=manual_url)
 
     def open_profiles(self, google_site=None, manual_url=None):
         if self.profiles_available():

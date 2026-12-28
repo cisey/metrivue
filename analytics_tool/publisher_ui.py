@@ -30,9 +30,10 @@ class PublisherTab(ttk.Frame):
         self.summary = view.LocalizedVar(self, app, formatter=view.revenue_summary)
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=6)
-        for label, var in (("Başlangıç", self.start), ("Bitiş", self.end)):
-            ttk.Label(bar, text=label).pack(side="left")
-            ttk.Entry(bar, textvariable=var, width=12).pack(side="left", padx=4)
+        ttk.Label(bar, text="Sonraki getirme dönemi").pack(side="left", padx=(0, 6))
+        ttk.Entry(bar, textvariable=self.start, width=12).pack(side="left", padx=4)
+        ttk.Label(bar, text="–").pack(side="left")
+        ttk.Entry(bar, textvariable=self.end, width=12).pack(side="left", padx=4)
         self.load_button = ttk.Button(bar, text="Raporları getir", style="Primary.TButton", command=self.load)
         self.load_button.pack(side="left", padx=6)
         self.demo_button = ttk.Button(bar, text="Temsili örnek", command=self.example)
@@ -40,11 +41,17 @@ class PublisherTab(ttk.Frame):
         notice_button(bar, NOTICE, tr=lambda text: view.label(text, self.status.language)).pack(side="right")
         self.scope_button = ttk.Button(bar, text="Kapsam / kalite", command=self.show_scope)
         self.scope_button.pack(side="right", padx=(0, 4))
-        wrapped_label(self, textvariable=self.summary, font=("Segoe UI", 11, "bold")).pack(fill="x", pady=2)
+        summary_row = ttk.Frame(self)
+        summary_row.pack(fill="x", pady=2)
+        self.change_button = ttk.Button(summary_row, text="Değişimi incele", command=self.show_change,
+                                        state="disabled")
+        self.change_button.pack(side="right", padx=(6, 0))
+        wrapped_label(summary_row, textvariable=self.summary, font=("Segoe UI", 11, "bold")).pack(side="left", fill="x", expand=True)
         wrapped_label(self, textvariable=self.status).pack(fill="x", pady=2)
         row = ttk.Frame(self)
         row.pack(fill="x")
         self.request_window = None
+        self.change_window = None
         self.request_button = ttk.Button(row, text=ad_requests_ui.title(self.status.language), command=self.show_requests)
         self.request_button.pack(side="right", padx=(6, 0))
         self.progress = ttk.Progressbar(row, mode="determinate", value=0)
@@ -54,14 +61,14 @@ class PublisherTab(ttk.Frame):
         self.policy = self.table(notebook, "Resmî politika kayıtları",
                                  ("Adres", "Kapsam", "İşlem", "Konu", "İlk tespit", "Son tespit", "Uyarı tarihi", "Etkilenen istek"),
                                  (260, 115, 210, 350, 110, 110, 110, 120))
-        self.breakdown = self.table(notebook, "Gelir kırılımları",
+        self.breakdown = self.table(notebook, "Gelir kırılımları · yalnız seçili dönem",
                                     ("Kırılım", "Grup", "Tahmini gelir"), (220, 400, 240))
         self._mv_relocalize = self.relocalize
         self.after(100, self.poll)
 
     def display_status(self, raw, language):
         if self.data is not None and raw == self._result_status:
-            return view.revenue_status(self.data, language, self.sample)
+            return view.label("Gösterilen: ", language) + view.revenue_status(self.data, language, self.sample)
         return view.status_text(raw, language)
 
     def display_row(self, row, key):
@@ -98,6 +105,35 @@ class PublisherTab(ttk.Frame):
         frame.columnconfigure(0, weight=1)
         return tree
 
+    def show_change(self):
+        """Move the existing requested periods to earnings analysis; never fetch automatically."""
+        if self.app.busy or not self.data or not self.data.get("periods"):
+            return
+        from .weekly_ui import WeeklyWindow
+        from . import weekly
+        current, previous = self.data["periods"]
+        dates = (*previous[:2], *current[:2])
+        try:
+            weekly.periods(dates)
+        except (TypeError, ValueError):
+            self.status.set("Geçerli dönemleri yeniden seçin.")
+            return
+        if self.sample:
+            # The revenue screen's existing synthetic amounts are carried explicitly.
+            if self.change_window is None or not self.change_window.winfo_exists():
+                self.change_window = WeeklyWindow(self.app, sample=True, initial_dates=dates,
+                                                  sample_revenue_pair=(previous[2][0], current[2][0]))
+            self.change_window.bottom_tabs.select(self.change_window.revenue_tab)
+            self.change_window.set_status("Örnek gelir değişimi · destekleyici metrikler temsili.")
+            self.change_window.deiconify()
+            self.change_window.lift()
+            return
+        profile = self.app.active_profile()
+        if not profile or (profile.get("ad_account"), profile.get("ad_domain")) != (self.data.get("account"), self.data.get("site")):
+            self.status.set("Seçili site için AdSense hesabı ve alan adı eşleştirilmeli.")
+            return
+        self.app.overview_tab.show_weekly(dates=dates, revenue=True)
+
     def show_scope(self):
         if self._scope_model is None:
             return None
@@ -116,7 +152,11 @@ class PublisherTab(ttk.Frame):
     def reset(self):
         if self.request_window is not None:
             self.request_window.close()
+        if self.change_window is not None and self.change_window.winfo_exists():
+            self.change_window.destroy()
+        self.change_window = None
         self.data = None
+        self.change_button.configure(state="disabled")
         self._scope_model = None
         self._result_status = None
         self.sample = False
@@ -132,6 +172,7 @@ class PublisherTab(ttk.Frame):
         self._scope_model = report_scope.publisher_model(
             data, sample=sample, profile=self.app.active_profile())
         self.summary.set(data["comparison"])
+        self.change_button.configure(state="normal" if data.get("periods") else "disabled")
         self._result_status = data["caption"] + "\nPolitika sorgusu UTC: " + data["fetched"] + "\n" + \
                               " | ".join(f"{k}: {v}" for k, v in data["statuses"].items())
         self.status.set(self._result_status)

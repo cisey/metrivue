@@ -180,7 +180,8 @@ class ReportingLanguageTests(unittest.TestCase):
             self.switch(lang)
             self.assertEqual(tab.loaded_caption, raw)
             self.assertEqual(tab.status.get(), raw)
-            self.assertEqual(tab.status.display(lang), expected if lang == "en" else raw)
+            prefix = "Displaying: " if lang == "en" else "Gösterilen: "
+            self.assertEqual(tab.status.display(lang), prefix + (expected if lang == "en" else raw))
             self.assert_status_displayed(tab, lang)
         self.assertEqual(statuses["GA4"], provider)
         # A legacy flattened caption cannot know where provider text ends.

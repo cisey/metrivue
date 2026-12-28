@@ -61,7 +61,7 @@ def snapshot_resources(app):
 
 
 class WeeklyWindow(tk.Toplevel):
-    def __init__(self, app, sample=False, parent=None):
+    def __init__(self, app, sample=False, parent=None, initial_dates=None, sample_revenue_pair=None):
         super().__init__(parent or app)
         self.app, self.sample, self.tr = app, sample, app.tr
         self.profile = dict(app.active_profile() or {}) if not sample else {}
@@ -98,7 +98,7 @@ class WeeklyWindow(tk.Toplevel):
         body.pack(fill="both", expand=True)
         bar = ttk.Frame(body)
         bar.pack(fill="x")
-        self.dates = [tk.StringVar(self, value=v) for v in weekly.defaults()]
+        self.dates = [tk.StringVar(self, value=v) for v in (initial_dates or weekly.defaults())]
         self.entries = []
         for i, var in enumerate(self.dates):
             if i in (0, 2):
@@ -180,7 +180,7 @@ class WeeklyWindow(tk.Toplevel):
         self.scope_panel = report_scope.ScopePanel(scope_tab, None, tr=self.tr, height=4)
         self.scope_panel.pack(fill="both", expand=True)
         self.show_scope()
-        revenue_tab = ttk.Frame(self.bottom_tabs, padding=4)
+        self.revenue_tab = revenue_tab = ttk.Frame(self.bottom_tabs, padding=4)
         self.bottom_tabs.add(revenue_tab, text=revenue_change.LABEL)
         self.revenue_status = tk.StringVar(self)
         self.revenue_note = ttk.Label(revenue_tab, textvariable=self.revenue_status,
@@ -328,7 +328,7 @@ class WeeklyWindow(tk.Toplevel):
         if sample:
             self.records = {1: (self.dates[2].get(), "Tema", "Demo · A → B")}
             self.event_records = alerts.demo_events(self.dates_text())
-            self.render(weekly.demo(self.dates_text()), dates=self.dates_text())
+            self.render(weekly.demo(self.dates_text(), revenue_pair=sample_revenue_pair), dates=self.dates_text())
         elif self.profile:
             self.set_status(PERIOD_ERROR if app.connected else "Profil seçip Google’a bağlanın.")
             self.notes.bind("<<TreeviewSelect>>", self.select)

@@ -39,9 +39,9 @@ class PageAnalysisTab(ttk.Frame):
         self.status = view.LocalizedVar(self, app, value="Site seçin ve Google'a bağlanın veya temsili örneği açın.", formatter=self.display_status)
         controls = ttk.Frame(self)
         controls.pack(fill="x", pady=6)
-        ttk.Label(controls, text="Başlangıç").pack(side="left")
+        ttk.Label(controls, text="Sonraki getirme dönemi").pack(side="left", padx=(0, 6))
         ttk.Entry(controls, textvariable=self.start, width=12).pack(side="left", padx=4)
-        ttk.Label(controls, text="Bitiş").pack(side="left")
+        ttk.Label(controls, text="–").pack(side="left")
         ttk.Entry(controls, textvariable=self.end, width=12).pack(side="left", padx=4)
         self.load_button = ttk.Button(controls, text="Sayfaları getir", style="Primary.TButton", command=self.load)
         self.load_button.pack(side="left", padx=6)
@@ -90,8 +90,10 @@ class PageAnalysisTab(ttk.Frame):
     def display_status(self, raw, language):
         if self._report_status and raw == self._report_status[0]:
             _, name, start, end, statuses = self._report_status
-            return view.page_report_status(name, start, end, statuses, language)
-        return view.status_text(raw, language)
+            prefix = view.label("Gösterilen: ", language) if statuses is not None else ""
+            return prefix + view.page_report_status(name, start, end, statuses, language)
+        display = view.status_text(raw, language)
+        return view.label("Gösterilen: ", language) + display if self.sample and self.rows else display
 
     def set_report_status(self, raw, name, start, end, statuses=None):
         self._report_status = (raw, name, start, end, statuses)

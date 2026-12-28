@@ -46,6 +46,8 @@ class StarterTests(unittest.TestCase):
         self.assertTrue(overview.start.winfo_ismapped())
         self.assertFalse(overview.notebook.winfo_ismapped())
         self.assertTrue(overview.start_refresh.instate(("disabled",)))
+        self.assertFalse(overview.start_refresh.winfo_ismapped())
+        self.assertFalse(overview.status_label.winfo_ismapped())
         with patch("SiteHealth.fetch", side_effect=AssertionError("unexpected HTTP")), \
                 patch("urllib.request.urlopen", side_effect=AssertionError("unexpected HTTP")):
             overview.start_sample.invoke()
