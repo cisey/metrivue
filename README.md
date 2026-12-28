@@ -330,6 +330,21 @@ Bunlar matematiksel/gözlemsel inceleme araçlarıdır, neden-sonuç veya düzel
 
 ### Genel Bakış ve rapor kütüphanesi
 
+**İlk SEO kontrolü** mevcut sekmeleri yerelde okur. Seçili profilde son yedi
+günde Çoklu URL’de doğrudan gözlenen 404, 410 veya 5xx önce gelir. Teknik
+öncelik eşitse tam URL sırası kullanılır. Onayla mevcut tabloda satırı gösterir.
+
+İçerik için Trafik kaybı’nda seçili sayfanın önceden yüklenmiş GSC web
+karşılaştırması ve Arama sorguları sonucu gerekir. Bu düğme sorgu göndermez.
+Eşit, ardışık dönemlerin sonu 4–14 gün geride olmalı. Her iki dönemde en
+az 100 gösterim, sıra 4–20, sayfa ve ortak sorgu başına en çok bir sıra
+oynama aranır. En az iki ortak sorgu sayfa toplamlarıyla uyuşmalı. 5.000
+satır sınırına ulaşan sonuç kullanılmaz. Tıklamalar düşmüş, güncel CTR
+en çok %2 ve hem net hem sabit ağırlıklı sorgu içi düşüş en az bir yüzde
+puan olmalı. Bunlar yerel inceleme eşikleridir. Eksik sorgular olabilir.
+Tam HTML, başlık, kendine canonical ve açık bir engel bulunmaması gerekir.
+GA4 yalnız aynı tarihli ek bağlamdır. Neden veya sonuç garantisi yok.
+
 Önce bir site profili seçin ve istediğiniz kaynak sekmelerinde sonuçları yükleyin.
 **Genel Bakış → Sonuçları birleştir** yeni ağ isteği yapmadan mevcut gerçek
 sonuçları toplar. Google zorunlu değildir; CSV ve teknik bulgular tek başına
@@ -692,6 +707,20 @@ Save/edit/delete dated categories and short notes locally without Google. Date m
 These are mathematical/observational tools, not causation or proof of remediation. No new automatic Google calls, paid service or external sharing. Samples remain separate and local weekly CSV/Markdown includes the analysis. Live-account acceptance of these packages is still pending.
 
 ### Overview and report library
+
+**Next SEO check** reads current tabs locally. Direct 404, 410 or 5xx
+observations in Multi-URL within seven days come first, using technical
+priority and exact URL order. Confirm to locate the existing row.
+Content review requires the selected Traffic loss page and its already
+loaded GSC web queries. Equal adjacent windows end 4–14 days ago.
+Both need 100+ impressions, average position 4–20 and at most one position
+of movement for the page and each query. Two or more common queries must
+reconcile to the page totals. Capped responses are excluded. Clicks must
+fall, current CTR must be at most 2%, and both net and fixed-weight CTR
+must drop by at least one percentage point. These are local heuristics.
+Missing queries remain possible. Complete direct HTML with title, self
+canonical and no detected block is required. GA4 only provides context.
+No extra fetch, causal inference, report or AI output.
 
 Combine loaded results without new requests; Google is optional and sample/real remain separate. Review source-labelled policy records, earnings declines, search click loss, technical evidence and low CTR opportunities. Suggested CTR threshold: at least 100 impressions, CTR ≤2%, average position 4–20; prioritization for loss ≥10 clicks or ≥30% from at least 20 prior clicks. These are Metrivue heuristics, not Google rules. Charts compare matched exact URL clicks (not site total; gross loss/gain and unknown counts shown) and independently verified comparable site earnings. Different currency/warnings suppress bars; zero previous value produces unknown percentage; negative earnings show numbers, not positive bars. Technical scan timestamps differ from report periods, and same-URL earnings are not presented as the cause of traffic loss.
 

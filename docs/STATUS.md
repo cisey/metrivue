@@ -1,6 +1,12 @@
 # Durum / Status
 
-## 2026-12-28 — Reklam istekleri · çevrimdışı pilot adayı
+## 2026-12-28 — İlk SEO kontrolü · pilot adayı
+
+Tamamlayıcı 1 ve 2 birlikte. Genel Bakış yalnız oturumdaki uygun kanıtla tek manuel kontrol seçer. Sorgu ağırlığındaki değişim tek başına içerik önerisi üretmez. Yeni istek, çıktı veya kayıt yok.
+
+## 2026-12-28 — Reklam istekleri · #45 pilotta
+
+Sekiz özellikli özel Windows test paketi `24e3dee` üzerinden hazırlandı. Gerçek cihaz ve Google kabulü bekliyor.
 
 Gelir ekranında kullanıcı beyanlı iki dönem toplamı elle veya iki satırlık CSV ile karşılaştırılır. Eşleşen istekler / toplam istekler ve yüzde puan farkı yalnız geçerli paydalarda gösterilir. AdSense API fiyatlandırması doğrulanmadı. Bu araç yeni istek ya da kayıt üretmez. Gerçek hesap kabulü yapılmadı.
 

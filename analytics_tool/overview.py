@@ -1,5 +1,5 @@
 """Local evidence-based priorities and reports. No Google or HTTP requests here."""
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from decimal import Decimal
 from html import escape
 import re
@@ -88,6 +88,12 @@ def bar_fractions(metric):
     maximum = max(a, b)
     return (float(a / maximum), float(b / maximum)) if maximum else (0.0, 0.0)
 
+
+
+def ctr_candidate(row):
+    impressions, ctr, pos = row["impressions"], row["ctr"], row["position"]
+    return (impressions is not None and impressions >= CTR_IMPRESSIONS and ctr is not None
+            and 0 <= ctr <= CTR_THRESHOLD and pos is not None and 4 <= pos <= 20)
 
 
 def build(profile, traffic=None, page=None, publisher=None, technical=None, health=None, sample=False, index_records=(), single_records=(), query_report=None, sitemap_report=None):
@@ -181,13 +187,7 @@ def build(profile, traffic=None, page=None, publisher=None, technical=None, heal
         selected_periods["Sayfa performansı"] = page.get("period")
         section("Sayfa analizi", caption, ("Tam URL", "GSC tıklama", "Gösterim", "CTR", "Ort. sıra", "GA4 görüntüleme",
                 "AdSense tahmini gelir", "HTTP", "Tarama UTC"), [row_values(r, page["currency"]) for r in rows])
-        opportunities = []
-        for r in rows:
-            impressions, ctr, pos = r["impressions"], r["ctr"], r["position"]
-            if (impressions is not None and impressions >= CTR_IMPRESSIONS and ctr is not None
-                    and 0 <= ctr <= CTR_THRESHOLD and pos is not None and 4 <= pos <= 20):
-                opportunities.append(r)
-        for r in sorted(opportunities, key=lambda r: (-r["impressions"], r["url"])):
+        for r in sorted(filter(ctr_candidate, rows), key=lambda r: (-r["impressions"], r["url"])):
             action(1, "GSC CTR fırsatı", r["url"], f"{r['impressions']} gösterim · CTR %{r['ctr']*100:.2f} · sıra {format_position(r['position'])}",
                    "Sorgu niyetini, başlığı ve açıklamayı incele; artış garantisi yok.", caption)
     else:
@@ -410,3 +410,61 @@ def demo():
                                       (profile["url"] + "kelimeler", 20, 200)]),
                      evidence=dict(base=profile["url"], urls=(profile["url"] + "rehber", profile["url"] + "eski"),
                                    read_urlsets=1, complete=True, discovered_at="TEMSİLİ")))
+
+
+def next_seo(profile, scans, traffic=None, selected=None, *, now=None):
+    """One verification in the current session, never part of saved actions."""
+    from . import diagnosis, technical
+    from .technical_diff import timeline
+    from .traffic_loss import validate_periods, GOOGLE_LIMIT
+    from .url_migration import _url
+    from urllib.parse import urlsplit
+    now = now or datetime.now(timezone.utc)
+    if not profile or not profile.get("url") or not _url(profile.get("url")):
+        return None
+    access, html, seen = [], {}, set()
+    for row in scans:
+        url = row.get("url") if isinstance(row, dict) else None
+        if (not _url(url) or url.strip() != url or not scoped(profile["url"], url)
+                or not within_site(profile, url) or urlsplit(profile["url"]).scheme != urlsplit(url).scheme):
+            continue
+        if url in seen:
+            return None
+        seen.add(url)
+        stamp = next(iter(timeline([row], url)), None)
+        if (not stamp or not timedelta(0) <= now-datetime.fromisoformat(stamp) <= timedelta(days=7)
+                or row.get("error") != ""):
+            continue
+        checks = diagnosis.checks(row, str)
+        if checks[diagnosis.HTTP].found is True:
+            if (isinstance(row.get("issues"), (tuple, list))
+                    and all(isinstance(item, (tuple, list)) and len(item) == 2
+                            and type(item[0]) is int and 0 <= item[0] <= 3 for item in row["issues"])):
+                access.append((row, stamp))
+        elif all(item.found is False for item in checks.values()) and row["canonical"][0] == url:
+            html[url] = stamp
+    if access:
+        best, stamp = min(access, key=lambda item: technical.priority(item[0], {}))
+        return best["url"], stamp, best["status"], None
+
+    proof = getattr(traffic, "seo_mix", None)
+    if not proof:
+        return None
+    (prop, dates), url, pair, mix = proof
+    if (url != selected or url not in html or not prop or prop != profile.get("sc")
+            or traffic.diagnosis_scope != (prop, dates) or traffic.page_scope != ("google", prop, dates)
+            or traffic.seo_pairs.get(url) != pair or not all(url in side for side in traffic.period_urls)
+            or max(map(len, traffic.period_urls)) >= GOOGLE_LIMIT):
+        return None
+    try:
+        a, b, c, d = validate_periods(*dates)
+    except (TypeError, ValueError):
+        return None
+    if (c-b).days != 1 or not 4 <= (now.date()-d).days <= 14:
+        return None
+    old, new = pair
+    if ([r for r in traffic if r[0] == url] != [(url, old[0], new[0], new[0]-old[0])]
+            or new[0] >= old[0] or mix.status != "ok" or mix.net*100 > -1 or mix.within*100 > -1
+            or not ctr_candidate(dict(impressions=new[1], ctr=mix.rates[1], position=new[3]))):
+        return None
+    return url, html[url], 200, (dates, old, new, mix)
