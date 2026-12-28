@@ -596,6 +596,9 @@ EN.update({'Arama farkı analizi': 'Search clicks change', 'Matematiksel göster
 
 
 def translate(text, language):
+    from .localized_status import LocalizedStatus
+    if isinstance(text, LocalizedStatus):
+        return text.english if language == "en" else str(text)
     if language != "en":
         return text
     if text in EN:
@@ -1216,4 +1219,75 @@ EN.update({
     "Hedefin ayrı kaydı": "Independent target record",
     "Her kayıt kendi zamanına ve son yanıtına aittir. Robots sinyali tarayıcıya özel olabilir.":
         "Each record reflects its own time and final response. Robots signals may be crawler-specific.",
+})
+
+# Native prompt titles and app-owned messages (Windows button labels follow OS locale).
+EN.update({
+    "İşlem tamamlanamadı. Teşhis kaydı için diagnostics/metrivue.log dosyasını kontrol edin.": "Could not complete the operation. Check diagnostics/metrivue.log for diagnostic information.",
+    "Google bağlantısı": "Google connection",
+    "Google Cloud'dan indirdiğiniz Masaüstü uygulaması OAuth JSON dosyasını seçin. Dosya bu uygulamanın klasörüne client_secret.json olarak kaydedilecek. Web istemcisi uygun değildir.": "Select the Desktop app OAuth JSON file you downloaded from Google Cloud. It will be saved as client_secret.json in this application's folder. A web client is not supported.",
+    "Google Masaüstü OAuth JSON dosyası": "Google Desktop OAuth JSON file",
+    "Kaydedildi": "Saved",
+    "İşlem sürüyor": "Operation in progress",
+    "Siteyi değiştirmeden önce mevcut işlemin tamamlanmasını bekleyin.": "Wait for the current operation to finish before changing the site.",
+    "Bu klasördeki Google oturumu (token.json) silinsin mi? Kaydedilmiş raporlar, profiller ve geçmiş kalır. Tarayıcıdaki Google oturumu ve Google izinleri kapanmaz.": "Remove the Google session (token.json) in this folder? Saved reports, profiles and history remain. This does not sign out of Google in the browser or revoke Google permissions.",
+    "URL yok": "No URL",
+    "Tam URL içeren Search Console sayfa raporunu seçin.": "Select a Search Console page report containing full URLs.",
+    "Denetim sürüyor": "Audit in progress",
+    "Mevcut denetimin bitmesini bekleyin.": "Wait for the current audit to finish.",
+    "Veri eksik": "Missing data",
+    "Önce metrikleri ve bir site denetimini tamamlayın.": "Complete the metrics report and a site audit first.",
+    "Birleşik rapor": "Combined report",
+    "Rapor farklı site ve dönem bilgileri içerebilir. Gelir ve URL verilerini paylaşmadan önce kontrol edin. Kaydedilsin mi?": "The report may contain information from different sites and periods. Review revenue and URL data before sharing. Save the report?",
+    "Site seç": "Select site",
+    "En az bir kaynak seçmelisin (Analytics, Search Console veya AdSense).": "Select at least one source (Analytics, Search Console or AdSense).",
+    "Veri yok": "No data",
+    "Önce 'Getir'e bas ve soldan geçerli bir tablo seç.": "First click Fetch and select a valid table on the left.",
+    "Önce 'Getir'e bas.": "Click Fetch first.",
+    "\n\nBu dosyayı bir yapay zeka aracına yükleyip soru sorabilirsin.": "\n\nYou can upload this file to an AI tool and ask questions.",
+    "Görünüm": "Appearance",
+    "Görünüm ayarları kaydedilemedi; bu oturumda uygulanır.": "Appearance preferences could not be saved; they apply to this session.",
+    "Site seçilemedi": "Could not select site",
+    "Mevcut client_secret.json değiştirilsin mi?": "Replace the existing client_secret.json?",
+    "Oturum silinemedi": "Could not remove session",
+    "token.json silinemedi. Dosya izinlerini kontrol edin.": "Could not remove token.json. Check file permissions.",
+    "Rapor seç": "Select report",
+    "Önce soldaki listeden bir rapor seç.": "Select a report from the list on the left first.",
+    "Kaynak eşleşmesi": "Source mapping",
+    "Site eşleşmesi değişti. Siteyi yeniden seçin.": "The site mapping changed. Select the site again.",
+    "Kaynak seç": "Select source",
+    "Analytics ve AdSense": "Analytics and AdSense",
+    "Bu rapor için {source} kaynağı seçili olmalı.": "Select {source} for this report.",
+    "Tarih hatası": "Date error",
+    "Tarih okunamadı: {error}\nBiçim: 2026-10-19": "Could not read date: {error}\nFormat: 2026-10-19",
+    "CSV kaydedilemedi": "Could not save CSV",
+    "Markdown kaydedilemedi": "Could not save Markdown",
+    "Rapor şuraya kaydedildi:\n": "Report saved to:\n",
+    "Dosya okunamadı veya uygulama klasörüne yazılamadı.": "Could not read the file or write to the application folder.",
+    "Kayıt hatası": "Save error",
+    "Paket hatası": "Package error",
+    "Taşınabilir paketin Google bileşenleri eksik. ZIP dosyasını yeniden çıkarın.\n": "The portable package is missing Google components. Extract the ZIP again.\n",
+    "Kütüphane eksik": "Missing library",
+    "\n\nŞimdi otomatik kurulsun mu? (1-2 dakika sürebilir)": "\n\nInstall automatically now? (This may take 1–2 minutes.)",
+    "\n\nKullanılan Python:\n": "\n\nPython in use:\n",
+    "Kurulumdan sonra da yüklenemedi:\n": "Still could not load after installation:\n",
+    "Bu uygulamanın kullandığı Python'da gerekli kütüphane yüklenemedi:\n": "The required library could not be loaded in the Python used by this application:\n",
+    "Site profili": "Site profile",
+    "Mevcut profili değiştir": "Change existing profile",
+    "'{profile}' profilinin URL'si değişecek. Eski geçmiş silinmez, ancak yeni profil kimliğiyle görünmez. Yeni bir site ekliyorsanız Hayır'a, ardından Yeni'ye basın. Mevcut profil değiştirilsin mi?": "The URL for profile '{profile}' will change. The previous history is not deleted, but it will not appear under the new profile identity. If adding a new site, click No, then New. Change the existing profile?",
+    "Girilen URL ve Google mülk/hesap eşleştirmeleri size mi ait ve doğru mu?": "Do you own the entered URL and Google property/account mappings, and are they correct?",
+    "Site kaydedilemedi": "Could not save site",
+    "Profili sil": "Delete profile",
+    "{name} profili silinsin mi? Raporlar ve tarama geçmişi silinmez.": "Delete profile {name}? Reports and scan history are not deleted.",
+    "Profil silinemedi": "Could not delete profile",
+    "Geçerli bir site adı yazın.": "Enter a valid site name.",
+    "Search Console mülkü başlangıç URL'sini kapsamıyor.": "The Search Console property does not cover the starting URL.",
+    "GA4 mülk kimliği properties/123 biçiminde olmalı.": "The GA4 property ID must use the properties/123 format.",
+    "AdSense hesabı ve site alan adı birlikte belirtilmeli.": "Specify both the AdSense account and site domain.",
+    "AdSense hesabı accounts/pub-123 biçiminde olmalı.": "The AdSense account must use the accounts/pub-123 format.",
+    "AdSense sitesi düz alan adı olmalı.": "The AdSense site must be a plain domain name.",
+    "AdSense alan adı başlangıç URL'sini kapsamıyor.": "The AdSense domain does not cover the starting URL.",
+    "Düzenlenecek kayıt bulunamadı.": "Could not find the record to edit.",
+    "Bu site adı zaten kayıtlı.": "This site name is already saved.",
+    "Site bulunamadı.": "Site not found.",
 })

@@ -56,18 +56,18 @@ def manage_profiles(app, google_site=None):
         try:
             profile = make_profile(**{k: maps.get(k, {}).get(v.get(), v.get()) for k, v in fields.items()})
             if previous and store.profiles[previous]["url"] != profile["url"]:
-                if not messagebox.askyesno("Mevcut profili değiştir",
-                        f"'{previous}' profilinin URL'si değişecek. Eski geçmiş silinmez, ancak yeni profil kimliğiyle görünmez. "
-                        "Yeni bir site ekliyorsanız Hayır'a, ardından Yeni'ye basın. Mevcut profil değiştirilsin mi?",
+                if not messagebox.askyesno(app.tr("Mevcut profili değiştir"),
+                        app.tr("'{profile}' profilinin URL'si değişecek. Eski geçmiş silinmez, ancak yeni profil kimliğiyle görünmez. "
+                        "Yeni bir site ekliyorsanız Hayır'a, ardından Yeni'ye basın. Mevcut profil değiştirilsin mi?").format(profile=previous),
                         parent=dialog):
                     return
-            if not messagebox.askyesno("Site profili", "Girilen URL ve Google mülk/hesap eşleştirmeleri size mi ait ve doğru mu?",
+            if not messagebox.askyesno(app.tr("Site profili"), app.tr("Girilen URL ve Google mülk/hesap eşleştirmeleri size mi ait ve doğru mu?"),
                                        parent=dialog):
                 return
             store.put(profile, previous, activate=True)
             app.refresh_profile_selection(apply=True)
         except (OSError, ValueError, TypeError) as exc:
-            messagebox.showerror("Site kaydedilemedi", str(exc), parent=dialog)
+            messagebox.showerror(app.tr("Site kaydedilemedi"), app.tr(str(exc)), parent=dialog)
             return
         dialog.destroy()
 
@@ -75,14 +75,14 @@ def manage_profiles(app, google_site=None):
         name = selected.get()
         if not name or not app.profiles_available():
             return
-        if not messagebox.askyesno("Profili sil", f"{name} profili silinsin mi? Raporlar ve tarama geçmişi silinmez.", parent=dialog):
+        if not messagebox.askyesno(app.tr("Profili sil"), app.tr("{name} profili silinsin mi? Raporlar ve tarama geçmişi silinmez.").format(name=name), parent=dialog):
             return
         try:
             was_active = store.active == name
             store.remove(name)
             app.refresh_profile_selection(apply=was_active)
         except (OSError, ValueError) as exc:
-            messagebox.showerror("Profil silinemedi", str(exc), parent=dialog)
+            messagebox.showerror(app.tr("Profil silinemedi"), app.tr(str(exc)), parent=dialog)
             return
         chooser.config(values=sorted(store.profiles))
         new()
@@ -103,7 +103,7 @@ def manage_profiles(app, google_site=None):
         try:
             count = transfer_local_data(source, BASE)
         except (OSError, ValueError, TypeError) as exc:
-            messagebox.showerror(app.tr("Aktarım tamamlanamadı"), str(exc), parent=dialog)
+            messagebox.showerror(app.tr("Aktarım tamamlanamadı"), app.tr(str(exc)), parent=dialog)
             return
         finally:
             dialog.configure(cursor="")

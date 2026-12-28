@@ -3,6 +3,7 @@ import re
 import tkinter as tk
 
 from .appearance import translate
+from .localized_status import LocalizedStatus, display_status
 from .overview_display import detail as overview_detail
 
 
@@ -140,7 +141,7 @@ def page_report_status(name, start, end, statuses, language):
     # The mapping identifies genuine app-source boundaries. Never split or
     # translate provider text, even if it contains a lookalike source label.
     return heading + " | " + " | ".join(
-        f"{label(source, language)}: {value}" for source, value in statuses.items()
+        f"{label(source, language)}: {display_status(value, language)}" for source, value in statuses.items()
     )
 
 
@@ -164,7 +165,8 @@ def revenue_status(data, language, sample):
     if sample and language == "en" and caption.startswith("TEMSİLİ · "):
         caption = "SAMPLE · " + caption[len("TEMSİLİ · "):]
     prefix = "Policy query UTC: " if language == "en" else "Politika sorgusu UTC: "
-    parts = [source_status(f"{key}: {value}", language) for key, value in data["statuses"].items()]
+    parts = [f"{label(key, language)}: {display_status(value, language) if isinstance(value, LocalizedStatus) else label(value, language)}"
+             for key, value in data["statuses"].items()]
     return caption + "\n" + prefix + (label(fetched, language) if sample else fetched) + "\n" + " | ".join(parts)
 
 
