@@ -1,5 +1,9 @@
 # Durum / Status
 
+## 2026-12-28 — Sayfa içi hedefler · pilot adayı
+
+Çoklu URL’de tam text/html gözleminin son belgesi için sınırlı yerel özet. En fazla 2.000 bağlantı, 4.000 hedef ve değer başına 4.096 karakter. Sınır aşımı veya eksik kanıt bilinmiyor kalır. Takip geçmişi, CLI ve dışa aktarma değişmez.
+
 ## 2026-12-28 — Noindex beklentisi · pilot adayı
 
 Çoklu URL’de tek gözlem için geçici beklenti ve kapsamı ayrılmış meta / HTTP kanıtı. Yönlendirme hedefi kaynağa aktarılmaz. Genel teknik sinyaller, geçmiş, dışa aktarma ve CLI değişmez. Google dizin kararı bilinmiyor.
