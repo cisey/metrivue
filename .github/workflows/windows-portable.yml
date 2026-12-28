@@ -1,38 +1,36 @@
-name: Windows portable pilot
-
+name: Windows portable test d5ba78d
 on:
   push:
-    branches: [pilot-onceligi]
-    paths:
-      - '.github/workflows/windows-portable.yml'
-      - 'metrivue.py'
-      - 'Metrivue.spec'
-      - 'analytics_tool/**'
-      - 'SiteHealth.py'
-      - 'requirements.txt'
-      - 'examples/**'
-  workflow_dispatch:
+    branches: ['codex/build-windows-d5ba78d']
 
 permissions:
   contents: read
 
 jobs:
   portable:
-    # Ordinary development pushes validate the source UI only. Build on request.
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publish-pilot]')
     runs-on: windows-latest
     timeout-minutes: 20
-    outputs:
-      artifact_id: ${{ steps.upload.outputs.artifact-id }}
-      artifact_digest: ${{ steps.upload.outputs.artifact-digest }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: d5ba78d520ef61fc84f394eabe66ddac6be3f082
+          persist-credentials: false
+      - name: Verify approved source
+        run: |
+          if ((git rev-parse HEAD) -ne 'd5ba78d520ef61fc84f394eabe66ddac6be3f082') { throw 'Source mismatch' }
+          git rev-parse HEAD
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
           architecture: 'x64'
       - name: Install build dependencies
         run: python -m pip install -r requirements.txt pyinstaller==6.11.1
+      - name: Offline tests
+        run: |
+          python -B -X utf8 -m unittest test_sitehealth
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -X utf8 -m unittest discover -s tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Two-size Windows pilot layout functional acceptance
         shell: pwsh
         run: |
@@ -79,85 +77,35 @@ jobs:
           } finally { Pop-Location }
           Get-ChildItem dist/Metrivue -File -Recurse | Where-Object { $_.Name -match '^(token|client_secret|ayarlar|ui_settings|site_profiles)\.json$|\.sqlite3?$' } | Remove-Item -Force
           Get-ChildItem dist/Metrivue -Directory | Where-Object { $_.Name -in @('ciktilar', 'diagnostics') } | Remove-Item -Recurse -Force
+      - name: Verify portable contents and record hashes
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import hashlib
+          root = Path('dist/Metrivue')
+          names = sorted(p.relative_to(root) for p in root.rglob('*') if p.is_file())
+          expected = {'Metrivue.exe','Metrivue-CLI.exe','LICENSE','PILOT.md','README.md','_internal','examples'}
+          assert {p.parts[0] for p in names} == expected
+          assert {p.name for p in names if p.parts[0]=='examples'} == {p.name for p in Path('examples').iterdir()}
+          manifest = ['source d5ba78d520ef61fc84f394eabe66ddac6be3f082']
+          for p in names:
+              assert p.name.lower() not in {'client_secret.json','token.json','ayarlar.json','site_profiles.json','ui_settings.json','credentials.json','.env'}
+              assert p.suffix.lower() not in {'.db','.sqlite','.sqlite3','.log','.key','.pfx','.p12'}
+              assert not {'ciktilar','diagnostics','.git'}.intersection(p.parts)
+              content = (root/p).read_bytes()
+              digest = hashlib.sha256(content).hexdigest()
+              if p.suffix == '.exe':
+                  print(p, len(content), digest)
+              manifest.append(digest+'  '+p.as_posix())
+          print('Inventory verified',len(names))
+          (root/'BUILD-SHA256.txt').write_text(chr(10).join(manifest)+chr(10), encoding='utf-8')
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         id: upload
         with:
           name: Metrivue-Windows-x64
           path: dist/Metrivue/
           if-no-files-found: error
-          retention-days: 30
-
-  visual:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Capture both real Tk client sizes on a virtual display
-        shell: bash
-        run: |
-          if ! command -v xvfb-run >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y xvfb xauth
-          fi
-          python -m pip install pillow==11.3.0
-          xvfb-run -a -s "-screen 0 1600x900x24" python -u tools/overview_visual_acceptance.py "$RUNNER_TEMP/overview-acceptance"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Pilot-visual-acceptance
-          path: ${{ runner.temp }}/overview-acceptance/
-          if-no-files-found: error
-          retention-days: 30
-
-  publish:
-    # Publish only on an explicitly marked pilot commit, never on ordinary changes.
-    if: github.repository == 'cisey/metrivue' && github.ref == 'refs/heads/pilot-onceligi' && contains(github.event.head_commit.message, '[publish-pilot]')
-    needs: [portable, visual]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      ARTIFACT_ID: ${{ needs.portable.outputs.artifact_id }}
-      ZIP_SHA256: ${{ needs.portable.outputs.artifact_digest }}
-    steps:
-      - name: Verify tested archive and publish pilot prerelease
-        shell: bash
-        run: |
-          set -euo pipefail
-          ZIP_SHA256="${ZIP_SHA256#sha256:}"
-          curl --fail --silent --show-error --location \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "$GITHUB_API_URL/repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" \
-            --output Metrivue-Windows-x64.zip
-          printf '%s  %s\n' "$ZIP_SHA256" Metrivue-Windows-x64.zip | sha256sum --check
-          python - <<'PYTHON'
-          import zipfile
-          from pathlib import PurePosixPath
-          with zipfile.ZipFile("Metrivue-Windows-x64.zip") as z:
-              names = z.namelist()
-              assert "Metrivue.exe" in names
-              assert "Metrivue-CLI.exe" in names
-              assert any(n.startswith("_internal/") for n in names)
-              private = {"token.json", "client_secret.json", "ayarlar.json",
-                         "ui_settings.json", "site_profiles.json"}
-              for name in names:
-                  p = PurePosixPath(name)
-                  assert p.name not in private
-                  assert p.suffix not in {".db", ".sqlite", ".sqlite3"}
-                  assert "ciktilar" not in p.parts
-                  assert "diagnostics" not in p.parts
-          PYTHON
-          printf '%s  %s\n' "$ZIP_SHA256" Metrivue-Windows-x64.zip > SHA256SUMS.txt
-          tag="pilot-windows-${GITHUB_SHA:0:7}"
-          gh release create "$tag" Metrivue-Windows-x64.zip SHA256SUMS.txt \
-            --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "Metrivue Windows x64 — Pilot (${GITHUB_SHA:0:7})" \
-            --notes "Site Sağlığı, Trafik, Gelir, Takip ve Genel Bakış; dört çapraz kaynak analizi, yerel veri aktarımı, rapor hizalaması ve TLS teşhis açıklaması. ZIP tamamını çıkarın, Metrivue.exe açın; _internal klasörünü koruyun. Python kurulumu gerekmez. Gerçek kullanıcı, Windows cihazı ve Google metrik kabulü bekliyor. Ana dala birleştirilmedi."
-          gh release view "$tag" --json url,isPrerelease,assets
+          retention-days: 1
