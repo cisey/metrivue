@@ -16,3 +16,10 @@ were retained, with an explicit Google connection and a new bridge module:
 
 SiteHealth original source blob: `26aa605e4d12a3f9c58a5208cf47aecff9bed55b`.
 GMetrics original app blob: `c4c933170fa680799116b874ba511db009ec56cf`.
+
+## Noindex policy references
+
+- [Robots meta and X-Robots-Tag](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag)
+- [Blocking indexing and crawler access](https://developers.google.com/search/docs/crawling-indexing/block-indexing)
+
+The local comparison concerns static, top-level Google text Search directives. It does not simulate Googlebot, rendered HTML or Google's indexing decision.
