@@ -40,3 +40,8 @@ The static check compares case-sensitive targets before and after one strict UTF
 - [Discover report thresholds](https://support.google.com/webmasters/answer/9216516?hl=en)
 - [Discover API dimensions](https://developers.google.com/search/blog/2021/10/search-analytics-discover-gnews)
 - [Search Console API pricing](https://developers.google.com/webmaster-tools/pricing) and [quota limits](https://developers.google.com/webmaster-tools/limits)
+
+## AdSense request totals
+
+- [AdSense metrics and dimensions](https://developers.google.com/adsense/management/metrics-dimensions) — AD_REQUESTS and MATCHED_AD_REQUESTS are counts.
+- [AdSense Management API limits](https://developers.google.com/adsense/management/appendix/limits) — quota documentation does not establish pricing. The comparison uses local totals only.

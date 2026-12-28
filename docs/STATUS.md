@@ -1,5 +1,9 @@
 # Durum / Status
 
+## 2026-12-28 — Reklam istekleri · çevrimdışı pilot adayı
+
+Gelir ekranında kullanıcı beyanlı iki dönem toplamı elle veya iki satırlık CSV ile karşılaştırılır. Eşleşen istekler / toplam istekler ve yüzde puan farkı yalnız geçerli paydalarda gösterilir. AdSense API fiyatlandırması doğrulanmadı. Bu araç yeni istek ya da kayıt üretmez. Gerçek hesap kabulü yapılmadı.
+
 ## 2026-12-28 — Search / Discover · pilot adayı
 
 Ayrıntılı raporlarda mülk ve iki dönem onayıyla en fazla dört GSC toplam sorgusu. Web ve Discover ayrı kalır. 33 rapor, varsayılan Getir, CLI ve dışa aktarmalar korunur. Testler sentetiktir. Gerçek hesapla yanıt biçimi, mülk erişimi ve veri kapsamı doğrulanmadı.
