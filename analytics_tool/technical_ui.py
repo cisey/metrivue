@@ -4,7 +4,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from . import bulk_seo, diagnosis_ui, language_audit, noindex_policy, url_list
+from . import bulk_seo, diagnosis_ui, fragment_audit, language_audit, noindex_policy, url_list
 from .appearance import apply_palette, localize
 from . import report_display as view
 from .layout import wrapped_label, notice_button, result_split
@@ -424,6 +424,10 @@ class TechnicalTab(ttk.Frame):
         self.policy_button = ttk.Button(bar, text="Noindex", command=self.open_policy, state="disabled")
         self.policy_button.pack(side="right", padx=4)
         self.policy_button.bind("<Return>", activate_button)
+        self.fragment_button = ttk.Button(bar, text=fragment_audit.title(self.status.language),
+                                          command=lambda: self.open_audit_detail(fragments=True), state="disabled")
+        self.fragment_button.pack(side="right", padx=4)
+        self.fragment_button.bind("<Return>", activate_button)
         self.entry.pack(side="left", padx=4, fill="x", expand=True)
         self.url.trace_add("write", self.policy_base_changed)
         self.url.trace_add("write", self.close_migration)
@@ -485,6 +489,7 @@ class TechnicalTab(ttk.Frame):
         self.after(100, self.poll)
 
     def relocalize(self, language):
+        self.fragment_button.configure(text=fragment_audit.title(language))
         previous = self.status.language
         self.status.relocalize(language)
         for item in self.tree.get_children():
@@ -500,7 +505,7 @@ class TechnicalTab(ttk.Frame):
 
     def reset(self, profile=None, keep_dialog=False):
         self.close_policy()
-        self.policy_button.configure(state="disabled")
+        self.set_audit_actions(state="disabled")
         self.close_diagnosis()
         self.diagnose_button.configure(state="disabled")
         if self.bulk_window and self.bulk_window.winfo_exists():
@@ -656,7 +661,7 @@ class TechnicalTab(ttk.Frame):
         row = self.results.get(url)
         available = len(selected) == 1 and row and not self.scan_button.instate(["disabled"])
         self.diagnose_button.configure(state="normal" if available else "disabled")
-        self.policy_button.configure(state="normal" if available and self.policy_scope(url) else "disabled")
+        self.set_audit_actions(state="normal" if available and self.policy_scope(url) else "disabled")
         if self.policy_window and self.policy_window.winfo_exists():
             if selected != self.policy_window.policy_selection or id(row) != self.policy_window.observation_id:
                 self.close_policy()
@@ -676,9 +681,16 @@ class TechnicalTab(ttk.Frame):
         selected = self.tree.selection()
         url = self.tree.item(selected[0], "values")[0] if len(selected) == 1 else None
         ready = url and self.results.get(url) and self.policy_scope(url) and not self.scan_button.instate(["disabled"])
-        self.policy_button.configure(state="normal" if ready else "disabled")
+        self.set_audit_actions(state="normal" if ready else "disabled")
+
+    def set_audit_actions(self, state):
+        self.policy_button.configure(state=state)
+        self.fragment_button.configure(state=state)
 
     def open_policy(self):
+        self.open_audit_detail(fragments=False)
+
+    def open_audit_detail(self, *, fragments):
         selected = self.tree.selection()
         if len(selected) != 1 or self.app.busy or self.scan_button.instate(["disabled"]):
             return
@@ -689,7 +701,7 @@ class TechnicalTab(ttk.Frame):
         if self.policy_window and self.policy_window.winfo_exists():
             self.policy_window.lift()
             return
-        evidence = noindex_policy.inspect(row, url)
+        evidence = fragment_audit.loaded(row, url) if fragments else noindex_policy.inspect(row, url)
         number, sample = self.tree.index(selected[0]) + 1, self.sample
         win = self.policy_window = tk.Toplevel(self.app)
         win.policy_selection, win.observation_id = selected, id(row)
@@ -699,7 +711,7 @@ class TechnicalTab(ttk.Frame):
         frame.pack(fill="both", expand=True)
         intent = tk.StringVar(win, value="unknown")
         choices = {}
-        for key in ("unknown", "block", "allow"):
+        for key in (() if fragments else ("unknown", "block", "allow")):
             button = ttk.Radiobutton(frame, variable=intent, value=key,
                                      command=lambda: render(self.app.ui_preferences["language"]))
             button.pack(anchor="w")
@@ -712,14 +724,19 @@ class TechnicalTab(ttk.Frame):
         body.pack(fill="both", expand=True)
 
         def render(language):
-            en = language == "en"
-            win.title("Noindex policy" if en else "Noindex beklentisi")
-            choices["unknown"].configure(text="Intent unknown" if en else "Beklenti belirtilmedi")
-            choices["block"].configure(text="I expect noindex" if en else "Noindex bekliyorum")
-            choices["allow"].configure(text="Noindex should be absent" if en else "Noindex olmamalı")
+            if fragments:
+                win.title(fragment_audit.title(language))
+                text = fragment_audit.describe(evidence, sample, number, language)
+            else:
+                en = language == "en"
+                win.title("Noindex policy" if en else "Noindex beklentisi")
+                choices["unknown"].configure(text="Intent unknown" if en else "Beklenti belirtilmedi")
+                choices["block"].configure(text="I expect noindex" if en else "Noindex bekliyorum")
+                choices["allow"].configure(text="Noindex should be absent" if en else "Noindex olmamalı")
+                text = noindex_policy.describe(evidence, intent.get(), sample, number, language)
             body.configure(state="normal")
             body.delete("1.0", "end")
-            body.insert("end", noindex_policy.describe(evidence, intent.get(), sample, number, language))
+            body.insert("end", text)
             body.configure(state="disabled")
             body.yview_moveto(0)
 
@@ -728,7 +745,7 @@ class TechnicalTab(ttk.Frame):
         apply_palette(win, self.app.ui_preferences["theme"])
         localize(win, self.app.ui_preferences["language"])
         win.grab_set()
-        choices["unknown"].focus_set()
+        (body if fragments else choices["unknown"]).focus_set()
 
     def open_migration(self):
         if self.app.busy:
@@ -792,7 +809,7 @@ class TechnicalTab(ttk.Frame):
         self.app._set_busy(busy)
         if busy:
             self.close_policy()
-            self.policy_button.configure(state="disabled")
+            self.set_audit_actions(state="disabled")
             self.close_migration()
             self.close_diagnosis()
             self.diagnose_button.configure(state="disabled")

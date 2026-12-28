@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 
 from SiteHealth import Page, indexing_signals, validate_http_url, _header_values, encode_http_url
 
-from . import language_audit
+from . import fragment_audit, language_audit
 
 UA = "Metrivue"
 MAX_BYTES = 4 * 1024 * 1024
@@ -299,6 +299,7 @@ class TrackingPage(Page):
         self.headings = []
         self.in_heading = False
         self.complete = False
+        self.ambiguous_attributes = False
         self.template_depth = 0
         self._template_raw = None
         self._rcdata = None
@@ -330,6 +331,9 @@ class TrackingPage(Page):
         if tag == "template":
             self.template_depth += 1
             return
+        names = [key for key, _ in attrs if key in ("href", "id", "name")]
+        if len(names) != len(set(names)):
+            self.ambiguous_attributes = True
         super().handle_starttag(tag, attrs)
         if tag == "textarea" or (tag == "title" and not self._svg_depth):
             self._rcdata = tag
@@ -616,6 +620,10 @@ class Crawl:
             signals = indexing_signals(page, headers)
             final = chain[-1][0]
             if evidence["html_complete"]:
+                # Multi-URL only. Monitor uses check_links=False and keeps its existing record.
+                if (check_links and not diff.ambiguous_attributes and "\ufffd" not in html
+                        and "\x00" not in html and "text/html" == content_type.partition(";")[0].strip()):
+                    evidence["fragments"] = fragment_audit.collect(final, diff.tags)
                 diff_signals = indexing_signals(diff, headers)
                 descriptions = [attrs.get("content", "").strip() for tag, attrs, _, _ in diff.tags
                                 if tag == "meta" and attrs.get("name", "").lower() == "description"]
@@ -760,7 +768,7 @@ def demo():
     header["Content-Type"] = "text/html; charset=utf-8"
     data = {host + "/robots.txt": (200, {}, b"User-agent: *\nSitemap: https://pilot.example/sitemap.xml"),
             host + "/sitemap.xml": (200, {}, b"<urlset><url><loc>https://pilot.example/rehber</loc></url><url><loc>https://pilot.example/eski</loc></url></urlset>"),
-            host + "/": (200, header, b'<html><title>Anasayfa</title><h1>Ana</h1><a href="/yok">Yok</a></html>'),
+            host + "/": (200, header, b'<html><title>Anasayfa</title><h1 id="start">Ana</h1><a href="#start"></a><a href="#missing"></a><a href="/yok">Yok</a></html>'),
             host + "/rehber": (200, header, b'<html><meta name="robots" content="noindex"><h1>Rehber</h1></html>'),
             host + "/eski": (301, {"Location": "/ara"}, b""),
             host + "/ara": (302, {"Location": "/rehber"}, b""),
