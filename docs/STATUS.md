@@ -1,5 +1,9 @@
 # Durum / Status
 
+## 2026-12-28 — Ortak sorgularda CTR ayrıştırması · pilot adayı
+
+Arama sorguları penceresi aynı sayfanın yüklenmiş GSC web/final verisinde ağırlık ve sorgu içi etkileri yüzde puanla ayırır. Ayrı Simpson örneğinde −7,2 + 1,0 = −6,2 puan. Payda yalnız ortak sorguların gösterimleridir. Görünüm yeni istek, kayıt, AI veya rapor çıktısı üretmez. Gerçek hesap ve kullanıcı kabulü açık.
+
 ## 2026-12-28 — Yerel geçmişten sapma sinyalleri · pilot adayı
 
 Taban `8c86382e1b91eda5c4c944d0b0257076965f17b8`. Takip’te seçili serinin son kayıtlı dönemi önceki dört karşılaştırılabilir dönemle değerlendirilir. Haftalık toplamların yerel kaydı kullanıcı seçimine bağlıdır. Şema, alarm kuralları ve rapor çıktıları değişmedi. On yedi odak testi çevrimdışı Windows’ta geçti. Temsili 700 tıklama, 1.165 medyana göre %39,9 düşüş gösterdi. Canlı Google ve kullanıcı kabulü kapsam dışı.
