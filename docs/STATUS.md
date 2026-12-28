@@ -1,5 +1,9 @@
 # Durum / Status
 
+## 2026-12-28 — Search / Discover · pilot adayı
+
+Ayrıntılı raporlarda mülk ve iki dönem onayıyla en fazla dört GSC toplam sorgusu. Web ve Discover ayrı kalır. 33 rapor, varsayılan Getir, CLI ve dışa aktarmalar korunur. Testler sentetiktir. Gerçek hesapla yanıt biçimi, mülk erişimi ve veri kapsamı doğrulanmadı.
+
 ## 2026-12-28 — İç bağlantı kaldırma simülasyonu · pilot adayı
 
 Toplu SEO penceresinde seçilen tek yönlü bağlantı için geçici, numaralı grafik önizlemesi. Erişim kaybı, derinlik artışı ve sıfır gelen ayrı gösterilir. Kısmi gözlem siteyi temsil etmez. Yeni istek, kalıcı kayıt veya dışa aktarım yok.

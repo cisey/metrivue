@@ -11,6 +11,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+from . import search_surfaces_ui
 from .config import (
     AD_REPORTS,
     BASE,
@@ -390,6 +391,8 @@ class App(tk.Tk):
         return True
 
     def clear_google_views(self):
+        if getattr(self, "surface_window", None):
+            self.surface_window.close()
         self.index_records.clear()
         self.connected = False
         self.client = GoogleClient()
@@ -571,6 +574,8 @@ class App(tk.Tk):
             left, text="Seçiliyi getir", command=lambda: self.on_fetch(selected_only=True), state="disabled"
         )
         self.btn_get_selected.pack(side="top", fill="x", pady=(0, 4))
+        self.btn_surfaces = ttk.Button(left, text="Search / Discover", command=lambda: search_surfaces_ui.start(self))
+        self.btn_surfaces.pack(side="top", fill="x", pady=(0, 4))
         self.lb = tk.Listbox(left, width=28, exportselection=False, activestyle="none", font=("Segoe UI", 10))
         for n in self.names:
             self.lb.insert("end", n)
@@ -600,6 +605,7 @@ class App(tk.Tk):
     def _set_busy(self, busy):
         self.busy = busy
         state = "disabled" if busy else "normal"
+        self.btn_surfaces.config(state=state)
         self.btn_connect.config(state=state)
         self.btn_forget.config(state="normal" if not busy and (self.connected or Path(TOKEN).is_file()) else "disabled")
         self.btn_get.config(state="normal" if not busy and self.connected else "disabled")
@@ -975,7 +981,9 @@ class App(tk.Tk):
 
     def handle(self, m):
         kind = m[0]
-        if kind == "status":
+        if kind == "surfaces":
+            m[1].finish(m[2])
+        elif kind == "status":
             self.var_status.set(m[1])
         elif kind == "init":
             self.index_records.clear()

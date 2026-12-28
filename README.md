@@ -419,6 +419,20 @@ python metrivue.py --seo-demo
 
 ### Trafik kaybını incele (pilot dalı)
 
+**Trafik → Ayrıntılı raporlar → Search / Discover** için bağlı GSC mülkünü
+ve tarihi seçin, önceki dönem karşılaştırmasını açın. İki eşit, ardışık dönemi
+ve mülkü kontrol edip onaylayın. Dönem başına en fazla 90 gün, en eski
+başlangıç 450 gün önce, bitiş en az 4 gün geridedir. Tarihler Pasifik saatine
+göredir. Yerel örnek istek göndermez. Onayla en çok dört salt okunur sorgu
+çalışır. Durdurmak devam eden isteğin ardından kalanları iptal eder.
+
+Web ve Discover için ayrı boyutsuz `byPage` / `final` toplamları gösterilir.
+Varsayılan mülk toplamından farklı olabilir. Her günün kapsandığı doğrulanamaz.
+CTR tıklama / gösterim, fark güncel eksi önceki, CTR farkı yüzde puandır.
+Boş, hatalı veya eşik altında kalan veri bilinmiyor. Sıfır gösterimde CTR yok.
+GA4 oturumu, site trafiği toplamı veya sebep çıkarımı yapılmaz. Sonuçlar
+pencereyle kapanır, raporlara, geçmişe ve AI dosyasına eklenmez.
+
 **Trafik → Trafik kaybı** bölümünü açın. Google hesabı bağlı ve Search Console
 mülkü açıkça eşlenmiş bir profil seçiliyse **Google'dan getir** seçeneği
 iki dönem için sayfa tıklamalarını doğrudan çeker. Varsayılan son tamamlanmış
@@ -548,6 +562,18 @@ Settings, tokens, reports and history are local. **Forget local login** removes 
 Five tabs share one light/dark theme and TR/EN selector: **Overview** (priorities, combined report and library), **Traffic** (page performance, traffic loss, 33 detailed Google report definitions), **Site audit** (single-page or multi-URL SEO), **Revenue** (AdSense reports and policy signals), and **Monitor** (scan plans and history). Window size adapts to the display; OS dialogs follow OS theme. Settings persist locally. English is a preview with translated controls and many dynamic states; raw live technical evidence, provider messages, user data and some report text remain in their original language. Switching language does not change stored values or make API calls.
 
 Manage sites stores confirmed mappings in local `site_profiles.json`. Switching sites clears visible results, not saved reports/history. A mismatched AdSense scope never falls back to all-account income. Profiles retain technical identity after a name/mapping edit, while metric history is separated by source identifiers; editing the start URL uses a new tracking identity.
+
+**Traffic → Detailed reports → Search / Discover** uses the selected connected
+GSC property and dates with previous-period comparison enabled. Review both
+adjacent equal periods and confirm up to four read-only queries. Local sample
+makes no requests. Stop cancels remaining queries after the active one.
+Pacific dates, up to 90 days per period, oldest start within 450 days and a
+four-day lag buffer. Separate dimensionless `byPage` / `final` totals can
+differ from default property totals and cannot confirm daily coverage.
+Change is current minus previous. CTR is clicks divided by impressions,
+with changes in percentage points. Empty, invalid or thresholded data stays
+unknown, as does CTR at zero impressions. No GA4 session equivalence,
+site traffic total or causal inference. No report, history or AI output.
 
 ### Page performance, traffic loss and search queries
 
