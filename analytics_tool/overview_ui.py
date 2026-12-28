@@ -2,7 +2,7 @@
 from pathlib import Path
 from math import isclose
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, font as tkfont
 
 from .config import OUT
 from .weekly_ui import WeeklyWindow
@@ -68,7 +68,7 @@ class OverviewTab(ttk.Frame):
         self.more.configure(menu=menu)
         def populate_menu():
             menu.delete(0, "end")
-            for label, callback in (("Markdown + HTML kaydet", self.save),
+            for label, callback in (("Öncelik raporunu kaydet (MD + HTML)", self.save),
                                     ("AI analiz sorusunu kopyala", self.copy_prompt), ("Rapor klasörü", self.folder)):
                 menu.add_command(label=app.tr(label), command=callback)
         menu.configure(postcommand=populate_menu)
@@ -385,14 +385,16 @@ class OverviewTab(ttk.Frame):
         self.summary_label.configure(wraplength=max(240, event.width - 375))
         self.comparison_strip.configure(width=360 if event.width >= 1050 else 290)
         widths = (76, 135, 175) if event.width < 950 else (84, 168, 225)
+        heading_font = tkfont.Font(root=self, family="Segoe UI", size=10, weight="bold")
         for col, width in zip(("Öncelik", "Kaynak", "URL"), widths):
-            self.tree.column(col, width=width)
+            self.tree.column(col, width=max(width, heading_font.measure(self.app.tr(col))+22))
         self.resize_charts()
 
     def resize_charts(self, event=None):
         # Both charts fit vertically only when there is sufficient room;
         # otherwise the existing selector gives each chart the full panel.
-        compact = self.action_body.winfo_height() < 340 or self.winfo_width() < 900
+        scale = max(1, float(self.tk.call("tk", "scaling")) / (4/3))
+        compact = self.action_body.winfo_height() < 340 * scale or self.winfo_width() < 900
         if compact != self.compact_charts:
             self.compact_charts = compact
             self.layout_charts()
@@ -624,30 +626,39 @@ class OverviewTab(ttk.Frame):
             canvas.configure(background=palette["surface"])
             width = max(canvas.winfo_width(), 280)
             height = canvas.winfo_height()
-            canvas.create_text(12, 9, text=view.label(title, self._language), anchor="nw", fill=palette["text"],
-                               font=("Segoe UI", 9, "bold"), width=width-24)
+            normal = tkfont.Font(root=self, family="Segoe UI", size=9)
+            strong = tkfont.Font(root=self, family="Segoe UI", size=9, weight="bold")
+            line = max(normal.metrics("linespace"), strong.metrics("linespace"))
+            header = canvas.create_text(12, 9, text=view.label(title, self._language), anchor="nw", fill=palette["text"],
+                                        font=("Segoe UI", 9, "bold"), width=width-24)
+            y = canvas.bbox(header)[3] + 7
             m = by_title.get(title)
             if not m:
-                canvas.create_text(12, 40, text=self.app.tr("Bilinen veri yok"), anchor="nw", fill=palette["muted"])
+                canvas.create_text(12, y, text=self.app.tr("Bilinen veri yok"), anchor="nw", fill=palette["muted"])
                 continue
             fractions = bar_fractions(m)
             for i, (key, period) in enumerate((("before", "previous_period"), ("current", "current_period"))):
-                y = 31 + i * 29
-                canvas.create_text(12, y, text=m[period], anchor="nw", fill=palette["muted"], font=("Segoe UI", 9))
-                canvas.create_text(width - 12, y, text=view.metric(m, key, self._language), anchor="ne",
+                date_label, amount = m[period], view.metric(m, key, self._language)
+                canvas.create_text(12, y, text=date_label, anchor="nw", fill=palette["muted"], font=("Segoe UI", 9))
+                if normal.measure(date_label) + strong.measure(amount) + 34 > width:
+                    y += line
+                canvas.create_text(width - 12, y, text=amount, anchor="ne",
                                    fill=palette["text"], font=("Segoe UI", 9, "bold"))
+                y += line + 2
                 if fractions is not None:
-                    canvas.create_rectangle(12, y+17, width-12, y+23, fill=palette["border"], outline="")
+                    canvas.create_rectangle(12, y, width-12, y+6, fill=palette["border"], outline="")
                     end = 12 + (width-24) * fractions[i]
                     if end > 12:
-                        canvas.create_rectangle(12, y+17, end, y+23,
+                        canvas.create_rectangle(12, y, end, y+6,
                                                 fill=palette["accent"] if i else palette["muted"], outline="")
+                y += 9
             delta = m["delta"]
             color = palette["bad"] if delta is not None and delta < 0 else palette["good"] if delta is not None and delta > 0 else palette["muted"]
-            canvas.create_text(12, 91, text=f'{self.app.tr("Fark")}: {view.metric(m, "delta", self._language)} · {view.metric(m, "percent", self._language)}',
-                               anchor="nw", fill=color, font=("Segoe UI", 10, "bold"))
-            if height >= 145:
-                canvas.create_text(12, 111, text=view.detail(m["note"], self._language, self.data["sample"]), anchor="nw", width=width-24, fill=palette["muted"], font=("Segoe UI", 8))
+            total = canvas.create_text(12, y, text=f'{self.app.tr("Fark")}: {view.metric(m, "delta", self._language)} · {view.metric(m, "percent", self._language)}',
+                                       anchor="nw", fill=color, width=width-24, font=("Segoe UI", 10, "bold"))
+            note_y = canvas.bbox(total)[3] + 5
+            if height - note_y >= line * 2:
+                canvas.create_text(12, note_y, text=view.detail(m["note"], self._language, self.data["sample"]), anchor="nw", width=width-24, fill=palette["muted"], font=("Segoe UI", 8))
             # Long notes remain accessible in the report and source panel.
     def render_actions(self, update_status=True):
         if not self.data:

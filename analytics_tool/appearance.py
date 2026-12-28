@@ -5,13 +5,13 @@ import re
 from pathlib import Path
 import tempfile
 import tkinter as tk
-from tkinter import ttk
+from tkinter import ttk, font as tkfont
 
 # Brand palette shared with the public product preview.
 PALETTES = {
     "light": dict(
         bg="#f4f0e7", surface="#fbf8f2", text="#1b211f",
-        muted="#4f5c56", border="#d2ccbf", accent="#0f6b7a",
+        muted="#4f5c56", border="#d2ccbf", input_border="#85867d", accent="#0f6b7a",
         selected="#d9ece9", selected_text="#164e50", good="#1f6b44",
         bad="#9f2f27", warn="#8a5a1f", disabled="#64716a",
         primary="#0f6b7a", primary_hover="#0d5865", primary_pressed="#084650",
@@ -19,7 +19,7 @@ PALETTES = {
     ),
     "dark": dict(
         bg="#121917", surface="#1b2623", text="#f0f3ee",
-        muted="#a9b7b1", border="#35433e", accent="#8fe0d8",
+        muted="#a9b7b1", border="#35433e", input_border="#687b72", accent="#8fe0d8",
         selected="#173a38", selected_text="#d6f3ef", good="#99e2b4",
         bad="#ffb3a7", warn="#f0c07e", disabled="#8c9c95",
         primary="#1b6767", primary_hover="#237575", primary_pressed="#155555",
@@ -60,6 +60,32 @@ def write_preferences(path, values):
 # UI text only. Existing exports, metric names, API keys, and dynamic evidence stay intact.
 EN = {
     "Ne yapmak istiyorsunuz?": "What would you like to do?",
+    "Diğer araçlar": "Other tools",
+    "istek": "requests",
+    "Bu URL'yi denetle": "Audit this URL",
+    "Tara ve geçmişe kaydet": "Scan and save history",
+    "Öncelik raporunu kaydet (MD + HTML)": "Save priority report (MD + HTML)",
+    "Tarama ayarları": "Scan settings",
+    "Bulguları görmek için satır seçin.": "Select a row to see findings.",
+    "1. Dosyalar ve mülk": "1. Files and property",
+    "2. Dönemler": "2. Periods",
+    "3. Onayla ve karşılaştır": "3. Confirm and compare",
+    "Dönemler": "Periods",
+    "(Yok)": "(None)",
+    "(Tüm hesap)": "(Entire account)",
+    "Bugün": "Today",
+    "Dün": "Yesterday",
+    "Son 2 gün": "Last 2 days",
+    "Son 7 gün": "Last 7 days",
+    "Son 30 gün": "Last 30 days",
+    "Bu ay": "This month",
+    "Geçen ay": "Last month",
+    "Son 3 ay": "Last 3 months",
+    "Son 6 ay": "Last 6 months",
+    "Son 1 yıl": "Last year",
+    "Özel aralık": "Custom range",
+    "Rapor dışa aktar": "Export report",
+    "Metrikler ve denetim raporu (.md)": "Metrics and audit report (.md)",
     "Tam URL filtresi": "Exact URL filter",
     "Diğer URL kayıtları": "Other URL records",
     "Sonraki getirme dönemi": "Next fetch period",
@@ -705,6 +731,61 @@ def metric_count_text(count, notes=(), language="tr"):
     return caption + ("\n" + "\n".join(notes) if notes else "")
 
 
+class CanonicalCombo(ttk.Combobox):
+    """Translate display labels only; get/set and persisted choices remain canonical."""
+    def __init__(self, parent, *, values, translate_indexes=None, **kwargs):
+        self._canonical = tuple(values)
+        self._translate_indexes = translate_indexes
+        self._language = "tr"
+        super().__init__(parent, values=self._display_values(), **kwargs)
+        self._mv_relocalize = self.relocalize
+
+    def _display_values(self):
+        displays = list(self._canonical)
+        indexes = range(len(displays)) if self._translate_indexes is None else self._translate_indexes
+        for index in indexes:
+            if index < len(displays):
+                label = translate(self._canonical[index], self._language)
+                # Never alter a provider label or confuse it with a translated sentinel.
+                while label in displays[:index] + displays[index+1:]:
+                    label += " ·"
+                displays[index] = label
+        return displays
+
+    def get(self):
+        index = self.current()
+        return self._canonical[index] if 0 <= index < len(self._canonical) else super().get()
+
+    def set(self, value):
+        if value in self._canonical:
+            self.current(self._canonical.index(value))
+        else:
+            super().set(value)
+
+    def configure(self, cnf=None, **kwargs):
+        if isinstance(cnf, dict):
+            kwargs = {**cnf, **kwargs}
+            cnf = None
+        if "values" in kwargs:
+            value = self.get()
+            self._canonical = tuple(kwargs["values"])
+            kwargs["values"] = self._display_values()
+            result = super().configure(cnf, **kwargs)
+            if value in self._canonical:
+                self.set(value)
+            return result
+        return super().configure(cnf, **kwargs)
+
+    config = configure
+
+    def relocalize(self, language):
+        index = self.current()
+        self._language = language
+        super().configure(values=self._display_values())
+        if 0 <= index < len(self._canonical):
+            self.current(index)
+
+
 def walk(widget):
     yield widget
     for child in widget.winfo_children():
@@ -806,7 +887,7 @@ def _modern_theme(root, style, theme, p):
         surface("MV.Tab", (p["bg"], p["bg"]), [
             ("selected", (p["selected"], p["selected"])), ("active", (p["surface"], p["border"]))])
         surface("MV.Card", (p["surface"], p["border"]), [])
-        surface("MV.Field", (p["surface"], p["border"]), [
+        surface("MV.Field", (p["surface"], p["input_border"]), [
             ("disabled", (p["bg"], p["border"])),
             ("focus", (p["surface"], p["accent"]))])
         style.layout("TButton", button_layout("MV.Button"))
@@ -857,7 +938,7 @@ def apply_palette(root, theme):
     style.map("TButton", background=[("active", p["bg"])], foreground=[("disabled", p["disabled"]), ("active", p["selected_text"])])
     for name in ("TEntry", "TCombobox"):
         style.configure(name, fieldbackground=p["surface"], foreground=p["text"], insertcolor=p["text"],
-                        bordercolor=p["border"], padding=(6, 3), insertwidth=2, selectbackground=p["selected"], selectforeground=p["selected_text"],
+                        bordercolor=p["input_border"], padding=(6, 3), insertwidth=2, selectbackground=p["selected"], selectforeground=p["selected_text"],
                         arrowcolor=p["muted"], arrowsize=12)
         style.map(name, fieldbackground=[("readonly", p["surface"]), ("disabled", p["bg"])],
                   foreground=[("disabled", p["disabled"]), ("readonly", p["text"])])
@@ -868,7 +949,8 @@ def apply_palette(root, theme):
               foreground=[("selected", p["selected_text"]), ("active", p["selected_text"])])
     style.configure("Shell.TNotebook.Tab", font=("Segoe UI", 11, "bold"), padding=(20, 7))
     style.configure("Treeview", borderwidth=0, relief="flat", background=p["surface"], fieldbackground=p["surface"],
-                    bordercolor=p["surface"], lightcolor=p["surface"], darkcolor=p["surface"], foreground=p["text"], rowheight=26)
+                    bordercolor=p["surface"], lightcolor=p["surface"], darkcolor=p["surface"], foreground=p["text"],
+                     rowheight=max(26, tkfont.Font(root=root, family="Segoe UI", size=10).metrics("linespace")+6))
     style.map("Treeview", background=[("selected", p["selected"])], foreground=[("selected", p["selected_text"])])
     style.configure("Treeview.Heading", background=p["header"], foreground=p["muted"], relief="flat", padding=(8, 5), font=("Segoe UI", 10, "bold"))
     style.map("Treeview.Heading", background=[("active", p["selected"])])

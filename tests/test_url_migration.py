@@ -372,7 +372,10 @@ class MigrationWindowTest(unittest.TestCase):
                     self.assertIsNotNone(win.body.dlineinfo("2.0"))
                     self.assertIn("301 https://pilot.example/eski", win.body.get("1.0", "end"))
                     self.assertIn("meta robots · noindex", win.body.get("1.0", "end"))
-                    self.assertTrue(tab.migration_button.winfo_ismapped())
+                    self.assertTrue(tab.other_button.winfo_ismapped())
+                    tab.populate_other_tools()
+                    self.assertEqual(tab.other_menu.entrycget(tab.tool_buttons.index(tab.migration_button), "label"),
+                                     tab.migration_button.cget("text"))
                     self.assertTrue(tab.entry.winfo_ismapped())
                     for widget in (win.open_button, win.example_button, win.filter, win.tree, win.body):
                         self.assertTrue(widget.winfo_ismapped())

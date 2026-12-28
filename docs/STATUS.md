@@ -1508,3 +1508,11 @@ depo ve Windows paketi değiştirilmedi; canlı Google API çağrısı yapılmad
 - İnceleme düzeltmesi: Haftalık pencere ve örneği açıkken Tk girdi kilidi
   tutulmaz, böylece Takip planının kilit kontrolü engellenmez. Pencereyi
   yeniden açma ve profil sıfırlama kontrolü hedefli Tk testinde geçti.
+
+## 2026-12-28 - UX audit implementation (three scoped packages)
+
+- F01-F05: PR #49 merged to pilot `4e8a93cf`. Clear first-open action, explicit Google Desktop OAuth preparation, prerequisites for missing site/profile, a coherent offline example and visible technical evidence/actions without causality claims.
+- F06-F08: PR #50 merged to pilot `bba5c19e`. Same-URL records, linked earnings comparison for the same profile and requested periods, displayed versus next-request period labels; example data remains separate and cannot trigger real scans.
+- F09-F12: Third candidate compacts the site-audit tool bar into primary actions and Other tools, retains editable request settings and shows pause/cancel/progress only during a job. Export actions share a secondary menu. CSV comparison has a three-step form and hides empty results before comparison; errors reopen the form (field-specific inline error messages remain a possible refinement).
+- Canonical report IDs, property/site names and raw provider values are retained while selected controls and actions display in English; explicit-zone tracking timestamps display UTC without changing stored data. Input borders meet 3:1 contrast in both palettes. Font-sized rows, measured chart labels and keyboard operation improve scaling.
+- Actual isolated Windows Tk synthetic acceptance: all six panels at 1334x678 / 840x650 in light and dark, selected URL row visible, evidence three lines, simulated Tk scaling 1.33/1.67/2.0; not a physical Windows DPI or actual Google account acceptance. No network requests during sample checks. No new feature, new provider call, external transmission, data schema or release.

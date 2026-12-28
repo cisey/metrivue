@@ -243,7 +243,12 @@ class PolicyWindow(unittest.TestCase):
                     root.ui_preferences.update(language=lang, theme=theme)
                     root.apply_appearance()
                     root.update()
-                    for button in (tab.policy_button, tab.migration_button, *choices.values()):
+                    self.assertTrue(tab.other_button.winfo_ismapped())
+                    tab.populate_other_tools()
+                    for button in (tab.policy_button, tab.migration_button):
+                        self.assertFalse(button.winfo_ismapped())
+                        self.assertEqual(tab.other_menu.entrycget(tab.tool_buttons.index(button), "label"), button.cget("text"))
+                    for button in choices.values():
                         self.assertTrue(button.winfo_ismapped())
                         self.assertGreaterEqual(button.winfo_width(), button.winfo_reqwidth())
                     colors.add(str(body.cget("background")))

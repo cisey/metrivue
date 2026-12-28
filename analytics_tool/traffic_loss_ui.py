@@ -73,6 +73,8 @@ class TrafficLossTab(ttk.Frame):
                         command=self.toggle_form).pack(side="right")
         self.form = ttk.Frame(self)
         self.form.pack(fill="x")
+        self.step_files = ttk.Label(self.form, text="1. Dosyalar ve mülk")
+        self.step_files.pack(anchor="w", pady=(0, 2))
         self.inputs = inputs = ttk.Frame(self.form)
         inputs.pack(fill="x")
         inputs.columnconfigure(1, weight=1)
@@ -89,6 +91,8 @@ class TrafficLossTab(ttk.Frame):
             entry.grid(row=row, column=1, sticky="ew", padx=6, pady=3)
             button.grid(row=row, column=2, sticky="ew")
             self.csv_widgets.extend((label, entry, button))
+        self.step_dates = ttk.Label(self.form, text="2. Dönemler")
+        self.step_dates.pack(anchor="w", pady=(4, 0))
         date_frame = ttk.Frame(self.form)
         date_frame.pack(fill="x", pady=2)
         for i, label in enumerate(("Önceki başlangıç", "Önceki bitiş", "Sonraki başlangıç", "Sonraki bitiş")):
@@ -97,6 +101,8 @@ class TrafficLossTab(ttk.Frame):
         ttk.Label(self.form, text="Tarih biçimi: YYYY-AA-GG · Eşit uzunluk, çakışma yok.").pack(anchor="w")
         self.confirm_button = ttk.Checkbutton(self.form, text="İki CSV aynı mülk, arama türü ve filtrelerle dışa aktarıldı.",
                         variable=self.confirmed)
+        self.step_confirm = ttk.Label(self.form, text="3. Onayla ve karşılaştır")
+        self.step_confirm.pack(anchor="w", pady=(3, 0))
         self.confirm_button.pack(anchor="w", pady=4)
         self.actions = actions = ttk.Frame(self)
         actions.pack(fill="x", pady=4)
@@ -104,7 +110,7 @@ class TrafficLossTab(ttk.Frame):
         self.compare_button.pack(side="left")
         self.example_button = ttk.Button(actions, text="Temsili örnek", command=self.example)
         self.example_button.pack(side="left", padx=6)
-        self.scan_button = ttk.Button(actions, text="Hızlı URL kontrolü", state="disabled", command=self.scan)
+        self.scan_button = ttk.Button(actions, text="Bu URL'yi denetle", state="disabled", command=self.scan)
         self.scan_button.pack(side="left")
         self.index_button = ttk.Button(actions, text="Google dizin durumu", command=self.index, state="disabled")
         self.index_button.pack(side="left", padx=6)
@@ -115,6 +121,7 @@ class TrafficLossTab(ttk.Frame):
         self.progress.pack(fill="x", pady=(0, 3))
         wrapped_label(self, textvariable=self.status).pack(fill="x", anchor="w", pady=2)
         table, detail = result_split(self)
+        self.result_panel = table.master
         self.tree = ttk.Treeview(table, columns=("url", "prev", "cur", "delta"), show="headings", height=8)
         for key, label, width in (("url", "Tam URL", 650), ("prev", "Önceki tıklama", 145),
                                   ("cur", "Sonraki tıklama", 145), ("delta", "Fark", 125)):
@@ -153,12 +160,19 @@ class TrafficLossTab(ttk.Frame):
         self._mv_relocalize = self.relocalize
         self.set_detail("Önce iki dönemi karşılaştırın.")
         self.after(100, self.poll)
+        self.toggle_form()
 
     def toggle_form(self):
         if self.form_visible.get():
             self.form.pack(fill="x", before=self.actions)
         else:
             self.form.pack_forget()
+        panel = getattr(self, "result_panel", None)
+        if panel is not None:
+            if self.form_visible.get() and not self.rows:
+                panel.pack_forget()
+            elif not panel.winfo_manager():
+                panel.pack(fill="both", expand=True)
 
     def switch_source(self):
         google = self.source.get() == "google"
@@ -172,13 +186,19 @@ class TrafficLossTab(ttk.Frame):
         self.property_entry.config(state="readonly" if google or self.profile_name else "normal")
         for widget in self.csv_widgets:
             widget.grid_remove() if google else widget.grid()
+        self.step_dates._mv_original_text = "Dönemler" if google else "2. Dönemler"
+        self.step_dates.configure(text=view.label(self.step_dates._mv_original_text, self.status.language))
         if google:
+            self.step_files.pack_forget()
+            self.step_confirm.pack_forget()
             self.confirm_button.pack_forget()
             self.example_button.pack_forget()
             for var, value in zip(self.dates, default_google_periods()):
                 var.set(value)
             self.status.set("Seçili site profiliyle iki eşit dönemi Google'dan getirin.")
         else:
+            self.step_files.pack(anchor="w", pady=(0, 2), before=self.inputs)
+            self.step_confirm.pack(anchor="w", pady=(3, 0))
             self.confirm_button.pack(anchor="w", pady=2)
             self.example_button.pack(side="left", padx=6, before=self.scan_button)
             self.example_button.config(state="disabled" if self.profile_name else "normal")
@@ -381,6 +401,8 @@ class TrafficLossTab(ttk.Frame):
             self.loaded_source = "csv"
             self.loaded_notice = SCOPE_NOTICE
         except (OSError, ValueError, csv.Error) as exc:
+            self.form_visible.set(True)
+            self.toggle_form()
             self.status.set("Karşılaştırılamadı: " + str(exc))
             return
         self.render_results()
@@ -627,6 +649,8 @@ class TrafficLossTab(ttk.Frame):
                     self.loaded_source = "google"
                     self.render_results()
                 else:
+                    self.form_visible.set(True)
+                    self.toggle_form()
                     self.status.set("Karşılaştırılamadı: " + text[1])
             else:
                 if self.app:

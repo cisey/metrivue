@@ -189,3 +189,15 @@ Inspired by Ubersuggest's public Apache-2.0 skill descriptions, plan (1) one evi
 1. ve 2. madde #46 ile pilot-onceligi dalında birleşti (`5297da0`). Genel Bakış’taki ilk SEO kontrolü, doğrudan erişim hatasına öncelik verir. İçerik fırsatı yalnız seçili sayfanın karşılaştırılabilir GSC kanıtı ve #38 sorgu ayrıştırması destekliyorsa gösterilir. Ek sorgu, rakip verisi veya içerik üretimi yok.
 
 3. madde ayrı pilot adayıdır. Çoklu URL taramalarında tekrarlanan teknik bulguları yerel satırlarla gruplar. #46 ve bu plan `24e3dee` özel Windows test paketine dahil değildir. Gerçek cihaz ve Google kabulü bekliyor. Ana dal ve yayın ayrı onaya tabidir.
+
+## 28 December 2026 - UX audit implementation
+
+The owner approved the UX audit improvements in three separately reviewed packages. The five main tabs are preserved.
+
+| Findings | Status and scope |
+| --- | --- |
+| F01-F05 | PR #49 merged into pilot `4e8a93cf`: first launch, sample path, visible evidence, OAuth preparation and site prerequisites. |
+| F06-F08 | PR #50 merged into pilot `bba5c19e`: exact-URL related records, existing revenue comparison, dates and loaded provenance. |
+| F09-F12 | Third candidate: compact audit/export controls, scan settings, CSV steps, keyboard/scaling/contrast, canonical English controls and UTC timestamp display. CSV errors reopen the form; per-field inline validation and physical DPI acceptance remain refinements. |
+
+The next gate remains independent candidate review, explicit owner approval, real Google/Windows acceptance and a verified new executable. No automatic queries, paid service, site changes, causal claims or public/main release in these changes.

@@ -439,64 +439,72 @@ class TechnicalTab(ttk.Frame):
         self.metric_caption = ""
         self.plan_window = None
         self.plan_profile = None
-        progress_bar = ttk.Frame(self)
+        self.progress_bar = progress_bar = ttk.Frame(self)
         self.progress = ttk.Progressbar(progress_bar, mode="determinate", maximum=1, value=0)
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=6)
         ttk.Label(bar, text="Site URL").pack(side="left")
         self.entry = ttk.Entry(bar, textvariable=self.url, width=42)
-        self.migration_window = None
-        self.migration_button = ttk.Button(bar, text="URL taşıma", command=self.open_migration)
-        self.migration_button.pack(side="right", padx=(4, 0))
-        self.migration_button.bind("<Return>", activate_button)
-        self.policy_window = None
-        self.policy_button = ttk.Button(bar, text="Noindex", command=self.open_policy, state="disabled")
-        self.policy_button.pack(side="right", padx=4)
-        self.policy_button.bind("<Return>", activate_button)
-        self.fragment_button = ttk.Button(bar, text=fragment_audit.title(self.status.language),
-                                          command=lambda: self.open_audit_detail(fragments=True), state="disabled")
-        self.fragment_button.pack(side="right", padx=4)
-        self.fragment_button.bind("<Return>", activate_button)
         self.entry.pack(side="left", padx=4, fill="x", expand=True)
+        self.settings_label = tk.StringVar(self)
+        self.settings_button = ttk.Button(bar, textvariable=self.settings_label, command=self.toggle_scan_settings)
+        self.settings_button.pack(side="right", padx=(6, 0))
+        self.settings_frame = ttk.Frame(self)
+        ttk.Label(self.settings_frame, text="İstek bütçesi").pack(side="left")
+        self.budget_entry = ttk.Entry(self.settings_frame, textvariable=self.budget, width=6)
+        self.budget_entry.pack(side="left", padx=4)
+        ttk.Label(self.settings_frame, text="Bekleme (sn)").pack(side="left")
+        self.delay_entry = ttk.Entry(self.settings_frame, textvariable=self.delay, width=5)
+        self.delay_entry.pack(side="left", padx=4)
+        for var in (self.budget, self.delay):
+            var.trace_add("write", self.update_settings_label)
+        self.update_settings_label()
+
+        self.migration_window = None
+        self.policy_window = None
+        # Keep the original command/state controls as the single source of truth.
+        # Their menu entries reflect disabled states and invoke the same callbacks.
+        self.migration_button = ttk.Button(self, text="URL taşıma", command=self.open_migration)
+        self.policy_button = ttk.Button(self, text="Noindex", command=self.open_policy, state="disabled")
+        self.fragment_button = ttk.Button(self, text=fragment_audit.title(self.status.language),
+                                          command=lambda: self.open_audit_detail(fragments=True), state="disabled")
+        self.example_button = ttk.Button(self, text="Temsili örnek", command=self.example)
+        self.diagnose_button = ttk.Button(self, text="Akıllı teşhis", command=self.diagnose, state="disabled")
+        self.import_button = ttk.Button(self, text="Liste içe aktar", command=self.open_import)
+        self.bulk_button = ttk.Button(self, text="Toplu SEO denetimi", command=self.open_bulk_audit)
+        self.tool_buttons = (self.example_button, self.import_button, self.bulk_button, self.migration_button,
+                             self.policy_button, self.fragment_button, self.diagnose_button)
         self.url.trace_add("write", self.policy_base_changed)
         self.url.trace_add("write", self.close_migration)
-        actions = ttk.Frame(self)
+
+        self.actions_frame = actions = ttk.Frame(self)
         actions.pack(fill="x", pady=(0, 4))
-        ttk.Label(actions, text="İstek bütçesi").pack(side="left")
-        self.budget_entry = ttk.Entry(actions, textvariable=self.budget, width=6)
-        self.budget_entry.pack(side="left", padx=4)
-        ttk.Label(actions, text="Bekleme (sn)").pack(side="left")
-        self.delay_entry = ttk.Entry(actions, textvariable=self.delay, width=5)
-        self.delay_entry.pack(side="left", padx=4)
         self.discover_button = ttk.Button(actions, text="URL'leri keşfet", style="Primary.TButton", command=self.discover)
-        self.discover_button.pack(side="left", padx=4)
-        self.example_button = ttk.Button(actions, text="Temsili örnek", command=self.example)
-        self.example_button.pack(side="left")
-        self.diagnose_button = ttk.Button(actions, text="Akıllı teşhis", command=self.diagnose, state="disabled")
-        self.diagnose_button.pack(side="left", padx=5)
-        actions = ttk.Frame(self)
-        actions.pack(fill="x", pady=4)
+        self.discover_button.pack(side="left", padx=(0, 5))
         self.all_button = ttk.Button(actions, text="Tümünü seç", command=lambda: self.tree.selection_set(self.tree.get_children()))
-        self.all_button.pack(side="left")
+        self.all_button.pack(side="left", padx=(0, 5))
         self.scan_button = ttk.Button(actions, text="Seçili URL'leri denetle", command=self.scan)
-        self.scan_button.pack(side="left", padx=5)
-        self.pause_text = tk.StringVar(self, value="Duraklat")
-        self.pause_button = ttk.Button(actions, textvariable=self.pause_text, command=self.toggle_pause, state="disabled")
-        self.pause_button._mv_relocalize = lambda _lang: self._refresh_pause_text()
-        self.pause_button.pack(side="left")
-        self.cancel_button = ttk.Button(actions, text="İptal", command=self.stop_job, state="disabled")
-        self.cancel_button.pack(side="left", padx=(5, 0))
-        self.import_button = ttk.Button(actions, text="Liste içe aktar", command=self.open_import)
-        self.import_button.pack(side="left", padx=(5, 0))
-        self.bulk_button = ttk.Button(actions, text="Toplu SEO denetimi", command=self.open_bulk_audit)
-        self.bulk_button.pack(side="left", padx=(5, 0))
+        self.scan_button.pack(side="left", padx=(0, 5))
+        self.plan_button = ttk.Button(actions, text="Eylem planı", command=self.open_plan)
+        self.plan_button.pack(side="left", padx=(0, 5))
+        self.other_button = ttk.Menubutton(actions, text="Diğer araçlar", takefocus=True)
+        self.other_menu = tk.Menu(self.other_button, tearoff=False, postcommand=self.populate_other_tools)
+        self.other_button.configure(menu=self.other_menu)
+        self.other_button.pack(side="left")
+        self.other_button.bind("<Return>", self.post_other_tools)
+        self.populate_other_tools()
         notice_button(actions, NOTICE, tr=lambda text: view.label(text, self.status.language)).pack(side="right")
         wrapped_label(self, textvariable=self.status).pack(fill="x", pady=2)
-        progress_bar.pack(fill="x", pady=(0, 4))
-        self.plan_button = ttk.Button(progress_bar, text="Eylem planı", command=self.open_plan)
-        self.plan_button.pack(side="right", padx=(6, 0))
+
+        self.pause_text = tk.StringVar(self, value="Duraklat")
+        self.pause_button = ttk.Button(progress_bar, textvariable=self.pause_text, command=self.toggle_pause, state="disabled")
+        self.pause_button._mv_relocalize = lambda _lang: self._refresh_pause_text()
+        self.pause_button.pack(side="right", padx=(6, 0))
+        self.cancel_button = ttk.Button(progress_bar, text="İptal", command=self.stop_job, state="disabled")
+        self.cancel_button.pack(side="right", padx=(6, 0))
         self.progress.pack(fill="x", expand=True, side="left")
         top, bottom = result_split(self)
+        self.result_panel = top.master
         labels = ("URL", "HTTP", "Öncelik", "Bulgu", "Kırık", "GSC tıklama", "AdSense geliri", "Tarama UTC")
         self.tree = ttk.Treeview(top, columns=labels, show="headings", selectmode="extended")
         for name, width in zip(labels, (380, 80, 100, 70, 70, 110, 155, 190)):
@@ -512,19 +520,47 @@ class TechnicalTab(ttk.Frame):
         top.rowconfigure(0, weight=1)
         top.columnconfigure(0, weight=1)
         self.tree.bind("<<TreeviewSelect>>", self.show_detail)
-        self.detail = tk.Text(bottom, height=3, wrap="word", state="disabled")
+        self.detail = tk.Text(bottom, height=3, wrap="word", state="disabled", takefocus=True)
         scroll = ttk.Scrollbar(bottom, command=self.detail.yview)
         self.detail.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
         self.detail.pack(fill="both", expand=True)
         self._mv_relocalize = self.relocalize
+        self.write_detail(self.app.tr("Bulguları görmek için satır seçin."))
         self.after(100, self.poll)
+
+    def update_settings_label(self, *_):
+        tr = self.app.tr
+        self.settings_label.set(f"{tr('Tarama ayarları')} · {self.budget.get()} {tr('istek')} · {self.delay.get()} s")
+
+    def toggle_scan_settings(self):
+        if self.settings_frame.winfo_manager():
+            self.settings_frame.pack_forget()
+        else:
+            self.settings_frame.pack(fill="x", before=self.actions_frame, pady=(0, 4))
+
+    def populate_other_tools(self):
+        self.other_menu.delete(0, "end")
+        for button in self.tool_buttons:
+            state = "disabled" if button.instate(("disabled",)) else "normal"
+            self.other_menu.add_command(label=button.cget("text"), command=button.invoke, state=state)
+
+    def post_other_tools(self, event=None):
+        if not self.other_button.instate(("disabled",)):
+            self.populate_other_tools()
+            try:
+                self.other_menu.tk_popup(self.other_button.winfo_rootx(),
+                                         self.other_button.winfo_rooty() + self.other_button.winfo_height())
+            finally:
+                self.other_menu.grab_release()
+        return "break"
 
     def relocalize(self, language):
         self.plan_button.configure(text="Action plan" if language == "en" else "Eylem planı")
         self.fragment_button.configure(text=fragment_audit.title(language))
         previous = self.status.language
         self.status.relocalize(language)
+        self.update_settings_label()
         for item in self.tree.get_children():
             values = list(self.tree.item(item, "values"))
             for index, keys in ((2, ("Yüksek", "Orta", "İncele", "Bulgu yok", "Bekliyor")),
@@ -533,8 +569,7 @@ class TechnicalTab(ttk.Frame):
                 if canonical is not None:
                     values[index] = view.label(canonical, language)
             self.tree.item(item, values=values)
-        if self.tree.selection():
-            self.show_detail()
+        self.show_detail()
 
     def close_plan(self):
         if self.plan_window and self.plan_window.winfo_exists():
@@ -576,7 +611,7 @@ class TechnicalTab(ttk.Frame):
         self.tree.delete(*self.tree.get_children())
         self.url.set(profile["url"] if profile else "")
         self.status.set("URL'leri keşfedin veya temsili örneği açın.")
-        self.write_detail("")
+        self.write_detail(self.app.tr("Bulguları görmek için satır seçin."))
 
     def _refresh_pause_text(self):
         tr = getattr(self.app, "tr", lambda text: text)
@@ -711,7 +746,7 @@ class TechnicalTab(ttk.Frame):
         if self.policy_window and self.policy_window.winfo_exists():
             if selected != self.policy_window.policy_selection or id(row) != self.policy_window.observation_id:
                 self.close_policy()
-        text = self.app.tr("Henüz denetlenmedi.") if selected else ""
+        text = self.app.tr("Henüz denetlenmedi.") if selected else self.app.tr("Bulguları görmek için satır seçin.")
         self.write_detail(detail(row, self.app.tr) if row else text)
 
     def policy_scope(self, url):
@@ -863,10 +898,15 @@ class TechnicalTab(ttk.Frame):
             self.diagnose_button.configure(state="disabled")
         for control in (self.entry, self.budget_entry, self.delay_entry, self.discover_button,
                         self.example_button, self.scan_button, self.all_button, self.import_button,
-                        self.bulk_button, self.migration_button, self.plan_button):
+                        self.bulk_button, self.migration_button, self.plan_button, self.settings_button,
+                         self.other_button):
             control.config(state="disabled" if busy else "normal")
         self.cancel_button.config(state="normal" if busy else "disabled")
         self.pause_button.config(state="normal" if busy else "disabled")
+        if busy:
+            self.progress_bar.pack(fill="x", pady=(0, 4), before=self.result_panel)
+        else:
+            self.progress_bar.pack_forget()
         if not busy:
             self.show_detail()
             self.pause.clear()
