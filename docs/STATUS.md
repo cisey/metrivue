@@ -1,5 +1,9 @@
 # Durum / Status
 
+## 2026-12-28 — Noindex beklentisi · pilot adayı
+
+Çoklu URL’de tek gözlem için geçici beklenti ve kapsamı ayrılmış meta / HTTP kanıtı. Yönlendirme hedefi kaynağa aktarılmaz. Genel teknik sinyaller, geçmiş, dışa aktarma ve CLI değişmez. Google dizin kararı bilinmiyor.
+
 ## 2026-12-28 — URL gizliliği · pilot adayı
 
 Trafik kaybında yerel aday sayımı. En fazla 8.192 karakter ve iki yüzde çözme adımı. Bozuk veya uzun girdiler eksik sayılabilir. Ham veri yeni görünüme, kayda veya AI çıktısına taşınmaz.
