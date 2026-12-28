@@ -159,6 +159,28 @@ class App(tk.Tk):
         self.tracking_tab = TrackingTab(self.tabs, self)
         self.tabs.add(self.tracking_tab, text="Takip")
         self.tabs.pack(fill="both", expand=True, padx=10, pady=(4, 8))
+        compact = None
+
+        def size_shell(event):
+            nonlocal compact
+            if event.widget is not self or compact == (event.height < 600):
+                return
+            compact = event.height < 600
+            header.configure(padding=(8, 0) if compact else (12, 6, 12, 4))
+            bar.configure(padding=(8, 0) if compact else (12, 2, 12, 4))
+            status_bar.configure(padding=(10, 0, 10, 0 if compact else 4))
+            self.tabs.pack_configure(pady=0 if compact else (4, 8))
+            self.tabs.configure(style="Compact.Shell.TNotebook" if compact else "Shell.TNotebook")
+            for book in (self.traffic_group, self.audit_group, self.overview_tab.notebook, self.tracking_tab.panel):
+                book.configure(style="Compact.TNotebook" if compact else "TNotebook")
+            for tree in (self.overview_tab.tree, self.traffic_tab.tree, self.technical_tab.tree,
+                         self.publisher_tab.policy, self.publisher_tab.breakdown, self.tracking_tab.point_table):
+                tree.configure(style="Compact.Treeview" if compact else "Treeview")
+            for tab, padding in ((self.overview_tab, (14, 10)), (self.traffic_tab, 12),
+                                 (self.technical_tab, 10), (self.publisher_tab, 10), (self.tracking_tab, 10)):
+                tab.configure(padding=(5, 1) if compact else padding)
+
+        self.bind("<Configure>", size_shell, add="+")
         self.set_health_url = build_health_gui(self.health_tab, on_result_evidence=self.on_health_result)
         self.build_ui()
         self.apply_appearance()
@@ -660,6 +682,9 @@ class App(tk.Tk):
 
     def _set_busy(self, busy):
         self.busy = busy
+        weekly = self.overview_tab.weekly
+        if weekly and weekly.winfo_exists():
+            weekly.update_actions()
         state = "disabled" if busy else "normal"
         self.btn_surfaces.config(state=state)
         self.btn_connect.config(state=state)

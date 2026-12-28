@@ -89,10 +89,13 @@ class OverviewTab(ttk.Frame):
         self.summary_label.pack(side="left", fill="x", expand=True)
         self.status_row = ttk.Frame(self)
         self.status_row.pack(fill="x", pady=4)
+        self.status_row.columnconfigure(0, weight=1)
         self.status_label = wrapped_label(self.status_row, textvariable=self.status)
-        self.status_label.pack(side="left", fill="x", expand=True)
         self.next_button = ttk.Button(self.status_row, command=self.show_next)
-        self.next_button.pack(side="right", padx=3)
+        self.next_button.grid(row=0, column=1, padx=3)
+        self.status_label.grid(row=0, column=0, sticky="ew")
+        self.status_row.bind("<Configure>", lambda e: self.status_label.configure(
+            wraplength=max(150, e.width - self.next_button.winfo_reqwidth() - 20)), add="+")
         self.bind("<Configure>", self.resize_overview)
         self.notebook = notebook = ttk.Notebook(self)
         notebook.pack(fill="both", expand=True)
@@ -105,7 +108,7 @@ class OverviewTab(ttk.Frame):
         self.actions_tab = actions
         actions.columnconfigure(0, weight=1)
         actions.rowconfigure(1, weight=1)
-        filters = ttk.Frame(actions, style="Card.TFrame", padding=(6, 2))
+        self.filters = filters = ttk.Frame(actions, style="Card.TFrame", padding=(6, 2))
         filters.grid(row=0, column=0, sticky="ew", pady=4)
         ttk.Label(filters, text="Göster", style="Card.TLabel").pack(side="left")
         self.filter_box = combo = ttk.Combobox(filters, textvariable=self.filter, state="readonly", width=24,
@@ -194,11 +197,11 @@ class OverviewTab(ttk.Frame):
             for widget in (self.bar, self.guide, self.summary_bar, self.notebook):
                 widget.pack_forget()
             self.start.pack(fill="x", before=self.status_row)
-            self.status_label.pack_forget()
+            self.status_label.grid_remove()
         else:
             self.start.pack_forget()
             if not self.status_label.winfo_manager():
-                self.status_label.pack(side="left", fill="x", expand=True)
+                self.status_label.grid(row=0, column=0, sticky="ew")
             self.bar.pack(fill="x", pady=(0, 4), before=self.status_row)
             self.summary_bar.pack(fill="x", before=self.status_row)
             self.notebook.pack(fill="both", expand=True)
@@ -217,15 +220,15 @@ class OverviewTab(ttk.Frame):
             self.combine_button.pack_forget()
         if enabled:
             if not self.next_button.winfo_manager():
-                self.next_button.pack(side="right", padx=3)
+                self.next_button.grid(row=0, column=1, padx=3)
         elif not self.data:
-            self.next_button.pack_forget()
+            self.next_button.grid_remove()
 
     def set_status(self, text):
         self._status_key = text
         if not self.data and text not in ("Henüz rapor yüklenmedi.", "Site değişti; sonuçları yeniden birleştirin."):
             if not self.status_label.winfo_manager():
-                self.status_label.pack(side="left", fill="x", expand=True)
+                self.status_label.grid(row=0, column=0, sticky="ew")
         if text.startswith("Kaydedildi: "):
             self.status.set(self.app.tr("Kaydedildi: ") + text[len("Kaydedildi: "):])
         else:
@@ -238,10 +241,10 @@ class OverviewTab(ttk.Frame):
         self.next_button.configure(text="Next SEO check" if language == "en" else "İlk SEO kontrolü")
         if self.app.active_profile() or self.data:
             if not self.next_button.winfo_manager():
-                self.next_button.pack(side="right", padx=3)
+                self.next_button.grid(row=0, column=1, padx=3)
             self.next_button.configure(state="disabled" if self.data and self.data["sample"] else "normal")
         else:
-            self.next_button.pack_forget()
+            self.next_button.grid_remove()
         self.filter_box.configure(values=[view.label(key, language) for key in FILTERS])
         self.filter_box.current(max(0, index))
         if self.data:
@@ -380,9 +383,25 @@ class OverviewTab(ttk.Frame):
     def resize_overview(self, event):
         if event.widget is not self:
             return
-        for label in (self.guide, self.status_label):
-            label.configure(wraplength=max(240, event.width - 32))
-        self.summary_label.configure(wraplength=max(240, event.width - 375))
+        short = event.height < 430
+        self.detail.configure(height=2 if short else 4)
+        self.start.configure(padding=(6, 0) if short else (20, 15))
+        self.status_row.pack_configure(pady=0 if short else 4)
+        self.summary_bar.configure(padding=(6, 0) if short else (8, 3))
+        self.guide.configure(wraplength=max(240, event.width - 32))
+        self.filters.grid_configure(pady=0 if short else 4)
+        self.summary_label.configure(style="Card.TLabel" if short else "CardSummary.TLabel")
+        for button in (self.source_button, self.related_button):
+            button.pack_configure(side="left" if short else "top", pady=0 if short or button is self.source_button else (4, 0))
+        for child in self.start.pack_slaves():
+            if short:
+                if not hasattr(child, "_large_pady"):
+                    child._large_pady = child.pack_info()["pady"]
+                child.pack_configure(pady=1)
+            elif hasattr(child, "_large_pady"):
+                child.pack_configure(pady=child._large_pady)
+
+        self.summary_label.configure(wraplength=max(240, event.width - 310))
         self.comparison_strip.configure(width=360 if event.width >= 1050 else 290)
         widths = (76, 135, 175) if event.width < 950 else (84, 168, 225)
         heading_font = tkfont.Font(root=self, family="Segoe UI", size=10, weight="bold")
@@ -571,7 +590,7 @@ class OverviewTab(ttk.Frame):
         self.data = data
         self.show_start(False)
         if not self.next_button.winfo_manager():
-            self.next_button.pack(side="right", padx=3)
+            self.next_button.grid(row=0, column=1, padx=3)
         self.next_button.configure(state="disabled" if data["sample"] else "normal")
         if data.get("comparisons"):
             self.chart_toggle.configure(state="normal")

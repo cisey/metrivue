@@ -56,7 +56,56 @@ def result_split(parent):
     return table, detail
 
 
+class ScrollForm(ttk.Frame):
+    """Bound tall settings to the remaining client area and reveal keyboard focus."""
+    def __init__(self, parent):
+        super().__init__(parent)
+        canvas = tk.Canvas(self, highlightthickness=0, width=1, height=1)
+        scroll = ttk.Scrollbar(self, command=canvas.yview)
+        scroll.pack(side="right", fill="y")
+        canvas.pack(fill="both", expand=True)
+        canvas.configure(yscrollcommand=scroll.set)
+        self.content = ttk.Frame(canvas)
+        item = canvas.create_window(0, 0, anchor="nw", window=self.content)
+
+        def resize(_):
+            canvas.itemconfigure(item, width=canvas.winfo_width())
+            canvas.configure(scrollregion=canvas.bbox(item))
+
+        self.content.bind("<Configure>", resize)
+        self.content.bind("<Map>", resize)
+        canvas.bind("<Configure>", resize)
+        self.canvas = canvas
+
+    def reveal(self, event):
+        canvas = self.canvas
+        y = event.widget.winfo_rooty() - canvas.winfo_rooty()
+        bottom = y + event.widget.winfo_height()
+        offset = y if y < 0 else max(0, bottom - canvas.winfo_height())
+        if offset:
+            canvas.yview_moveto((canvas.canvasy(0) + offset) / max(1, self.content.winfo_height()))
+
+    def bind_fields(self):
+        def visit(parent):
+            for child in parent.winfo_children():
+                child.bind("<FocusIn>", self.reveal, add="+")
+                visit(child)
+        visit(self.content)
+
+
+class BusyProgress(ttk.Progressbar):
+    """Reserve space only while the existing job is running."""
+    def __init__(self, parent, **packing):
+        super().__init__(parent, mode="determinate", value=0)
+        self.packing = packing
+
+
 def set_indeterminate(bar, active):
+    if isinstance(bar, BusyProgress):
+        if active:
+            bar.pack(**bar.packing)
+        else:
+            bar.pack_forget()
     if active:
         bar.configure(mode="indeterminate", value=0)
         bar.start(15)

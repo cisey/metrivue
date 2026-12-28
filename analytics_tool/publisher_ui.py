@@ -7,7 +7,7 @@ from tkinter import ttk
 
 from . import ad_requests_ui
 from . import report_display as view, report_scope
-from .layout import wrapped_label, notice_button, set_indeterminate
+from .layout import BusyProgress, wrapped_label, notice_button, set_indeterminate
 from .page_analysis import period
 from .publisher import collect, demo, NOTICE, validate_closed_period
 from .site_profiles import resolve_resources
@@ -29,18 +29,16 @@ class PublisherTab(ttk.Frame):
         self.status = view.LocalizedVar(self, app, value="AdSense eşleştirilmiş site seçin veya temsili örneği açın.", formatter=self.display_status)
         self.summary = view.LocalizedVar(self, app, formatter=view.revenue_summary)
         bar = ttk.Frame(self)
-        bar.pack(fill="x", pady=6)
+        bar.pack(fill="x", pady=2)
         ttk.Label(bar, text="Sonraki getirme dönemi").pack(side="left", padx=(0, 6))
-        ttk.Entry(bar, textvariable=self.start, width=12).pack(side="left", padx=4)
+        ttk.Entry(bar, textvariable=self.start, width=10).pack(side="left", padx=4)
         ttk.Label(bar, text="–").pack(side="left")
-        ttk.Entry(bar, textvariable=self.end, width=12).pack(side="left", padx=4)
+        ttk.Entry(bar, textvariable=self.end, width=10).pack(side="left", padx=4)
         self.load_button = ttk.Button(bar, text="Raporları getir", style="Primary.TButton", command=self.load)
         self.load_button.pack(side="left", padx=6)
         self.demo_button = ttk.Button(bar, text="Temsili örnek", command=self.example)
         self.demo_button.pack(side="left")
         notice_button(bar, NOTICE, tr=lambda text: view.label(text, self.status.language)).pack(side="right")
-        self.scope_button = ttk.Button(bar, text="Kapsam / kalite", command=self.show_scope)
-        self.scope_button.pack(side="right", padx=(0, 4))
         summary_row = ttk.Frame(self)
         summary_row.pack(fill="x", pady=2)
         self.change_button = ttk.Button(summary_row, text="Değişimi incele", command=self.show_change,
@@ -54,8 +52,9 @@ class PublisherTab(ttk.Frame):
         self.change_window = None
         self.request_button = ttk.Button(row, text=ad_requests_ui.title(self.status.language), command=self.show_requests)
         self.request_button.pack(side="right", padx=(6, 0))
-        self.progress = ttk.Progressbar(row, mode="determinate", value=0)
-        self.progress.pack(side="left", fill="x", expand=True, pady=2)
+        self.progress = BusyProgress(row, side="left", fill="x", expand=True)
+        self.scope_button = ttk.Button(row, text="Kapsam / kalite", command=self.show_scope)
+        self.scope_button.pack(side="right", padx=4)
         notebook = ttk.Notebook(self)
         notebook.pack(fill="both", expand=True)
         self.policy = self.table(notebook, "Resmî politika kayıtları",
