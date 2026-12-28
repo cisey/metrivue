@@ -33,3 +33,10 @@ The local comparison concerns static, top-level Google text Search directives. I
 The static check compares case-sensitive targets before and after one strict UTF-8 percent decode. Multiple candidate elements are flagged for review even when a browser could select the first one. Resolution uses Python's standard library for common HTTP(S) URLs. Unsupported or invalid references can remain unknown. Text fragment navigation and script execution are outside scope.
 
 [WHATWG HTML · noscript](https://html.spec.whatwg.org/multipage/scripting.html#the-noscript-element) describes conditional fallback content. Only the fragment evidence excludes those descendants. Unresolved targets on such pages remain unknown. Unbalanced or nested fallback markup suppresses the summary.
+
+## Search and Discover
+
+- [Search Analytics query and aggregation](https://developers.google.com/webmaster-tools/v1/searchanalytics/query)
+- [Discover report thresholds](https://support.google.com/webmasters/answer/9216516?hl=en)
+- [Discover API dimensions](https://developers.google.com/search/blog/2021/10/search-analytics-discover-gnews)
+- [Search Console API pricing](https://developers.google.com/webmaster-tools/pricing) and [quota limits](https://developers.google.com/webmaster-tools/limits)
