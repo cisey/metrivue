@@ -11,6 +11,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from . import ai_brief, ai_brief_ui, alerts, change_comparison, goals, report_scope, revenue_change, search_change, weekly, weekly_report
+from . import history_signals
 from .appearance import translate, localize
 from .markers import build_markers, format_marker
 from .site_profiles import FIELDS
@@ -135,6 +136,9 @@ class WeeklyWindow(tk.Toplevel):
         self.export_button.pack(side="right")
         self.ai_brief_button = ttk.Button(actions, text="Yapay zekâ analiz dosyası", command=self.export_ai_brief)
         self.ai_brief_button.pack(side="right", padx=(0, 5))
+        if not sample:
+            self.monitor_button = ttk.Button(actions, text="Takibe kaydet", command=self.save_monitor)
+            self.monitor_button.pack(side="right", padx=(0, 5))
         legend_text = ttk.Label(legend, text="— bilinmiyor · CTR farkı yüzde puan · kalite önceki / güncel",
                                 style="Muted.TLabel")
         legend_text.pack(side="left", fill="x", expand=True, padx=(0, 5))
@@ -669,6 +673,38 @@ class WeeklyWindow(tk.Toplevel):
         self.show_goals()
         self.show_markers()
         self.show_change_status()
+
+    def save_monitor(self):
+        """Persist only an explicit selection of currently loaded normal results."""
+        tab = self.app.tracking_tab
+        if self.sample or self.app.busy or not self.profile or not self.sync_profile():
+            return
+        if (self.change_plan is not None or self.last_results is None or not self.last_dates
+                or tuple(self.last_dates) != self.dates_text()):
+            self.set_status("Önce normal haftalık karşılaştırmayı yükleyin.")
+            return
+        if not self.db:
+            self.set_status("Yerel geçmiş açılamadı")
+            return
+        try:
+            saved = history_signals.save_totals(self.db, self.profile, self.last_results, self.last_dates)
+        except (OSError, sqlite3.Error):
+            self.set_status("Yerel kayıt başarısız.")
+            return
+        if not saved:
+            self.set_status("Doğrulanmış dönem çifti yok. Geçmiş değişmedi.")
+            return
+        try:
+            was_sample = tab.sample
+            tab.refresh(self.profile)
+            if was_sample:
+                tab.plan_status(self.profile)
+        except (OSError, ValueError, sqlite3.Error):
+            self.set_status("Kaydedildi. Takip görünümü yenilenemedi.")
+            return
+        note = self.tr("Kaydedilen kaynaklar") + " · " + ", ".join(saved)
+        note += "\n" + self.tr("Yalnız doğrulanmış dönem çiftleri kaydedildi. Takip → Geçmiş grafikleri içinde metrik seçin.")
+        messagebox.showinfo(self.tr("Takibe kaydet"), note, parent=self)
 
     def export_report(self):
         if not self.sample and not self.sync_profile():

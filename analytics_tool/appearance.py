@@ -1095,6 +1095,47 @@ EN.update({
 })
 
 EN.update({
+    "Takibe kaydet": "Save to Monitor",
+    "Önce normal haftalık karşılaştırmayı yükleyin.": "Load a regular weekly comparison first.",
+    "Yerel kayıt başarısız.": "Local save failed.",
+    "Doğrulanmış dönem çifti yok. Geçmiş değişmedi.": "No verified pair of periods. History is unchanged.",
+    "Kaydedildi. Takip görünümü yenilenemedi.": "Saved. Could not refresh Monitor.",
+    "Kaydedilen kaynaklar": "Saved sources",
+    "Yalnız doğrulanmış dönem çiftleri kaydedildi. Takip → Geçmiş grafikleri içinde metrik seçin.": "Only verified pairs of periods were saved. Choose a metric in Monitor → History charts.",
+    "Yerel sapma": "Local deviation",
+    "Son kayıtlı ölçüm": "Last saved measurement",
+    "Daha yeni eksik dönemler bilinmiyor.": "Later missing periods are unknown.",
+    "CSV dışa aktarım zamanı ve filtreleri doğrulanamaz.": "CSV export time and filters cannot be verified.",
+    "Eşik altında": "Below threshold",
+    "Düşüş sinyali": "Drop signal",
+    "Artış sinyali": "Rise signal",
+    "4 dönem medyanı": "4-period median",
+    "Mutlak eşik": "Absolute threshold",
+    "oturum": "sessions",
+    "tıklama": "clicks",
+    "Eşik bu üç değerin en büyüğüdür": "Threshold is the largest of these three values",
+    "Medyanın %30’u": "30% of median",
+    "Sinyal nedeni açıklamaz.": "A signal does not identify a cause.",
+    "Son dönem ve öncesinde dört ardışık, eşit uzunlukta tam hafta dönemi gerekir.": "Requires the latest period and four preceding consecutive periods of equal length in whole weeks.",
+    "Dönemler çakışıyor veya arada boşluk var.": "Periods overlap or have a gap.",
+    "Dönem, kayıt zamanı veya değer doğrulanamadı.": "Could not verify the period, save time or value.",
+    "Dönem henüz tamamlanmamış veya çok erken kaydedilmiş.": "Period still open or recorded too early.",
+    "Dört dönemin en az üçü pozitif olmalı. Medyan en az 20 sayım veya 5 para birimi olmalı.": "At least three of four values must be positive. Minimum median is 20 counts or 5 currency units.",
+    "Sayfa kaydının API kalitesi bilinmiyor. Doğrulanmış haftalık mülk toplamını kullanın.": "Page-level API quality is unknown. Use a verified weekly property total.",
+    "Sapma yöntemi": "Deviation method",
+    ("Geçmiş grafikleri içinden metrik seçin. Son değeri önceki dört eşit ve ardışık dönemin "
+                 "medyanıyla karşılaştırırız. MAD, medyandan mutlak uzaklıkların medyanıdır. Eşik medyanın "
+                 "%30’u, MAD’in üç katı ve 10 sayım veya 1 para birimi arasındaki en büyük değerdir. CSV "
+                 "kapsamını siz tanımlarsınız. Haftalık performans → Takibe kaydet ile yüklü ve doğrulanmış "
+                 "oturum, tıklama ve gelir çiftlerini ekleyebilirsiniz."):
+        ("Select a metric in History charts. The latest value is compared with the median of four "
+                 "preceding equal, consecutive periods. MAD is the median absolute deviation from that "
+                 "median. The threshold is the largest of 30% of the median, three times MAD and 10 counts "
+                 "or one currency unit. CSV scope is user-defined. Weekly performance → Save to Monitor "
+                 "adds loaded, verified pairs of sessions, clicks and earnings."),
+})
+
+EN.update({
     "Yerel denetim": "Local check",
     "URL taşıma": "URL migration",
     "URL taşıma denetimi": "URL migration check",
