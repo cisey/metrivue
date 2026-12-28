@@ -90,3 +90,28 @@ def for_view(rows, prop, url, dates, counts):
 def example():
     return decompose({"A": (90, 900, .10, None), "B": (1, 100, .01, None)},
                      {"A": (11, 100, .11, None), "B": (18, 900, .02, None)})
+
+
+def verified_page_mix(rows, prop, url, dates, counts, pair):
+    """Stricter than the descriptive view. Require full numerical reconciliation."""
+    mix = for_view(rows, prop, url, dates, counts)
+    if (mix.status != "ok" or mix.counts != (mix.common, mix.common)
+            or max(counts) >= GOOGLE_LIMIT or not pair):
+        return None
+    for i, (clicks, impressions, ctr, position) in enumerate(pair):
+        if (not 0 <= clicks <= impressions < 2**53 or int(clicks) != clicks
+                or mix.included[i] != impressions or mix.rates[i]*int(impressions) != clicks
+                or not 0 <= ctr <= 1 or not isclose(ctr, clicks/impressions, rel_tol=1e-7)
+                or not 4 <= position <= 20):
+            return None
+        weighted = 0
+        for row in rows:
+            _, n, _, pos = row[i+1]
+            if pos is None or not 1 <= pos < 2**53:
+                return None
+            weighted += n * pos
+        if not isclose(weighted/impressions, position, rel_tol=1e-7):
+            return None
+    if abs(pair[0][3]-pair[1][3]) > 1 or any(abs(a[3]-b[3]) > 1 for _, a, b, _ in rows):
+        return None
+    return mix

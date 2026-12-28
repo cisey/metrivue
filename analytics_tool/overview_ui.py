@@ -1,5 +1,6 @@
 """Local overview, source shortcuts and saved report library."""
 from pathlib import Path
+from math import isclose
 import tkinter as tk
 from tkinter import ttk, messagebox
 
@@ -9,7 +10,7 @@ from .layout import wrapped_label
 from .page_analysis import latest_history
 from .page_analysis_ui import HISTORY
 import sqlite3
-from .overview import build, demo, save_reports, NOTICE, bar_fractions
+from .overview import next_seo, build, demo, save_reports, NOTICE, bar_fractions
 from . import overview_display as view
 
 REPORTS = Path(OUT) / "analiz"
@@ -78,6 +79,8 @@ class OverviewTab(ttk.Frame):
         filters = ttk.Frame(actions, style="Card.TFrame", padding=(6, 2))
         filters.grid(row=0, column=0, sticky="ew", pady=4)
         ttk.Label(filters, text="Göster", style="Card.TLabel").pack(side="left")
+        self.next_button = ttk.Button(filters, command=self.show_next)
+        self.next_button.pack(side="right", padx=3)
         self.filter_box = combo = ttk.Combobox(filters, textvariable=self.filter, state="readonly", width=24,
                              values=FILTERS)
         self.filter_box.current(0)
@@ -154,6 +157,7 @@ class OverviewTab(ttk.Frame):
         # Index is canonical; translated display text never controls filtering.
         index = self.filter_box.current()
         self._language = language
+        self.next_button.configure(text="Next SEO check" if language == "en" else "İlk SEO kontrolü")
         self.filter_box.configure(values=[view.label(key, language) for key in FILTERS])
         self.filter_box.current(max(0, index))
         if self.data:
@@ -163,6 +167,103 @@ class OverviewTab(ttk.Frame):
             self.draw_comparisons()
         if self._status_key is not None:
             self.set_status(self._status_key)
+
+    def current_seo(self, profile):
+        tech, traffic = self.app.technical_tab, self.app.traffic_tab
+        if (not profile or not tech.base or tech.sample or tech.url.get().strip() != tech.base
+                or traffic.profile_name != profile["name"]
+                or not all(k == row.get("url") for k, row in tech.results.items())):
+            return None
+        comparison = selected = None
+        selection = traffic.tree.selection()
+        if (len(selection) == 1 and not traffic.sample and traffic.groups_current
+                and traffic.source.get() == traffic.loaded_source == "google" and traffic.loaded_scope
+                and traffic.loaded_scope == getattr(traffic.rows, "diagnosis_scope", None)
+                and traffic.loaded_scope == (traffic.property.get().strip(), tuple(d.get().strip() for d in traffic.dates))):
+            comparison = traffic.rows
+            selected = traffic.tree.item(selection[0], "values")[0]
+        choice = next_seo(profile, tech.results.values(), comparison, selected)
+        if not choice:
+            return None
+        url, stamp, status, evidence = choice
+        if sum(tech.tree.item(i, "values")[0] == url for i in tech.tree.get_children()) != 1:
+            return None
+        views = None
+        if evidence:
+            dates, old, new, mix = evidence
+            page = self.app.page_tab
+            if not page.sample and page.loaded_period == dates[2:]:
+                rows = [r for r in page.rows if r["url"] == url]
+                if len(rows) > 1:
+                    return None
+                if rows and page.loaded_gsc_ok and page.loaded_sc_property == profile["sc"]:
+                    for key, expected in zip(("clicks", "impressions", "ctr", "position"), new):
+                        value = rows[0].get(key)
+                        if value is not None and (value != expected if key in ("clicks", "impressions")
+                                                  else not isclose(value, expected, rel_tol=1e-7)):
+                            return None
+                scope = page._scope_model or {}
+                if (rows and profile.get("ga") and len(page.rows) < 5000 and scope.get("sample") is False
+                        and scope.get("requested_cur_dates") == dates[2:]):
+                    for source in scope["sources"]:
+                        if (source["source"] == "GA4" and source["local_mapping"] == profile["ga"]
+                                and source["cur"]["quality"] == "Tam" and len(source["details"]) == 1
+                                and source["details"][0].endswith(" URL")):
+                            v = rows[0].get("views")
+                            if v is not None and 0 <= v < 2**53 and int(v) == v:
+                                views = int(v)
+        return choice, views
+
+    def show_next(self):
+        """Local, one-shot check. Never insert personal rows into the new prompt."""
+        def t(tr, en):
+            return en if self._language == "en" else tr
+        app = self.app
+        title = self.next_button.cget("text")
+        profile, tech = app.active_profile(), app.technical_tab
+        if app.busy or app.traffic_tab.busy:
+            return messagebox.showinfo(title, app.tr("Devam eden işlemin bitmesini bekleyin."), parent=self)
+        if (self.data and self.data["sample"]) or tech.sample:
+            return messagebox.showinfo(title, t(
+                "TEMSİLİ · Örnek verilerden gerçek bir SEO önceliği seçilemez.",
+                "SAMPLE · Cannot prioritize a real SEO check from sample data."), parent=self)
+        result = self.current_seo(profile)
+        if not result:
+            return messagebox.showinfo(title, t(
+                "Öncelik seçilemiyor. Son 7 günden doğrudan bir Çoklu URL kaydı gerekir. "
+                "İçerik için Trafik kaybı’nda seçili sayfanın iki güncel GSC dönemi ve yüklenmiş ortak sorguları gerekir. "
+                "Eksik, çelişkili veya eşik dışı kanıtla seçim yapılmaz. Salt sorgu karması değişimi yeterli değildir.",
+                "Cannot prioritize. A direct Multi-URL observation within 7 days is required. "
+                "Content also needs two recent GSC periods and loaded common queries for the selected Traffic loss page. "
+                "Missing, conflicting or below-threshold evidence and query mix alone do not qualify."), parent=self)
+        (url, stamp, status, evidence), views = result
+        text = t("Seçili profil · Çoklu URL", "Selected profile · Multi-URL") + f" · HTTP {status} · {stamp}\n"
+        if evidence:
+            dates, old, new, mix = evidence
+            text += t("Sınırlı güven · Sayfa başlığı ile arama niyetini karşılaştırın.",
+                      "Limited confidence · Compare the page title with search intent.")
+            text += f"\nGSC web · final · byPage · PT\n{dates[0]} – {dates[1]} → {dates[2]} – {dates[3]}\n"
+            text += t("Tıklama / gösterim", "Clicks / impressions")
+            text += "   " + " → ".join(f"{int(c)}/{int(i)} ({r:.2%})" for c, i, r, _ in (old, new))
+            text += t("\nOrt. sıra", "\nAvg position") + f"   {old[3]:.2f} → {new[3]:.2f}"
+            text += t("\nOrtak sorgu", "\nCommon queries") + f"   {mix.common}"
+            text += t("\nCTR farkı · sorgu içi / ağırlık (yüzde puan)",
+                      "\nCTR change · within queries / mix (percentage points)")
+            text += f"   {float(mix.within*100):+.2f} / {float(mix.weight*100):+.2f}"
+            if views is not None:
+                text += t("\nGA4 · güncel görüntüleme (mülk takvimi, yalnız bağlam)",
+                          "\nGA4 · current views (property calendar, context only)") + f"   {views}"
+            text += t("\nYalnız dönen satırlar. Anonim sorgular eksik olabilir. Değişiklikten önce aynı sorgu, cihaz ve ülke için konumu kontrol edin.",
+                      "\nReturned rows only. Anonymous queries may be missing. Before editing, check position for the same query, device and country.")
+        else:
+            text += t("Doğrudan gözlem · Erişim hatası önce gelir. Sayfanın yayında kalması gerekip gerekmediğini kontrol edin. "
+                      "Aynı URL’yi elle yeniden denetleyin. Tek yanıt kalıcı hata kanıtı değildir.",
+                      "Direct observation · Access failure takes priority. Check whether this page should remain live. "
+                      "Manually recheck the same URL. One response cannot prove a persistent error.")
+        text += t("\nNeden bilinmiyor. Tam URL’yi mevcut tabloda göster?", "\nCause unknown. Show the exact URL in the existing table?")
+        if messagebox.askyesno(title, text, parent=self, default="no"):
+            if app.active_profile() == profile and self.current_seo(profile) == result and self.select_exact_url(tech.tree, url):
+                app.open_section(tech)
 
     def show_weekly(self):
         if self.weekly and self.weekly.winfo_exists():

@@ -171,6 +171,8 @@ def google_comparison(client, prop, dates, today=None):
         property_contains(prop, prop)
     notes = []
     verified = []
+    # Numeric page evidence for a later local check, never add to display rows.
+    observations = []
     def fetch(start, end, label):
         body = {"startDate": start.isoformat(), "endDate": end.isoformat(),
                 "dimensions": ["page"], "type": "web", "dataState": "final", "rowLimit": GOOGLE_LIMIT}
@@ -179,6 +181,9 @@ def google_comparison(client, prop, dates, today=None):
         verified.append(result.get("responseAggregationType") == "byPage" and len(rows) <= GOOGLE_LIMIT and sc_envelope_clear(result))
         notes.append(f"{label}: {len(rows)} satır" + (" (sınıra ulaşıldı)" if len(rows) >= GOOGLE_LIMIT else ""))
         pages = {}
+        totals = {}
+        observations.append(totals)
+        clean = result.keys() <= {"rows", "responseAggregationType", "warnings", "metadata"}
         for row in rows:
             keys = row.get("keys", [])
             if (not isinstance(keys, list) or len(keys) != 1 or not isinstance(keys[0], str)
@@ -189,12 +194,19 @@ def google_comparison(client, prop, dates, today=None):
                                       or not float(value).is_integer() or value < 0):
                 raise ValueError("Google yanıtında geçersiz tıklama sayısı.")
             pages[keys[0]] = int(value) if value is not None else None
+            values = (value, row.get("impressions"), row.get("ctr"), row.get("position"))
+            if (clean and row.keys() <= {"keys", "clicks", "impressions", "ctr", "position"}
+                    and all(type(n) in (int, float) for n in values)):
+                totals[keys[0]] = values
         return pages
     previous = fetch(p0, p1, "Önceki dönem")
     current = fetch(c0, c1, "Bu dönem")
     rows = PageComparison.from_pages(previous, current, "google", prop, dates)
     if all(verified):
         rows.diagnosis_scope = (prop, tuple(dates))
+        if max(len(previous), len(current)) < GOOGLE_LIMIT:
+            old, new = observations
+            rows.seo_pairs = {u: (old[u], new[u]) for u in old.keys() & new.keys()}
     return rows, GOOGLE_NOTICE + " " + " · ".join(notes)
 
 

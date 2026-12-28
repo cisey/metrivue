@@ -15,6 +15,7 @@ from . import report_display as view
 from .layout import wrapped_label, result_split, set_indeterminate
 from .index_inspection_ui import open_inspection
 from .page_analysis import latest_history
+from .query_mix import verified_page_mix
 from .query_analysis import fetch_query_comparison, sample_comparison
 from .query_analysis_ui import show_queries
 from .traffic_loss import (
@@ -503,6 +504,18 @@ class TrafficLossTab(ttk.Frame):
             self.sample or self.loaded_source == "google")
         self.query_button.config(state="normal" if enabled else "disabled")
 
+    def remember_mix(self, url, dates, rows, counts):
+        if not hasattr(self.rows, "seo_pairs"):
+            return
+        self.rows.seo_mix = None
+        if (not self.sample and self.loaded_source == "google" and self.loaded_scope
+                and self.loaded_scope == self.rows.diagnosis_scope and tuple(dates) == self.loaded_scope[1]):
+            pair = self.rows.seo_pairs.get(url)
+            mix = verified_page_mix(rows, self.loaded_scope[0], url, dates, counts, pair)
+            if mix is not None:
+                # Keep no query strings. The proof belongs only to this page comparison.
+                self.rows.seo_mix = (self.loaded_scope, url, pair, mix)
+
     def queries(self):
         if not self.app or self.busy or self.app.busy or not self.loaded_scope or not self.tree.selection():
             return
@@ -516,6 +529,9 @@ class TrafficLossTab(ttk.Frame):
         if (self.loaded_source != "google" or not self.app.connected or not profile
                 or profile["sc"] != prop or prop not in self.app.sites.values()):
             return
+        # A failed or incompatible refresh must not reuse the prior mix.
+        if hasattr(self.rows, "seo_pairs"):
+            self.rows.seo_mix = None
         self.busy = True
         self.app._set_busy(True)
         set_indeterminate(self.progress, True)
@@ -588,6 +604,7 @@ class TrafficLossTab(ttk.Frame):
                 self.index_button.config(state="normal")
                 self.update_query_action()
                 if text[0] == "queries":
+                    self.remember_mix(*text[1:])
                     show_queries(self.app, *text[1:])
                 else:
                     message = self.app.tr("Sorgular alınamadı.")

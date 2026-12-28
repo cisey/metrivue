@@ -124,7 +124,7 @@ The active pilot includes packages 1–9 (weekly summaries and local notes; tech
 
 ## 27 Aralık 2026 · Rakip araştırması: sekiz yeni geliştirme fikri
 
-**Durum:** 1. madde #38 ile pilota alındı. 2. madde #39 ile pilota alındı. 3. madde #40 ile pilota alındı. 4. madde #41 ile pilota alındı. 5. madde #42 ile pilota alındı. 6. madde #43 ile pilota alındı. 7. madde #44 ile pilota alındı. 8. madde çevrimdışı pilot adayıdır. Bu liste 27 Aralık 2026 tarihli bağımsız Metrivue rakip ve ürün boşluğu araştırmasını temel alır. İlk güvenilir sürüm için öncelik mevcut üç pilot paketi (içerik grubu kaybı, URL taşıma denetimi ve yerel geçmişten anomali tespiti), gerçek Google/Windows kabulü, bağımsız son inceleme ve paketlemedir. Yeni fikirler ilk yayını gereksiz yere geciktirmeden ayrı küçük iş paketlerinde geliştirilecektir. Her paket test, bağımsız inceleme ve ayrı pilot birleştirme onayı gerektirir.
+**Durum:** 1. madde #38 ile pilota alındı. 2. madde #39 ile pilota alındı. 3. madde #40 ile pilota alındı. 4. madde #41 ile pilota alındı. 5. madde #42 ile pilota alındı. 6. madde #43 ile pilota alındı. 7. madde #44 ile pilota alındı. 8. madde #45 ile çevrimdışı olarak pilota alındı. Sekiz özellik için özel Windows test paketi `24e3dee` üzerinden hazırlandı. Gerçek kullanıcı ve Google kabulü bekliyor. Bu liste 27 Aralık 2026 tarihli bağımsız Metrivue rakip ve ürün boşluğu araştırmasını temel alır. İlk güvenilir sürüm için öncelik mevcut üç pilot paketi (içerik grubu kaybı, URL taşıma denetimi ve yerel geçmişten anomali tespiti), gerçek Google/Windows kabulü, bağımsız son inceleme ve paketlemedir. Yeni fikirler ilk yayını gereksiz yere geciktirmeden ayrı küçük iş paketlerinde geliştirilecektir. Her paket test, bağımsız inceleme ve ayrı pilot birleştirme onayı gerektirir.
 
 | Sıra | Fikir | Amaç ve kabul ölçütü | Kaynak / ağ |
 | --- | --- | --- | --- |
@@ -135,7 +135,7 @@ The active pilot includes packages 1–9 (weekly summaries and local notes; tech
 | 5 | Aynı sayfa fragment bağlantıları (#42) | Statik HTML'deki aynı belgeye yönelen #fragment hedeflerini ID/name ile karşılaştır; eksik, yinelenmiş ve belirsiz/dinamik hedefleri ayır. Diğer sayfaları tarama. | Mevcut HTML; ağ yok. |
 | 6 | İç bağlantı kaldırma simülasyonu (#43, tek kenar) | Mevcut iç bağlantı grafiğinde seçili kenar/sayfa çıkarılsa erişilebilirlik, derinlik ve yetim adayı nasıl değişir göster; siteye yazma, gerçek değişim ya da SEO etkisi iddia etme. | Yerel tarama grafiği; ağ yok. |
 | 7 | Google Search ve Discover ayrımı (#44) | GSC kaynak türlerini ve kapsamlarını ayrı karşılaştır; Discover yoksa veya desteklenmiyorsa bilinmiyor göster. Arama ve Discover toplamlarını nedensellik olarak yorumlama. | İsteğe bağlı, kullanıcı başlatır; resmi Search Console API ve ücretsiz kota, otomatik sorgu yok. |
-| 8 | AdSense reklam istekleri ve eşleşme oranı (pilot adayı) | Kullanıcının aynı kapsam beyanıyla iki eşit dönem toplamını ve eşleşme oranını karşılaştır. Eksik değerleri sıfır sayma. | Elle giriş veya yerel CSV. API fiyatlandırması doğrulanmadı. Ağ isteği yok. |
+| 8 | AdSense reklam istekleri ve eşleşme oranı (#45) | Kullanıcının aynı kapsam beyanıyla iki eşit dönem toplamını ve eşleşme oranını karşılaştır. Eksik değerleri sıfır sayma. | Elle giriş veya yerel CSV. API fiyatlandırması doğrulanmadı. Ağ isteği yok. |
 
 İlk altı fikir ek sağlayıcı isteği olmadan, yalnız mevcut kanıtlarla çalışacak şekilde planlanmıştır. Son iki fikirde resmi API'nin gerçekten desteklediği ölçüm ve ücretsiz kota doğrulanmadan canlı hesap sorgusu başlatılmaz. Ortak kurallar: aynı kapsam ve dönem, sentetik/gerçek ayrımı, ham veri yerelde, hassas veri redaksiyonu, ücretli bağımlılık yok; Türkçe/İngilizce ve açık/koyu tema; [ortak tasarım kılavuzu](https://github.com/cisey/cisey/blob/main/DESIGN_SYSTEM.md) ve [tasarım denetim akışı](https://github.com/cisey/cisey/tree/main/skills/cisey-design-review). Kaynak kısıtları ve bilinmeyen durumlar açıkça yazılır; mevcut 33 Google raporu, CLI ve veri formatları korunur.
 
@@ -160,3 +160,9 @@ Bütün paketler bağımsız test, TR/EN ve ortak tasarım denetimi, yerel gizli
 ### English · complementary SEO workflows (approved backlog, not implemented)
 
 Inspired by Ubersuggest's public Apache-2.0 skill descriptions, plan (1) one evidence-backed next SEO action, (2) content opportunities using loaded GSC impressions, CTR and content-group evidence, and (3) prioritized technical findings with concrete remediation and re-check steps. Reuse the existing analysis engines; do not duplicate previous roadmap items or invent query volume, competitor or revenue measurements. No Ubersuggest MCP, paid service, automatic data transmission or site changes. The current pilot sequence and release gates remain unchanged.
+
+## Tamamlayıcı SEO çalışmaları
+
+1. ve 2. madde tek pilot adayında birleşti. Genel Bakış’taki ilk SEO kontrolü, doğrudan erişim hatasına öncelik verir. İçerik fırsatı yalnız seçili sayfanın karşılaştırılabilir GSC kanıtı ve #38 sorgu ayrıştırması destekliyorsa gösterilir. Ek sorgu, rakip verisi veya içerik üretimi yok.
+
+3. madde olan teknik eylem planı ayrı, sonraki bir çalışmadır. Bu aday `24e3dee` Windows test paketine dahil değildir. Ana dal ve yayın ayrı onaya tabidir.
