@@ -1,5 +1,9 @@
 # Durum / Status
 
+## 2026-12-28 — UX paketleri 1–3 ve ayrı AFC karşılaştırması · geliştirme pilotu
+
+PR #49–52 pilot-onceligi dalına alındı; son birleşim `afb66aeab73f055ac0dd712bc9ccfcb947cfa6fc`. İlk kullanım/kanıt akışı, rapor dönemlerinin açıklığı, kompakt denetim araçları, TR/EN metinleri ve ayrı AdSense for Content (AFC) karşılaştırması iyileştirildi. AFC tüm reklam ürünlerinin geliri değildir; varsayılan raporun kapsamı ve uyarıları korunur. 623 test başarılı, bir ortam atlaması; SiteHealth 17/17. Ayrı Windows EXE hazırlanıp bir bağlı gerçek hesapta AFC için iki karşılaştırma dönemi ve kapsamı doğrulandı; özel yayıncı verisi depoya eklenmedi. Main ve kamuya açık dağıtım değişmedi; genel kullanıcı kabulü ve bağımsız son UX raporu bekleniyor.
+
 ## 2026-12-28 — Kullanım akışı UX denetimi, paket 2 · pilot adayı
 
 Taban: \`4e8a93cfaf21b9de56a1b1764101ae7f809487d5\` (PR #49).
