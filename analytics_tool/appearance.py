@@ -59,6 +59,28 @@ def write_preferences(path, values):
 
 # UI text only. Existing exports, metric names, API keys, and dynamic evidence stay intact.
 EN = {
+    "Ne yapmak istiyorsunuz?": "What would you like to do?",
+    "Örnekle dene": "Try a sample",
+    "Temsili veriler · ağ isteği yapılmaz.": "Sample data · no network requests.",
+    "Sitemi denetle": "Audit my site",
+    "Google bağlantısı gerekmez.": "No Google connection required.",
+    "Trafiğim düştü": "My traffic declined",
+    "Google veya iki CSV dosyası.": "Google or two CSV files.",
+    "Gelirim düştü": "My revenue declined",
+    "AdSense bağlantısı gerekir.": "AdSense connection required.",
+    "Veriler yerelde saklanır. Ölçülmeyen değer bilinmiyor; sıfır değil.": "Data stays local. Unmeasured values are unknown, not zero.",
+    "Özeti güncelle": "Refresh overview",
+    "Özeti güncellemek için önce site profili kaydedin.": "Save a site profile before refreshing the overview.",
+    "Eşleşen kaynak yok": "No matching source",
+    "Bu temsili kaydın aynı kaynak ekranında karşılığı yok; kanıt burada gösteriliyor.": "No matching sample source row; the evidence is shown here.",
+    "Google bağlantısı için bir kereye mahsus kurulum dosyası gerekir.": "Connecting Google requires a one-time setup file.",
+    "Google Cloud projenizde Analytics Data, Analytics Admin, Search Console ve AdSense Management API'lerini etkinleştirin.": "Enable Analytics Data, Analytics Admin, Search Console and AdSense Management APIs in your Google Cloud project.",
+    "OAuth istemci türü olarak Masaüstü uygulaması seçin ve JSON dosyasını indirin. Web istemcisi uygun değildir.": "Choose Desktop app as the OAuth client type and download its JSON. A web client is not suitable.",
+    "Metrivue salt okunur Google erişimi ister; JSON ve oturum yerel olarak saklanır.": "Metrivue requests read-only Google access; JSON and session are stored locally.",
+    "Google olmadan site denetimi ve CSV karşılaştırması yapabilirsiniz.": "Site audits and CSV comparisons work without Google.",
+    "Adımları göster": "Show the setup steps",
+    "Dosyam hazır": "My file is ready",
+    "Şimdilik Google'sız devam et": "Continue without Google for now",
     "Yapay zekâ analiz dosyası": "AI analysis brief",
     ("Analiz dosyası yalnız yerelde kaydedilecek; yapay zekâya gönderilmeyecek. "
      "Profil kimlikleri, URL ve serbest metinler çıkarılır; trafik ve gelir toplamları yine de hassas olabilir. "

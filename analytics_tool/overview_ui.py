@@ -29,12 +29,40 @@ class OverviewTab(ttk.Frame):
         self.summary = tk.StringVar()
         self.filter = tk.StringVar(value="Tümü")
         self.query = tk.StringVar()
-        bar = ttk.Frame(self)
+        self.start = ttk.Frame(self, padding=(20, 15))
+        self.start.pack(fill="x")
+        ttk.Label(self.start, text="Ne yapmak istiyorsunuz?", font=("Segoe UI", 18, "bold")).pack(anchor="w", pady=(0, 10))
+        self.start_sample = ttk.Button(self.start, text="Örnekle dene", command=lambda: self.example(walkthrough=True), style="Primary.TButton")
+        self.start_sample.pack(anchor="w", pady=4)
+        ttk.Label(self.start, text="Temsili veriler · ağ isteği yapılmaz.").pack(anchor="w", pady=(0, 10))
+        for label, description, target in (
+            ("Sitemi denetle", "Google bağlantısı gerekmez.", "health_tab"),
+            ("Trafiğim düştü", "Google veya iki CSV dosyası.", "traffic_tab"),
+            ("Gelirim düştü", "AdSense bağlantısı gerekir.", "publisher_tab"),
+        ):
+            row = ttk.Frame(self.start)
+            row.pack(fill="x", pady=4)
+            ttk.Button(row, text=label, command=lambda t=target: app.open_section(getattr(app, t))).pack(side="left")
+            ttk.Label(row, text=description).pack(side="left", padx=8)
+        ttk.Label(self.start, text="Veriler yerelde saklanır. Ölçülmeyen değer bilinmiyor; sıfır değil.",
+                  style="Muted.TLabel", wraplength=650).pack(anchor="w", pady=12)
+        utilities = ttk.Frame(self.start)
+        utilities.pack(anchor="w", pady=4)
+        self.start_manage = ttk.Button(utilities, text="Siteleri yönet",
+                                       command=lambda: app.open_profiles(manual_url=(app.health_snapshot or {}).get("url")))
+        self.start_manage.pack(side="left", padx=(0, 5))
+        self.start_refresh = ttk.Button(utilities, text="Özeti güncelle", command=self.refresh)
+        self.start_refresh.pack(side="left", padx=(0, 5))
+        ttk.Button(utilities, text="Haftalık performans", command=self.show_weekly).pack(side="left", padx=(0, 5))
+        ttk.Button(utilities, text="Rapor klasörü", command=self.folder).pack(side="left")
+        ttk.Label(self.start, text="Özeti güncellemek için önce site profili kaydedin.",
+                  style="Muted.TLabel").pack(anchor="w")
+        self.bar = bar = ttk.Frame(self)
         bar.pack(fill="x", pady=(0, 4))
-        self.combine_button = ttk.Button(bar, text="Sonuçları birleştir", command=self.refresh)
+        self.combine_button = ttk.Button(bar, text="Özeti güncelle", command=self.refresh)
         self.combine_button.pack(side="left", padx=(0, 6))
-        ttk.Button(bar, text="Siteyi denetle", style="Primary.TButton",
-                   command=lambda: app.open_section(app.health_tab)).pack(side="left", padx=(0, 6))
+        ttk.Button(bar, text="Siteyi denetle",
+                   command=self.open_audit).pack(side="left", padx=(0, 6))
         ttk.Button(bar, text="Trafik kaybı", command=lambda: app.open_section(app.traffic_tab)).pack(side="left", padx=(0, 6))
         ttk.Button(bar, text="Temsili örnek", command=self.example).pack(side="left")
         self.more = ttk.Menubutton(bar, text="Rapor işlemleri")
@@ -50,7 +78,7 @@ class OverviewTab(ttk.Frame):
         self.guide = ttk.Label(self, text="Google olmadan Siteyi denetle; kendi metrikleriniz için üstten Google’a bağlanıp site seçin. Temsili örnekle başlayabilirsiniz.",
                                style="Muted.TLabel", wraplength=700)
         self.guide.pack(fill="x", pady=(0, 4))
-        summary_bar = ttk.Frame(self, style="Card.TFrame", padding=(8, 3))
+        self.summary_bar = summary_bar = ttk.Frame(self, style="Card.TFrame", padding=(8, 3))
         summary_bar.pack(fill="x")
         self.weekly = None
         self.weekly_drafts = {}
@@ -62,8 +90,12 @@ class OverviewTab(ttk.Frame):
         self.chart_toggle.pack(side="right", padx=(8, 0))
         self.summary_label = ttk.Label(summary_bar, textvariable=self.summary, style="CardSummary.TLabel", wraplength=700)
         self.summary_label.pack(side="left", fill="x", expand=True)
-        self.status_label = wrapped_label(self, textvariable=self.status)
-        self.status_label.pack(fill="x", pady=4)
+        self.status_row = ttk.Frame(self)
+        self.status_row.pack(fill="x", pady=4)
+        self.status_label = wrapped_label(self.status_row, textvariable=self.status)
+        self.status_label.pack(side="left", fill="x", expand=True)
+        self.next_button = ttk.Button(self.status_row, command=self.show_next)
+        self.next_button.pack(side="right", padx=3)
         self.bind("<Configure>", self.resize_overview)
         self.notebook = notebook = ttk.Notebook(self)
         notebook.pack(fill="both", expand=True)
@@ -79,8 +111,6 @@ class OverviewTab(ttk.Frame):
         filters = ttk.Frame(actions, style="Card.TFrame", padding=(6, 2))
         filters.grid(row=0, column=0, sticky="ew", pady=4)
         ttk.Label(filters, text="Göster", style="Card.TLabel").pack(side="left")
-        self.next_button = ttk.Button(filters, command=self.show_next)
-        self.next_button.pack(side="right", padx=3)
         self.filter_box = combo = ttk.Combobox(filters, textvariable=self.filter, state="readonly", width=24,
                              values=FILTERS)
         self.filter_box.current(0)
@@ -123,7 +153,9 @@ class OverviewTab(ttk.Frame):
         detail_frame.grid(row=2, column=0, sticky="ew", pady=(4, 0))
         self.source_button = ttk.Button(detail_frame, text="Kaynak sekmesine git", command=self.jump)
         self.source_button.pack(side="right", anchor="n", padx=(6, 0))
-        self.detail = tk.Text(detail_frame, height=4, wrap="word", state="disabled")
+        self.source_button.configure(state="disabled")
+        self.tree.bind("<Return>", lambda _: self.jump() if not self.source_button.instate(("disabled",)) else None)
+        self.detail = tk.Text(detail_frame, height=4, wrap="word", state="disabled", takefocus=True)
         detail_scroll = ttk.Scrollbar(detail_frame, orient="vertical", command=self.detail.yview)
         self.detail.configure(yscrollcommand=detail_scroll.set)
         detail_scroll.pack(side="right", fill="y")
@@ -145,6 +177,38 @@ class OverviewTab(ttk.Frame):
         self.library_tree = self.table(library_table, ("Rapor dosyası", "Boyut (bayt)"), (650, 160))
         self._mv_relocalize = self.relocalize
         self.relocalize(self._language)
+        self.show_start(True)
+
+    def open_audit(self):
+        """Use the existing sample technical view rather than an empty scan form."""
+        technical = getattr(self.app, "technical_tab", None)
+        if self.data and self.data["sample"] and technical is not None and technical.sample:
+            self.app.open_section(technical)
+        else:
+            self.app.open_section(self.app.health_tab)
+
+    def show_start(self, empty):
+        """Keep an empty overview navigable without presenting empty filters/tables."""
+        if empty:
+            for widget in (self.bar, self.guide, self.summary_bar, self.notebook):
+                widget.pack_forget()
+            self.start.pack(fill="x", before=self.status_row)
+        else:
+            self.start.pack_forget()
+            self.bar.pack(fill="x", pady=(0, 4), before=self.status_row)
+            self.summary_bar.pack(fill="x", before=self.status_row)
+            self.notebook.pack(fill="both", expand=True)
+
+    def update_profile_actions(self):
+        enabled = bool(self.app.active_profile())
+        for button in (self.start_refresh, self.combine_button):
+            button.configure(state="normal" if enabled else "disabled")
+        self.start_manage.configure(state="normal" if self.app.profile_store is not None else "disabled")
+        if enabled:
+            if not self.next_button.winfo_manager():
+                self.next_button.pack(side="right", padx=3)
+        elif not self.data:
+            self.next_button.pack_forget()
 
     def set_status(self, text):
         self._status_key = text
@@ -158,6 +222,12 @@ class OverviewTab(ttk.Frame):
         index = self.filter_box.current()
         self._language = language
         self.next_button.configure(text="Next SEO check" if language == "en" else "İlk SEO kontrolü")
+        if self.app.active_profile() or self.data:
+            if not self.next_button.winfo_manager():
+                self.next_button.pack(side="right", padx=3)
+            self.next_button.configure(state="disabled" if self.data and self.data["sample"] else "normal")
+        else:
+            self.next_button.pack_forget()
         self.filter_box.configure(values=[view.label(key, language) for key in FILTERS])
         self.filter_box.current(max(0, index))
         if self.data:
@@ -355,7 +425,9 @@ class OverviewTab(ttk.Frame):
         self.data = None
         self.comparison_strip.grid_remove()
         self.chart_toggle.configure(state="disabled")
-        self.guide.pack(fill="x", pady=(0, 4), before=self.summary_label.master)
+        self.show_start(True)
+        self.source_button.configure(state="disabled")
+        self.next_button.configure(state="normal" if self.app.active_profile() else "disabled")
         self.tree.delete(*self.tree.get_children())
         self.source_tree.delete(*self.source_tree.get_children())
         self.source_detail.set("")
@@ -426,15 +498,49 @@ class OverviewTab(ttk.Frame):
             return
         self.render(data)
 
-    def example(self):
-        if not self.app.busy:
-            self.render(demo())
+    def example(self, walkthrough=False):
+        app = self.app
+        if app.busy or app.traffic_tab.busy or app.set_health_url.is_busy() or app.tracking_tab.running:
+            self.set_status("Devam eden işlemin bitmesini bekleyin.")
+            return
+        # Existing real/manual results and profile mappings are never replaced by the walkthrough.
+        traffic, page, publisher, tech, tracking = app.traffic_tab, app.page_tab, app.publisher_tab, app.technical_tab, app.tracking_tab
+        if not app.active_profile() and not app.connected:
+            if not traffic.sample and (traffic.loaded_scope or any(v.get() for v in traffic.paths)):
+                pass
+            elif not traffic.sample:
+                traffic.source.set("csv")
+                traffic.switch_source()
+                traffic.example()
+            if not page.sample and not page.loaded_caption:
+                page.example()
+            if not publisher.sample and not publisher.data:
+                publisher.example()
+            if not tech.sample and not tech.base and not tech.results and not tech.url.get().strip():
+                tech.example()
+            if not tracking.sample and not tracking.series:
+                tracking.example()
+        self.render(demo())
+        # Start the walkthrough at the actual traffic decline rather than unrelated policy rows.
+        self.tree.yview_moveto(0)
+        if walkthrough and traffic.sample:
+            for i, row in enumerate(self.data["actions"]):
+                if row[1] == "Search Console CSV" and row[2] == "https://pilot.example/rehber":
+                    if self.tree.exists(str(i)):
+                        self.tree.selection_set(str(i))
+                        self.tree.focus(str(i))
+                        self.select()
+                        self.update_idletasks()
+                        self.tree.see(str(i))
+                    break
 
     def render(self, data):
         self.clear_overview()
         self.data = data
-        if data["actions"] or data.get("comparisons"):
-            self.guide.pack_forget()
+        self.show_start(False)
+        if not self.next_button.winfo_manager():
+            self.next_button.pack(side="right", padx=3)
+        self.next_button.configure(state="disabled" if data["sample"] else "normal")
         if data.get("comparisons"):
             self.chart_toggle.configure(state="normal")
             self.layout_charts()
@@ -557,6 +663,7 @@ class OverviewTab(ttk.Frame):
             self.tree.yview_moveto(y)
             self.select()
         else:
+            self.source_button.configure(state="disabled")
             self.write_detail(self.app.tr("Bu filtrede eylem yok; kaynak durumlarını kontrol edin."))
 
     def copy_prompt(self):
@@ -576,12 +683,47 @@ class OverviewTab(ttk.Frame):
             return
         row = self.data["actions"][int(sel[0])]
         evidence, advice, timing = (view.detail(value, self._language, self.data["sample"]) for value in row[3:])
+        sample_target = self.sample_target(row) if self.data["sample"] else None
+        can_jump = not self.data["sample"] or sample_target is not None
+        self.source_button.configure(state="normal" if can_jump else "disabled")
+        label = "Kaynak sekmesine git" if can_jump else "Eşleşen kaynak yok"
+        self.source_button._mv_original_text = label
+        self.source_button.configure(text=self.app.tr(label))
+        note = "" if can_jump else "\n" + self.app.tr("Bu temsili kaydın aynı kaynak ekranında karşılığı yok; kanıt burada gösteriliyor.")
         self.write_detail(f"{row[2]}\n{evidence}\n{self.app.tr('Önerilen adım')}: {advice}\n"
-                          f"{self.app.tr('Kaynak / dönem')}: {timing}")
+                          f"{self.app.tr('Kaynak / dönem')}: {timing}" + note)
+
+    def sample_target(self, row):
+        """Only link exact, already-loaded synthetic evidence; never navigate to real data."""
+        _, source, url, *_ = row
+        app = self.app
+        if source == "Search Console CSV":
+            target = getattr(app, "traffic_tab", None)
+        elif source == "Teknik SEO":
+            target = getattr(app, "technical_tab", None)
+        else:
+            return None
+        if target is None or not target.sample:
+            return None
+        if not any(target.tree.item(item, "values")[0] == url for item in target.tree.get_children()):
+            return None
+        return target
 
     def jump(self):
-        if not self.data or self.data["sample"] or not self.tree.selection():
-            self.set_status("Kaynak sekmesine geçmek için gerçek bir eylem seçin.")
+        if not self.data or not self.tree.selection():
+            return
+        if self.data["sample"]:
+            row = self.data["actions"][int(self.tree.selection()[0])]
+            target = self.sample_target(row)
+            if target is None:
+                self.source_button.configure(state="disabled")
+                return
+            self.app.open_section(target)
+            self.select_exact_url(target.tree, row[2])
+            if target is self.app.traffic_tab:
+                target.scan()  # sample branch is deterministic and never performs HTTP
+            else:
+                target.show_detail()
             return
         _, source, url, *_ = self.data["actions"][int(self.tree.selection()[0])]
         if source in ("GSC sorgu çakışması", "Sitemap / GSC"):

@@ -181,7 +181,7 @@ class AuditFixTests(unittest.TestCase):
                 else ("https://pilot.example/b", "10", "4", "-6")
             )
             details = []
-            tab.set_detail = details.append
+            tab.set_detail = lambda text, record=None: details.append(text)
             with patch("analytics_tool.traffic_loss_ui.OUT", d):
                 TrafficLossTab.render_results(tab)
             self.assertIn("https://pilot.example/a", tab._history)

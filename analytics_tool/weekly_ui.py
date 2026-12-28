@@ -113,6 +113,9 @@ class WeeklyWindow(tk.Toplevel):
             ttk.Button(bar, text="Temsili örnek", command=self.example).pack(side="right")
             self.fetch = ttk.Button(bar, text="Google’dan getir", command=self.load, style="Primary.TButton")
             self.fetch.pack(side="right", padx=4)
+            if not self.profile:
+                self.fetch.configure(state="disabled")
+                ttk.Button(body, text="Siteleri yönet", command=lambda: app.open_profiles()).pack(anchor="w", pady=3)
         self.status = tk.StringVar(self)
         status = ttk.Label(body, textvariable=self.status, wraplength=width - 50)
         status.pack(fill="x", pady=4)

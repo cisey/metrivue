@@ -141,11 +141,15 @@ class TrafficLossTab(ttk.Frame):
                                          command=self.open_privacy, state="disabled")
         self.privacy_button.pack(side="right", padx=5)
         self.tree.bind("<<TreeviewSelect>>", self.on_select)
-        self.detail = tk.Text(detail, height=3, wrap="word", state="disabled", font=("Segoe UI", 10))
+        self.detail = tk.Text(detail, height=6, wrap="word", state="disabled", takefocus=True, font=("Segoe UI", 10))
         scrollbar = ttk.Scrollbar(detail, orient="vertical", command=self.detail.yview)
         self.detail.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side="right", fill="y")
         self.detail.pack(fill="both", expand=True)
+        # Preserve three visible result rows in the smaller supported window.
+        # The summary's leading three lines remain above the scrollable history.
+        self.bind("<Configure>", lambda event: self.detail.configure(height=5 if event.width < 1050 else 6)
+                  if event.widget is self else None, add="+")
         self._mv_relocalize = self.relocalize
         self.set_detail("Önce iki dönemi karşılaştırın.")
         self.after(100, self.poll)
@@ -305,15 +309,18 @@ class TrafficLossTab(ttk.Frame):
         self.scenario_button.configure(text=csv_scenario.title(language))
         for item, row in zip(self.tree.get_children(), self.rows):
             self.tree.item(item, values=self.display_row(row))
-        self.set_detail(getattr(self, "_detail_raw", ""))
+        self.set_detail(getattr(self, "_detail_raw", ""), getattr(self, "_detail_record", None))
 
     def display_row(self, row):
         return (row[0], *(view.label(display_value(value), self.status.language) for value in row[1:]))
 
-    def set_detail(self, text):
-        self._detail_raw = text
+    def set_detail(self, text, record=None):
+        from .traffic_loss import evidence_summary
+        self._detail_raw, self._detail_record = text, record
         self.detail.config(state="normal")
         self.detail.delete("1.0", "end")
+        if record is not None:
+            self.detail.insert("end", evidence_summary(record, self.status.language, self.sample) + "\n\n")
         self.detail.insert("end", view.technical_detail(text, self.status.language, self.sample))
         self.detail.config(state="disabled")
 
@@ -476,13 +483,13 @@ class TrafficLossTab(ttk.Frame):
         if self.sample:
             record = self._sample_scans.get(url)
             if record:
-                self.set_detail(technical_text(record, record.get("previous"), sample=True))
+                self.set_detail(technical_text(record, record.get("previous"), sample=True), record)
                 return
         else:
             record = self.scan_records.get(url) or self._history.get(url)
             if record:
                 text = self._scan_texts.get(url) or technical_text(record, record.get("previous"), sample=False)
-                self.set_detail(text)
+                self.set_detail(text, record)
                 return
         delta = display_value(next((row[3] for row in self.rows if row[0] == url), None))
         self.set_detail(
@@ -562,7 +569,7 @@ class TrafficLossTab(ttk.Frame):
         if self.sample:
             rec = sample_scan(url)
             self._sample_scans[url] = rec
-            self.set_detail(technical_text(rec, sample=True))
+            self.set_detail(technical_text(rec, sample=True), rec)
             return
         self.busy = True
         self.update_query_action()
@@ -626,7 +633,7 @@ class TrafficLossTab(ttk.Frame):
                     self.app._set_busy(False)
                 self.scan_records[text[2]["url"]] = text[2]
                 self._scan_texts[text[2]["url"]] = text[1]
-                self.set_detail(text[1])
+                self.show_selected_detail()
                 for button in (self.compare_button, self.example_button, self.scan_button):
                     button.config(state="normal")
                 if self.profile_name:

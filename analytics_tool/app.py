@@ -119,7 +119,7 @@ class App(tk.Tk):
         self.profile_combo.bind("<<ComboboxSelected>>", self.select_profile)
         self.profile_button = ttk.Button(bar, text="Siteleri yönet", command=self.open_profiles)
         self.profile_button.pack(side="left")
-        self.btn_connect = ttk.Button(bar, text="Google'a Bağlan", command=self.connect_google, style="Primary.TButton")
+        self.btn_connect = ttk.Button(bar, text="Google'a Bağlan", command=self.connect_google)
         self.btn_connect.pack(side="left", padx=8)
         self.btn_forget = ttk.Button(bar, text="Yerel oturumu sil", command=self.disconnect_google)
         self.btn_forget.pack(side="left")
@@ -165,6 +165,7 @@ class App(tk.Tk):
         self.refresh_profile_selection(apply=bool(self.profile_store and self.profile_store.active))
         self.tabs.select(self.overview_tab)
         self.update_profile_status()
+        self.overview_tab.update_profile_actions()
         self.after(100, self.poll)
 
     def report_callback_exception(self, exc_type, value, tb):
@@ -245,9 +246,9 @@ class App(tk.Tk):
             return False
         return self.profile_store is not None
 
-    def open_profiles(self, google_site=None):
+    def open_profiles(self, google_site=None, manual_url=None):
         if self.profiles_available():
-            manage_profiles(self, google_site)
+            manage_profiles(self, google_site, manual_url=manual_url)
 
     def refresh_profile_selection(self, apply=False):
         store = self.profile_store
@@ -327,6 +328,7 @@ class App(tk.Tk):
         self.show_table(None)
         self.apply_profile_resources()
         self.update_profile_status()
+        self.overview_tab.update_profile_actions()
         self.var_status.set("Site değişti. Raporları yeniden Getir ile yükleyin." if self.connected
                             else "Google bağlı değil; Site Sağlığı ve CSV incelemesi kullanılabilir.")
 
@@ -375,9 +377,47 @@ class App(tk.Tk):
     def on_health_result(self, url, mode, findings, evidence=None):
         self.health_snapshot = scan_snapshot(url, mode, findings, evidence)
 
+    def google_setup_ready(self):
+        """Explain credential setup before opening the file picker; no request is sent."""
+        dialog = tk.Toplevel(self)
+        dialog.transient(self)
+        dialog.title(self.tr("Google bağlantısı"))
+        dialog.grab_set()
+        frame = ttk.Frame(dialog, padding=18)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text=self.tr("Google bağlantısı için bir kereye mahsus kurulum dosyası gerekir."),
+                  wraplength=510).pack(anchor="w", pady=(0, 10))
+        instructions = (
+            "Google Cloud projenizde Analytics Data, Analytics Admin, Search Console ve AdSense Management API'lerini etkinleştirin.",
+            "OAuth istemci türü olarak Masaüstü uygulaması seçin ve JSON dosyasını indirin. Web istemcisi uygun değildir.",
+            "Metrivue salt okunur Google erişimi ister; JSON ve oturum yerel olarak saklanır.",
+            "Google olmadan site denetimi ve CSV karşılaştırması yapabilirsiniz."
+        )
+        detail = ttk.Frame(frame)
+        for i, text in enumerate(instructions, 1):
+            ttk.Label(detail, text=f"{i}. " + self.tr(text), wraplength=500).pack(anchor="w", pady=4)
+        ttk.Button(frame, text=self.tr("Adımları göster"), command=lambda: detail.pack(
+            fill="x", before=actions, pady=4)).pack(anchor="w", pady=5)
+        actions = ttk.Frame(frame)
+        actions.pack(fill="x", pady=(10, 0))
+        ready = False
+        def proceed():
+            nonlocal ready
+            ready = True
+            dialog.destroy()
+        ttk.Button(actions, text=self.tr("Dosyam hazır"), command=proceed,
+                   style="Primary.TButton").pack(side="left", padx=(0, 8))
+        cancel = ttk.Button(actions, text=self.tr("Şimdilik Google'sız devam et"), command=dialog.destroy)
+        cancel.pack(side="left")
+        dialog.bind("<Escape>", lambda _: dialog.destroy())
+        apply_palette(dialog, self.ui_preferences["theme"])
+        cancel.focus_set()
+        self.wait_window(dialog)
+        return ready
+
     def choose_google_config(self):
-        messagebox.showinfo(self.tr("Google bağlantısı"), self.tr("Google Cloud'dan indirdiğiniz Masaüstü uygulaması OAuth JSON dosyasını seçin. "
-                            "Dosya bu uygulamanın klasörüne client_secret.json olarak kaydedilecek. Web istemcisi uygun değildir."))
+        if not self.google_setup_ready():
+            return False
         path = filedialog.askopenfilename(parent=self, title=self.tr("Google Masaüstü OAuth JSON dosyası"), filetypes=[("JSON", "*.json")])
         if not path:
             return False
