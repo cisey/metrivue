@@ -6,6 +6,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from . import bulk_seo, diagnosis_ui, fragment_audit, language_audit, noindex_policy, url_list
 from .appearance import apply_palette, localize
+from . import link_removal, link_removal_ui
 from . import report_display as view
 from .layout import wrapped_label, notice_button, result_split
 from .overview_ui import REPORTS
@@ -168,12 +169,15 @@ class UrlListWindow(tk.Toplevel):
 
 class BulkSeoWindow(tk.Toplevel):
     """Non-modal, compact viewer for local Paket 4 bulk SEO audit results."""
-    def __init__(self, app, analysis, sample=False, parent=None):
+    def __init__(self, app, analysis, sample=False, parent=None, *, observations=()):
         super().__init__(parent or app)
         self.app = app
         self.analysis = analysis
         self.sample = sample
         self.row_details = {}
+        # Keep the same observation snapshot as this viewer, outside the exported analysis.
+        self.observations = tuple(observations)
+        self.simulation = None
         self.transient(parent or app)
         width = min(960, self.winfo_screenwidth() - 40)
         height = min(640, self.winfo_screenheight() - 100)
@@ -203,6 +207,10 @@ class BulkSeoWindow(tk.Toplevel):
                 anchor = "e" if col in ("Sayı", "Benzersiz inlink", "Derinlik", "Meta refresh", "HTTP link", "Karışık alt kaynak") else "w"
                 tree.heading(col, text=col, anchor=anchor)
                 tree.column(col, width=col_w, stretch=False, anchor=anchor)
+            if key == "links":
+                tree.configure(show=("tree", "headings"))
+                tree.column("#0", width=70, stretch=False)
+                tree.heading("#0", text="№")
             vs = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
             hs = ttk.Scrollbar(frame, orient="horizontal", command=tree.xview)
             tree.configure(yscrollcommand=vs.set, xscrollcommand=hs.set)
@@ -226,6 +234,8 @@ class BulkSeoWindow(tk.Toplevel):
         actions.pack(fill="x")
         self.export_button = ttk.Button(actions, text="Yerel Markdown kaydet", command=self.export_md)
         self.export_button.pack(side="left")
+        self.simulate_button = ttk.Button(actions, command=self.open_simulation)
+        self.simulate_button.pack(side="left", padx=6)
         self.close_button = ttk.Button(actions, text="Kapat", command=self.destroy)
         self.close_button.pack(side="right")
 
@@ -234,6 +244,19 @@ class BulkSeoWindow(tk.Toplevel):
         apply_palette(self, prefs.get("theme", "light"))
         self.render()
         localize(self, prefs.get("language", "tr"))
+
+    def open_simulation(self):
+        if self.simulation and self.simulation.winfo_exists():
+            self.simulation.lift()
+            return
+        if self.sample:
+            graph = link_removal.example()
+        else:
+            self.notebook.select(self.trees["links"].master)
+            graph = link_removal.build(self.analysis["base"], self.observations,
+                                       [n["url"] for n in self.analysis["link_graph"]],
+                                       partial=self.analysis["scope"]["partial_scope"])
+        self.simulation = link_removal_ui.RemovalWindow(self, graph)
 
     def tr(self, text):
         return self.app.tr(text)
@@ -254,6 +277,8 @@ class BulkSeoWindow(tk.Toplevel):
 
     def render(self):
         tr = self.tr
+        language = getattr(self.app, "ui_preferences", {}).get("language", "tr")
+        self.simulate_button.configure(text=link_removal_ui.title(language, self.sample))
         title = tr("Toplu SEO denetimi")
         if self.sample:
             title += " · " + tr("TEMSİLİ")
@@ -305,7 +330,7 @@ class BulkSeoWindow(tk.Toplevel):
             depth = "—" if node["depth"] is None else str(node["depth"])
             sm = "—" if node["in_sitemap"] is None else tr("Var" if node["in_sitemap"] else "Yok")
             iid = link_tree.insert(
-                "", "end", iid=f"lnk_{idx}",
+                "", "end", iid=f"lnk_{idx}", text=str(idx + 1),
                 values=(node["url"], inlinks, depth, sm, tr(node["status_note"])),
             )
             self.row_details[("links", iid)] = (
@@ -635,7 +660,8 @@ class TechnicalTab(ttk.Frame):
         analysis = bulk_seo.analyze_observations(base_url, rows, sitemap_evidence=sitemap)
         if self.bulk_window and self.bulk_window.winfo_exists():
             self.bulk_window.destroy()
-        self.bulk_window = BulkSeoWindow(self.app, analysis, sample=sample, parent=self.winfo_toplevel())
+        self.bulk_window = BulkSeoWindow(self.app, analysis, sample=sample, parent=self.winfo_toplevel(),
+                                         observations=rows)
 
     def clear_metrics(self):
         """Keep technical results but remove in-memory Google values on disconnect."""
