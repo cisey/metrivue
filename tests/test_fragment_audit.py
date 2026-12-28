@@ -106,6 +106,60 @@ class FragmentTests(unittest.TestCase):
                   '<script type="application/json">"<a href=#x>"</script><a href="#z">')
         self.assertEqual(s, frag.Summary(missing=1, missing_links=(1,)))
 
+    def test_noscript_target_only_real_crawl(self):
+        url = "https://site.example/p"
+        html = b'<html><body><a href="#fake"></a><noscript><b id="fake">literal</b></noscript></body></html>'
+        responses = {"https://site.example/robots.txt": (404, {}, b""),
+                     url: (200, {"Content-Type": "text/html"}, html)}
+        calls = []
+
+        def transport(request):
+            calls.append(request)
+            return responses[request]
+
+        row = Crawl(url, delay=0, transport=transport).audit(url)
+        self.assertEqual(frag.loaded(row, url)[2], frag.Summary(unknown=1, dynamic=True))
+        self.assertEqual(calls, ["https://site.example/robots.txt", url])
+
+    def test_noscript_duplicate_and_named_target(self):
+        s = check('<i id="real"></i><noscript><i id="real"></i><a name="old"></a></noscript>'
+                  '<a href="#real"></a><a href="#old"></a>')
+        self.assertEqual(s, frag.Summary(matched=1, unknown=1, dynamic=True))
+
+    def test_noscript_href_not_counted(self):
+        s = check('<noscript><a href="#hidden"></a><area href="#other"></noscript>'
+                  '<a href="#ok"></a><b id="ok"></b><noscript><a href="#ok"></a></noscript>')
+        self.assertEqual(s, frag.Summary(matched=1, dynamic=True))
+
+    def test_noscript_base_ignored_only_for_fragment_evidence(self):
+        html = ('<noscript><base href="/fallback/"></noscript><base href="/dir/">'
+                '<a href="page?x=1#ok"></a><b id="ok"></b>')
+        row = audit(html)
+        self.assertEqual(row["fragments"], frag.Summary(matched=1, dynamic=True))
+        # The older technical parser still sees its original first base.
+        self.assertIn(ROOT + "/fallback/page?x=1", row["internal_links"])
+        monitor = audit(html, links=False)
+        self.assertNotIn("fragments", monitor)
+        self.assertEqual(monitor["internal_links"], row["internal_links"])
+
+    def test_noscript_unbalanced_or_nested(self):
+        for markup in ("<noscript>", "</noscript>", "<noscript/>", "<noscript><noscript></noscript></noscript>"):
+            self.assertIsNone(frag.loaded(audit(markup + '<a href="#x">'), URL)[2])
+
+    def test_document_path_separators_and_parameters(self):
+        for url, ref in (("/p", "/p;"), ("/p;", "/p"), ("/x/p", "/x//p"),
+                         ("/x/p", "../x//p"), ("/x/p", "/x%2Fp"),
+                         ("/a%5Bb%5D", "/a[b]"), ("/p?x=%5Bx%5D", "?x=[x]"),
+                         ("/p?x=+", "?x=%20"), ("/p?x=1", "?"), ("/p?", "/p")):
+            with self.subTest(url=url, ref=ref):
+                self.assertEqual(check(f'<a href="{ref}#x"><b id="x">', ROOT+url).other, 1)
+
+    def test_document_relative_and_dot_segments(self):
+        for url, ref in (("/x//p", "p"), ("/x//p", "./p"), ("/p;", "p;"), ("/p?", "?"),
+                         ("/p", "/dir/%2e./p"), ("/p", ROOT+"/a/../p")):
+            with self.subTest(url=url, ref=ref):
+                self.assertEqual(check(f'<a href="{ref}#x"><b id="x">', ROOT+url).matched, 1)
+
     def test_incomplete_old_and_ambiguous_records(self):
         for row in (audit('<a href="#x">', complete=False), audit('<a href="#x" href="#y">'),
                     audit('<a href="#x">', mime="application/pdf"), audit("", links=False),

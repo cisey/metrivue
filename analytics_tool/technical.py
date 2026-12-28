@@ -300,6 +300,9 @@ class TrackingPage(Page):
         self.in_heading = False
         self.complete = False
         self.ambiguous_attributes = False
+        # Ranges into the existing tag list, exclusively for fragment evidence.
+        self._fallback_start = None
+        self._fallback_ranges = []
         self.template_depth = 0
         self._template_raw = None
         self._rcdata = None
@@ -332,9 +335,13 @@ class TrackingPage(Page):
             self.template_depth += 1
             return
         names = [key for key, _ in attrs if key in ("href", "id", "name")]
-        if len(names) != len(set(names)):
+        if self._fallback_start is None and len(names) != len(set(names)):
             self.ambiguous_attributes = True
         super().handle_starttag(tag, attrs)
+        if tag == "noscript":
+            if self._fallback_start is not None or (self.get_starttag_text() or "").endswith("/>"):
+                self.ambiguous_attributes = True
+            self._fallback_start = len(self.tags)
         if tag == "textarea" or (tag == "title" and not self._svg_depth):
             self._rcdata = tag
         if tag == "h1" and not self._skip:
@@ -389,6 +396,12 @@ class TrackingPage(Page):
                 self.handle_data("</" + tag + ">")
                 return
             self._rcdata = None
+        if tag == "noscript":
+            if self._fallback_start is None or len(self._fallback_ranges) >= MAX_EVIDENCE_LINKS:
+                self.ambiguous_attributes = True
+            else:
+                self._fallback_ranges.append((self._fallback_start, len(self.tags)))
+            self._fallback_start = None
         if tag == "script" and self._in_jsonld:
             if not self._jsonld_discard:
                 self._jsonld_blocks.append(("".join(self._jsonld_buf), self._jsonld_oversized))
@@ -400,6 +413,16 @@ class TrackingPage(Page):
             self.in_heading = False
         if tag in ("body", "html") and not self._skip:
             self.complete = True
+
+    def fragment_tags(self):
+        # Keep the noscript element itself but exclude fallback links, bases and targets.
+        start = 0
+        for first, end in self._fallback_ranges:
+            for i in range(start, first):
+                yield self.tags[i]
+            start = end
+        for i in range(start, len(self.tags)):
+            yield self.tags[i]
 
     def is_complete(self):
         return bool(self.tags) and self.complete and not (
@@ -621,9 +644,10 @@ class Crawl:
             final = chain[-1][0]
             if evidence["html_complete"]:
                 # Multi-URL only. Monitor uses check_links=False and keeps its existing record.
-                if (check_links and not diff.ambiguous_attributes and "\ufffd" not in html
+                if (check_links and diff._fallback_start is None and not diff.ambiguous_attributes
+                        and "\ufffd" not in html
                         and "\x00" not in html and "text/html" == content_type.partition(";")[0].strip()):
-                    evidence["fragments"] = fragment_audit.collect(final, diff.tags)
+                    evidence["fragments"] = fragment_audit.collect(final, diff.fragment_tags())
                 diff_signals = indexing_signals(diff, headers)
                 descriptions = [attrs.get("content", "").strip() for tag, attrs, _, _ in diff.tags
                                 if tag == "meta" and attrs.get("name", "").lower() == "description"]

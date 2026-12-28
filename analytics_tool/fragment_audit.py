@@ -2,7 +2,7 @@
 from collections import Counter
 from typing import NamedTuple
 import re
-from urllib.parse import quote, unquote, urljoin, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 MAX_LINKS = 2000
 MAX_TARGETS = 4000
@@ -34,18 +34,37 @@ def _resolve(base, reference):
         raise ValueError
     if not reference:
         return base
-    # urllib joins collapse repeated relative path separators and inherit a
-    # query for a bare '?'. Do not equate those requests with the original.
-    path = reference.partition("?")[0]
-    if (not path.startswith("/") and not urlsplit(reference).scheme and "//" in path
-            or re.search(r"(?i)(?:^|/)(?:%2e|\.%2e|%2e\.|%2e%2e)(?:/|$)", path)):
+    # urljoin can collapse empty path segments, drop a trailing semicolon
+    # or inherit a query when the reference explicitly contains an empty one.
+    part = urlsplit(reference)
+    if part.scheme and not re.match(r"(?i)^https?://[^/]", reference):
         raise ValueError
-    if urlsplit(reference).scheme and not re.match(r"(?i)^https?://[^/]", reference):
+    if reference.startswith("//") and not part.netloc:
         raise ValueError
-    joined = urljoin(base, reference)
-    if reference.endswith("?") and reference.count("?") == 1:
-        joined = joined.partition("?")[0] + "?"
-    return joined
+    parent = urlsplit(base)
+    scheme = part.scheme or parent.scheme
+    authority = part.netloc or parent.netloc
+    path = part.path
+    if not part.netloc:
+        if not path:
+            path = parent.path
+        elif not path.startswith("/"):
+            path = parent.path.rpartition("/")[0] + "/" + path
+
+    # Only whole dot segments shorten a path. Never decode separators or queries.
+    segments = (path or "/").split("/")[1:]
+    resolved = []
+    for i, segment in enumerate(segments):
+        dots = re.sub("(?i)%2e", ".", segment)
+        if dots not in (".", ".."):
+            resolved.append(segment)
+            continue
+        if dots == ".." and resolved:
+            resolved.pop()
+        if i == len(segments) - 1:
+            resolved.append("")
+    query = "?" + part.query if "?" in reference else ""
+    return scheme + "://" + authority + "/" + "/".join(resolved) + query
 
 
 def _document(url):
@@ -55,8 +74,8 @@ def _document(url):
             or "%" in parts.netloc or parts.netloc.endswith(":")):
         raise ValueError
     port = parts.port if parts.port is not None else (443 if parts.scheme == "https" else 80)
-    return (parts.scheme, parts.hostname, port, quote(parts.path or "/", safe="/%:@!$&'()*+,;=-._~"),
-            "?" in url, quote(parts.query, safe="/?%:@!$&()*+,;=-._~"))
+    return (parts.scheme, parts.hostname, port, quote(parts.path or "/", safe="/%:@!$&'()*+,;=-._~[]|"),
+            "?" in url, quote(parts.query, safe="/?%:@!$&()*+,;=-._~[]^`|{}"))
 
 
 def _classify(href, base, document, targets, dynamic):
