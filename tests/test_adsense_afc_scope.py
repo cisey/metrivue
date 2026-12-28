@@ -152,6 +152,9 @@ class AFCTkTests(unittest.TestCase):
                     dialog.geometry(size);app.update()
                     self.assertTrue(dialog.table.winfo_ismapped())
                     self.assertGreater(dialog.table.winfo_width(),100)
+                    self.assertTrue(dialog.close_button.winfo_ismapped())
+                    self.assertLessEqual(dialog.close_button.winfo_y()+dialog.close_button.winfo_height(),
+                                         dialog.winfo_height())
             dialog.render((pair[0],replace(pair[1],scope=())))
             self.assertFalse(dialog.table.get_children())
             self.assertIn("comparison not shown",dialog.status.get())

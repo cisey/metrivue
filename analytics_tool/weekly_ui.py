@@ -1346,6 +1346,8 @@ class AFCWindow(tk.Toplevel):
         info.pack(fill="x", pady=(0, 6))
         body.bind("<Configure>", lambda event: (context.configure(wraplength=max(260,event.width-20)),
                                                 info.configure(wraplength=max(260,event.width-20))))
+        self.close_button = ttk.Button(body,text="Kapat",command=self.destroy)
+        self.close_button.pack(side="bottom",anchor="e",pady=(6,0))
         frame = ttk.Frame(body)
         frame.pack(fill="both", expand=True)
         frame.columnconfigure(0, weight=1)
@@ -1361,7 +1363,6 @@ class AFCWindow(tk.Toplevel):
         vertical=ttk.Scrollbar(frame,orient="vertical",command=self.table.yview)
         vertical.grid(row=0,column=1,sticky="ns")
         self.table.configure(xscrollcommand=horizontal.set,yscrollcommand=vertical.set)
-        ttk.Button(body,text="Kapat",command=self.destroy).pack(anchor="e",pady=(6,0))
         self._mv_relocalize = self.relocalize
         self.relocalize(getattr(parent.app,"ui_preferences",{}).get("language","tr"))
         localize(self,getattr(parent.app,"ui_preferences",{}).get("language","tr"))
