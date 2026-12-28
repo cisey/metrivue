@@ -5,6 +5,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk
 
+from . import ad_requests_ui
 from . import report_display as view, report_scope
 from .layout import wrapped_label, notice_button, set_indeterminate
 from .page_analysis import period
@@ -41,8 +42,13 @@ class PublisherTab(ttk.Frame):
         self.scope_button.pack(side="right", padx=(0, 4))
         wrapped_label(self, textvariable=self.summary, font=("Segoe UI", 11, "bold")).pack(fill="x", pady=2)
         wrapped_label(self, textvariable=self.status).pack(fill="x", pady=2)
-        self.progress = ttk.Progressbar(self, mode="determinate", value=0)
-        self.progress.pack(fill="x", pady=2)
+        row = ttk.Frame(self)
+        row.pack(fill="x")
+        self.request_window = None
+        self.request_button = ttk.Button(row, text=ad_requests_ui.title(self.status.language), command=self.show_requests)
+        self.request_button.pack(side="right", padx=(6, 0))
+        self.progress = ttk.Progressbar(row, mode="determinate", value=0)
+        self.progress.pack(side="left", fill="x", expand=True, pady=2)
         notebook = ttk.Notebook(self)
         notebook.pack(fill="both", expand=True)
         self.policy = self.table(notebook, "Resmî politika kayıtları",
@@ -66,6 +72,7 @@ class PublisherTab(ttk.Frame):
         return row
 
     def relocalize(self, language):
+        self.request_button.configure(text=ad_requests_ui.title(language))
         self.status.relocalize(language)
         self.summary.relocalize(language)
         if self.data:
@@ -98,7 +105,17 @@ class PublisherTab(ttk.Frame):
             self.app, self._scope_model, parent=self)
         return self.scope_dialog
 
+    def show_requests(self):
+        if self.app.busy:
+            return
+        if self.request_window is None:
+            self.request_window = ad_requests_ui.RequestWindow(self)
+        else:
+            self.request_window.lift()
+
     def reset(self):
+        if self.request_window is not None:
+            self.request_window.close()
         self.data = None
         self._scope_model = None
         self._result_status = None

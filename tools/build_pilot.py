@@ -20,7 +20,7 @@ MODULES = (
     "history_signals.py", "content_groups.py", "csv_scenario.py", "content_groups_ui.py", "url_privacy.py", "url_migration.py", "url_migration_ui.py",
     "__init__.py", "alerts.py", "app.py", "appearance.py", "bulk_seo.py", "link_removal.py", "link_removal_ui.py", "config.py", "cross_signals.py", "diagnostics.py", "exporters.py", "formatting.py", "goals.py", "google_api.py", "language_audit.py",
     "index_inspection.py", "index_inspection_ui.py", "integration.py", "layout.py", "local_transfer.py", "markers.py", "overview.py", "overview_display.py", "overview_ui.py", "page_analysis.py", "page_analysis_ui.py",
-    "publisher.py", "publisher_ui.py", "report_display.py", "report_scope.py", "query_analysis.py", "query_mix.py", "query_analysis_ui.py", "site_profiles.py", "site_profiles_ui.py", "technical.py", "fragment_audit.py", "noindex_policy.py",
+    "ad_requests.py", "ad_requests_ui.py", "publisher.py", "publisher_ui.py", "report_display.py", "report_scope.py", "query_analysis.py", "query_mix.py", "query_analysis_ui.py", "site_profiles.py", "site_profiles_ui.py", "technical.py", "fragment_audit.py", "noindex_policy.py",
     "weekly.py", "weekly_ui.py", "weekly_report.py", "ai_brief.py", "ai_brief_ui.py", "search_change.py", "search_surfaces.py", "search_surfaces_ui.py", "revenue_change.py",
     "technical_ui.py", "tracking.py", "tracking_ui.py", "traffic_loss.py", "traffic_loss_ui.py", "url_list.py",
 )

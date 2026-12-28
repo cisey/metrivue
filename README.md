@@ -176,6 +176,29 @@ gerçek gelir veya canlı teknik tarama içermez.
 
 ### AdSense Merkezi
 
+**Gelir → Reklam istekleri** Google bağlantısı gerektirmez. İki tam dönemin
+toplamlarını elle girin veya aşağıdaki UTF-8 CSV şablonunu kullanın (en çok
+4 KiB, tam başlık, önceki ve güncel sırayla iki satır). Ham AdSense dışa
+aktarımındaki sütunlar otomatik eşlenmez. Örneği veya girişi değiştirmek
+için **Temizle** düğmesini kullanın.
+
+```csv
+start_date,end_date,AD_REQUESTS,MATCHED_AD_REQUESTS
+2025-01-01,2025-01-07,1000,800
+2025-01-08,2025-01-14,1200,900
+```
+
+Hesap, site, ürün, saat dilimi ve filtrelerin aynı olduğunu doğrulayın.
+Kapsam kullanıcı beyanıdır. Tarihler dahil, eşit uzunlukta, çakışmayan
+dönemler seçin. Mevcut üç günlük UTC gecikme payı uygulanır. Ayraçsız
+1–15 basamak girin. Boş değer bilinmiyor, 0 ölçülen sıfırdır. Eşleşen istek sayısı
+toplam isteği aşamaz. Eşleşme oranı dönem toplamlarından hesaplanır.
+Sıfır istekte oran bilinmez. Örnekte eşleşen istekler 100 artarken oran
+%80’den %75’e iner (−5 yüzde puan). Gösterim, gelir veya neden çıkarılamaz.
+API ücretlendirmesi doğrulanmadığı için bu araç çevrimdışıdır. Dosya
+değişmez, pencere sonuçları geçmişe, rapora veya AI çıktısına eklenmez.
+
+
 AdSense hesabı ve alan adı eşleştirilmiş siteyi seçin, Google'a bağlanın ve
 **Gelir** sekmesinden tarih aralığı için raporları getirin.
 Trafik kaynağı, tarayıcı ve işletim sistemi tahmini gelirleri ayrı ayrı gösterilir.
@@ -605,6 +628,26 @@ python metrivue.py --traffic-demo
 [Sample page output](examples/sayfa_analizi_TEMSILI.txt) · [Traffic sample](examples/trafik_sonuc_TEMSILI.txt) · [CSV before](examples/trafik_onceki_TEMSILI.csv) / [after](examples/trafik_sonraki_TEMSILI.csv).
 
 ### Revenue
+
+**Revenue → Ad requests** works offline. Enter two full period totals or
+use the exact UTF-8 CSV below (4 KiB maximum, previous then current).
+It does not map arbitrary AdSense exports. Clear before changing sources.
+
+```csv
+start_date,end_date,AD_REQUESTS,MATCHED_AD_REQUESTS
+2025-01-01,2025-01-07,1000,800
+2025-01-08,2025-01-14,1200,900
+```
+
+Confirm identical account, site, product, time zone and filters. Scope is
+user-declared. Use equal nonoverlapping inclusive dates ending at least three
+days ago (UTC). Use 1–15 digits without separators. Leave missing totals
+blank. A measured zero is valid. Matched requests cannot exceed requests.
+Divide total matched requests by total requests. Zero requests leave the
+rate unknown. Here matched volume rises by 100 while the rate drops from
+80% to 75% (−5 percentage points). No impressions, earnings or cause can be
+inferred. API pricing was not confirmed, so this tool makes no requests.
+No file edits, history, reports or AI output.
 
 Choose a mapped AdSense account/site and manually load the Revenue tab. Site-filtered estimated earnings breakdowns by traffic source, browser and OS compare equal periods; a 30% drop is a local warning, not a background notification. Missing values, warnings or differing currencies suppress reliable percent change. Unsupported reports do not invalidate successful ones. Official policy issues are fetched independently and shown only for exact matching host/domain; account listing is limited to ten pages. An empty list is not a compliance guarantee; heuristic technical checks do not replace Google policy decisions.
 
