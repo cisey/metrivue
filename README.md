@@ -286,6 +286,15 @@ Aynı başlangıç URL'sindeki profil adını veya Google eşleştirmelerini dü
 
 ### Haftalık performans ve değişiklik günlüğü
 
+**Gelir farkı analizi → AdSense for Content (AFC)** yalnızca açıkça seçildiğinde
+aynı doğrulanmış site ve iki tamamlanmış dönem için iki salt okunur sorgu yapar.
+Google'ın bazı reklam ürünleri için site filtrelerinin uyumsuz olduğunu bildirmesi
+halinde genel rapordaki uyarı korunur. AFC raporunun kapsamı ayrıdır: tüm reklam
+ürünlerinin toplamı değildir, genel haftalık rapora, AI dosyasına, KPI/uyarılara
+veya Takip geçmişine kaydedilmez. Her iki dönem, para birimi ve yanıt kapsamı
+doğrulanmadan karşılaştırma gösterilmez.
+
+
 **Genel Bakış → Haftalık performans** penceresinde **Temsili örnek** ağsız çalışır.
 Seçili profilde **Google’dan getir** ile dört gün gecikmeli (UTC) iki tamamlanmış
 7 günü veya girdiğiniz eşit, çakışmayan dönemleri karşılaştırın. GA4 mülkü,
@@ -695,6 +704,14 @@ The last saved value needs four preceding consecutive periods of equal whole wee
 After real GSC CSV and AdSense data have been loaded, save metric periods with a consistent user-declared filter name. Exact-URL clicks and site earnings by currency remain separate; rerunning a period updates its last known value. Missing technical values stay unknown. SQLite history is `ciktilar/tracking.sqlite3`. [Synthetic monitor sample](examples/takip_TEMSILI.txt) does not write history or make requests.
 
 ### Weekly performance and change log
+
+**Revenue change analysis → AdSense for Content (AFC)** is an explicit separate
+read-only report for the same verified site and two completed periods (two
+requests, no automatic retry). The ordinary all-product report retains Google's
+compatibility warnings. AFC is not an all-product total and never enters the
+ordinary weekly report, AI brief, KPIs/alerts or Monitor history. The comparison
+requires exact dates, complete scope evidence and the same currency in both periods.
+
 
 **Overview → Weekly performance** supports offline sample data and explicit Google fetch of two completed equal nonoverlapping periods (default 7 + 7 days, four-day UTC lag). GA4 property, GSC web/final property and mapped AdSense site totals keep their source scope and time basis. Asterisk marks unverified figures; previous zero leaves percent change undefined. Page RPM and impressions per page use AdSense only.
 

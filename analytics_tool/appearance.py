@@ -59,6 +59,13 @@ def write_preferences(path, values):
 
 # UI text only. Existing exports, metric names, API keys, and dynamic evidence stay intact.
 EN = {
+    "AdSense for Content (AFC)": "AdSense for Content (AFC)",
+    "Yalnızca AFC · hesap saati": "AFC only · account time zone",
+    "Tüm reklam ürünlerinin toplamı değildir. Ayrı rapordur; takibe veya genel rapora eklenmez.": "Not an all-product total. Separate report; excluded from Monitor and the broader report.",
+    "AFC kapsamı veya dönemleri doğrulanamadı; karşılaştırma gösterilmiyor.": "AFC scope or periods could not be verified; comparison not shown.",
+    "AFC kapsamı ve iki dönem doğrulandı.": "AFC scope and both periods verified.",
+    "AFC karşılaştırması için normal haftalık dönemleri seçin.": "Select ordinary weekly periods for the AFC comparison.",
+    "Önce site profiline AdSense sitesi eşleyin.": "Map an AdSense site to the site profile first.",
     "Ne yapmak istiyorsunuz?": "What would you like to do?",
     "Diğer araçlar": "Other tools",
     "istek": "requests",

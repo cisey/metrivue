@@ -1516,3 +1516,22 @@ depo ve Windows paketi değiştirilmedi; canlı Google API çağrısı yapılmad
 - F09-F12: Third candidate compacts the site-audit tool bar into primary actions and Other tools, retains editable request settings and shows pause/cancel/progress only during a job. Export actions share a secondary menu. CSV comparison has a three-step form and hides empty results before comparison; errors reopen the form (field-specific inline error messages remain a possible refinement).
 - Canonical report IDs, property/site names and raw provider values are retained while selected controls and actions display in English; explicit-zone tracking timestamps display UTC without changing stored data. Input borders meet 3:1 contrast in both palettes. Font-sized rows, measured chart labels and keyboard operation improve scaling.
 - Actual isolated Windows Tk synthetic acceptance: all six panels at 1334x678 / 840x650 in light and dark, selected URL row visible, evidence three lines, simulated Tk scaling 1.33/1.67/2.0; not a physical Windows DPI or actual Google account acceptance. No network requests during sample checks. No new feature, new provider call, external transmission, data schema or release.
+
+
+## 2026-12-28 - Separate AFC site comparison candidate
+
+Actual pilot account diagnostics on the exact prior source found exact dates,
+complete rows and consistent totals, but the AdSense API warned that requested
+dimensions did not apply to some ad clients. The account has AFC and other
+product clients. A read-only test keeping the same site filter and adding
+PRODUCT_CODE=AFC returned no API warnings for both periods and verified all
+metadata. No amounts, account identifiers or credentials were retained in
+these notes. Official [filter semantics](https://developers.google.com/adsense/management/reporting/filtering),
+[dimension compatibility](https://developers.google.com/adsense/management/reporting/dimensions_metrics)
+and [ReportResult](https://developers.google.com/adsense/management/reference/rest/v2/ReportResult).
+
+Candidate: explicit AFC-only comparison within Weekly performance → Revenue
+change analysis. Exact product and metric identity, dates, currency and
+warnings checked; no automatic fallback, persistence, export or broad
+all-product result change. Review and merge are separate; no live calls
+needed for candidate regression tests.

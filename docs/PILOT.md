@@ -243,3 +243,15 @@ Earlier test results above are historical context, not current acceptance. Curre
 - [ ] Verify local weekly CSV and Markdown (event/context, scope, quality, currency and caveats); import UTF-8 BOM semicolon CSV using its original decimal locale when Excel differs. Confirm samples do not persist as real history. Test Monitor twice, plan start/stop/cancel while app runs, separate period graphs and source profiles; no invented changes or values.
 - [ ] Before upgrading, close old app, retain its private backup, extract new version separately, use Manage sites → Import from previous version before creating settings/records. Import copies recognized profiles/settings/history/reports, not OAuth/token/log or unknown files; refuses a populated destination. Reopen and connect separately. Forget local login clears token and visible results, not past reports or Google-side consent.
 - [ ] Record pass/fail and redact account IDs, personal URLs, query strings, credentials and earnings in evidence. Do not upload private reports or keys; inspect any AI sharing first. Do not merge main or publish a stable/current pilot without real acceptance and owner approval.
+
+
+## AFC ayrı kapsam kabulü / AFC separate scope acceptance
+
+- [ ] Normal haftalık raporun tüm ürün kapsamı ve Google API uyarısı değişmeden kalır.
+- [ ] Gelir farkı analizi → AdSense for Content (AFC) yalnız kullanıcı seçimiyle iki rapor
+  çağrısı yapar; site filtresi korunur, PRODUCT_CODE=AFC eklenir.
+- [ ] Her iki dönem, site/ürün/hesap saati, metrik kimliği, para birimi ve tam satır
+  kanıtı doğrulandığında karşılaştırma gösterilir. Uyarı veya belirsizlikte gösterilmez.
+- [ ] Ayrı pencere TR/EN, açık/koyu tema; küçük ekranda erişilebilir kaydırma.
+- [ ] AFC sonuçları normal rapor, AI dosyası, değişiklik karşılaştırması, KPI, uyarı
+  veya Takip geçmişine katılmaz; yerel profil değişmez.
