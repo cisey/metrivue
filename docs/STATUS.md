@@ -2,7 +2,7 @@
 
 ## 2026-12-28 — Yerel geçmişten sapma sinyalleri · pilot adayı
 
-Taban `8c86382e1b91eda5c4c944d0b0257076965f17b8`. Takip’te seçili serinin son kayıtlı dönemi önceki dört karşılaştırılabilir dönemle değerlendirilir. Haftalık toplamların yerel kaydı kullanıcı seçimine bağlıdır. Şema, alarm kuralları ve rapor çıktıları değişmedi. On iki odak testi çevrimdışı Windows’ta geçti. Temsili 700 tıklama, 1.165 medyana göre %39,9 düşüş gösterdi. Canlı Google ve kullanıcı kabulü kapsam dışı.
+Taban `8c86382e1b91eda5c4c944d0b0257076965f17b8`. Takip’te seçili serinin son kayıtlı dönemi önceki dört karşılaştırılabilir dönemle değerlendirilir. Haftalık toplamların yerel kaydı kullanıcı seçimine bağlıdır. Şema, alarm kuralları ve rapor çıktıları değişmedi. On altı odak testi çevrimdışı Windows’ta geçti. Temsili 700 tıklama, 1.165 medyana göre %39,9 düşüş gösterdi. Canlı Google ve kullanıcı kabulü kapsam dışı.
 
 ## 2026-12-28 — URL taşıma denetimi · pilot adayı
 

@@ -68,6 +68,29 @@ class Signals(unittest.TestCase):
         self.assertEqual((noisy.threshold, noisy.state), (75, "Eşik altında"))
         self.assertEqual(check(points([100, 100, 100, 5000, 60])).state, "Düşüş sinyali")
 
+    def test_weekend_pattern_compares_whole_weeks_only(self):
+        # Weekdays 100, weekends 20. Every full week includes both quiet days.
+        daily = [100, 100, 100, 100, 100, 20, 20] * 5
+        totals = [sum(daily[i:i+7]) for i in range(0, len(daily), 7)]
+        result = check(points(totals))
+        self.assertEqual((result.center, result.current, result.state), (540, 540, "Eşik altında"))
+        self.assertEqual(check(points(daily, days=1)).state, signals.NEED)
+
+    def test_return_to_normal_after_single_spike(self):
+        weekly_values = [100, 100, 100, 100, 5000, 100]
+        self.assertEqual(check(points(weekly_values[:-1])).state, "Artış sinyali")
+        normal = check(points(weekly_values))
+        self.assertEqual((normal.center, normal.current, normal.state), (100, 100, "Eşik altında"))
+
+    def test_one_day_missing_cannot_turn_into_a_drop(self):
+        data = points([100] * 4 + [0])
+        self.assertEqual(check(data).state, "Düşüş sinyali")
+        # Last observation either ends a day early or starts a day late.
+        for start, end in (("2024-01-29", "2024-02-03"), ("2024-01-30", "2024-02-05")):
+            result = check(data[:-1] + [(start, end, 0, STAMP)])
+            self.assertIsNone(result.current)
+            self.assertIn(result.state, (signals.NEED, signals.OVERLAP))
+
     def test_real_zero_missing_and_low_history(self):
         self.assertEqual(check(points([100]*4+[0])).state, "Düşüş sinyali")
         for values in ([0]*4+[50], [19]*4+[50], [0, 0, 100, 100, 0]):
@@ -152,6 +175,20 @@ class LocalHistory(unittest.TestCase):
         self.assertFalse(save({"AdSense":(a, replace(b, currency="EUR"))}))
         self.assertFalse(self.db.series(PROFILE))
         self.assertEqual(save({"GA4":data["GA4"], "GSC":()}), ("GA4",))
+
+    def test_unknown_or_provisional_revenue_cannot_replace_a_real_measurement(self):
+        def save(value, incomplete):
+            pub = dict(site=PROFILE["ad_domain"], account=PROFILE["ad_account"],
+                       periods=[("2024-01-01", "2024-01-07", (value, "USD", incomplete))])
+            return self.db.import_metrics(PROFILE, publisher=pub)
+
+        self.assertEqual(save(25, False), 1)
+        for value, incomplete in ((0, True), (None, False), (0, None)):
+            self.assertEqual(save(value, incomplete), 0)
+        key = ("AdSense", PROFILE["ad_domain"], "USD")
+        self.assertEqual(self.db.series(PROFILE)[key][0][2], 25)
+        self.assertEqual(save(0, False), 1)
+        self.assertEqual(self.db.series(PROFILE)[key][0][2], 0)
 
     def test_existing_csv_filters_and_currencies_never_pool(self):
         for i in (0, 2, 4):

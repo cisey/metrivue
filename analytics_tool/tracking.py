@@ -230,7 +230,7 @@ class History:
                         rows.append((("GSC API · " if traffic.get("source") == "google" else "GSC CSV · ") + traffic["filter_label"].strip(), url, start, end, "tıklama", str(value)))
         if publisher and profile["ad_domain"] and publisher.get("site") == profile["ad_domain"] and publisher.get("account") == profile["ad_account"]:
             for start, end, (value, currency, incomplete) in publisher.get("periods", ()):
-                if not incomplete and value is not None and currency:
+                if incomplete is False and value is not None and currency:
                     rows.append(("AdSense", profile["ad_domain"], start, end, currency, str(value)))
         with self.db() as con:
             self.migrate_legacy_metrics(profile, con)

@@ -213,6 +213,10 @@ Kayıt anında dönem sonu en az dört gün önce olmalıdır (AdSense için ü�
 En az üç pozitif referans ve en az 20 sayım veya 5 para birimi medyan gerekir.
 Mutlak fark, medyanın %30’u, medyandan mutlak sapmaların medyanının (MAD) üç katı
 ve 10 sayım veya 1 para birimi arasındaki en büyük değere ulaşırsa sinyal görünür.
+Tam haftalar her hafta gününden eşit sayıda içerir. Tek bir hafta sonu günü
+hafta içiyle karşılaştırılmaz. Yıllık mevsimsellik, tatiller ve kampanyalar
+modellenmez. Eksik gün dönem sınırlarından veya kalite bilgisinden anlaşılıyorsa
+sinyal üretilmez. Yalnız toplam içeren bir CSV’de gizli gün eksikliği saptanamaz.
 Bu yerel kural nedeni veya istatistiksel anlamlılığı kanıtlamaz.
 
 **Akıllı teşhis ve düzeltme takibi**
@@ -539,7 +543,7 @@ Diagnosis makes no extra requests. “No longer observed” applies only to the 
 
 **Monitor → History charts** shows local deviations for the selected metric. Try Sample data and choose GSC CSV. **Weekly performance → Save to Monitor** saves verified GA4 sessions, GSC property clicks and AdSense earnings from the loaded regular comparison only. No extra requests. Page-level API history without quality evidence stays chart-only. CSV filters are user-declared.
 
-The last saved value needs four preceding consecutive periods of equal whole weeks. Allow four days before recording (three for AdSense). At least three prior values must be positive, with a median of at least 20 counts or 5 currency units. The absolute change must reach the largest of 30% of the median, three median absolute deviations and 10 counts or one currency unit. The rule cannot establish a cause or statistical significance.
+The last saved value needs four preceding consecutive periods of equal whole weeks. Allow four days before recording (three for AdSense). At least three prior values must be positive, with a median of at least 20 counts or 5 currency units. The absolute change must reach the largest of 30% of the median, three median absolute deviations and 10 counts or one currency unit. Whole weeks balance weekdays and weekends. The rule does not model annual seasonality, holidays or campaigns. Gaps and incomplete periods block evaluation, but totals alone cannot reveal an unreported missing day. The rule cannot establish a cause or statistical significance.
 
 **Monitor → Scan now** records local observations. Add same-host URLs or transfer selected multi-URL entries. Enable an interval plan (default 24 hours) only while the app is running; request budget and delay are adjustable. Plans for multiple sites run sequentially; missed runs are not accumulated. Stop disables future runs; Cancel requests current-scan cancellation. Monitoring is page-level, not full link crawling. HTTP/static HTML changes are observations, not proof of a fix. Recent 200 changes and charts are local; no OS background service or email.
 
