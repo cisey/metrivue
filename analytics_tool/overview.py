@@ -441,7 +441,9 @@ def next_seo(profile, scans, traffic=None, selected=None, *, now=None):
                     and all(isinstance(item, (tuple, list)) and len(item) == 2
                             and type(item[0]) is int and 0 <= item[0] <= 3 for item in row["issues"])):
                 access.append((row, stamp))
-        elif all(item.found is False for item in checks.values()) and row["canonical"][0] == url:
+        elif (all(item.found is False for item in checks.values()) and row["canonical"][0] == url
+              and type(row.get("meta_refresh")) is list and not row["meta_refresh"]
+              and row.get("meta_refresh_truncated") is False):
             html[url] = stamp
     if access:
         best, stamp = min(access, key=lambda item: technical.priority(item[0], {}))

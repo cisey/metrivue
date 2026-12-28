@@ -24,10 +24,10 @@ NOW = datetime.now(timezone.utc).replace(microsecond=0)
 DATES = traffic_loss.default_google_periods(NOW.date(), 7)
 
 
-def scan(url=URL, code=200, **overrides):
+def scan(url=URL, code=200, *, head="", **overrides):
     data = {ROOT+"robots.txt": (200, {}, b"User-agent: *\nAllow: /"),
             url: (code, {"Content-Type":"text/html"},
-                  f'<html><head><title>Guide</title><link rel="canonical" href="{url}"></head><body>Guide</body></html>'.encode())}
+                  f'<html><head><title>Guide</title>{head}<link rel="canonical" href="{url}"></head><body>Guide</body></html>'.encode())}
     row = Crawl(ROOT, delay=0, transport=data.__getitem__).audit(url)
     row.update(scanned=NOW.isoformat())
     row.update(overrides)
@@ -82,6 +82,43 @@ class NextTests(unittest.TestCase):
         self.assertIsNone(choose([]))
         for changes in (dict(error="network"),dict(chain=[]),dict(final_url=ROOT),dict(status=True)):
             self.assertIsNone(choose([scan(URL,404,**changes)]))
+
+    def test_complete_empty_refresh_allows_content(self):
+        row = scan()
+        self.assertEqual(row["meta_refresh"], [])
+        self.assertIs(row["meta_refresh_truncated"], False)
+        self.assertIsNotNone(choose([row], fixture()))
+
+    def test_static_refresh_blocks_content(self):
+        row = scan(head='<meta http-equiv="refresh" content="0;url=/replacement">')
+        self.assertEqual(row["status"], 200)
+        self.assertIs(row["html_complete"], True)
+        self.assertEqual(row["meta_refresh"], ["0;url=/replacement"])
+        self.assertIsNone(choose([row], fixture()))
+
+    def test_absent_refresh_evidence_blocks_content(self):
+        for key in ("meta_refresh", "meta_refresh_truncated"):
+            row = scan()
+            del row[key]
+            self.assertIsNone(choose([row], fixture()))
+
+    def test_malformed_refresh_evidence_blocks_content(self):
+        for value in (None, "", False, 0, {}, (), [""], [None]):
+            self.assertIsNone(choose([scan(meta_refresh=value)], fixture()))
+        for flag in (None, 0, "", "false", []):
+            self.assertIsNone(choose([scan(meta_refresh_truncated=flag)], fixture()))
+
+    def test_truncated_refresh_blocks_content_even_if_empty(self):
+        row = scan(head='<meta http-equiv="refresh" content="5">' * 6)
+        self.assertIs(row["meta_refresh_truncated"], True)
+        self.assertIsNone(choose([row], fixture()))
+        row["meta_refresh"] = []
+        self.assertIsNone(choose([row], fixture()))
+
+    def test_access_check_does_not_require_refresh(self):
+        row = scan(code=404)
+        self.assertNotIn("meta_refresh", row)
+        self.assertEqual(choose([row], fixture())[2], 404)
 
     def test_redirect(self):
         self.assertIsNone(choose([scan(chain=[(URL,301),(ROOT,200)])],fixture()))
