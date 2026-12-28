@@ -402,6 +402,17 @@ Web araması, final veri ve en çok 5.000 satır/dönem kullanılır. API tüm U
 döndürmeyebilir; eksik değerler sıfır sayılmaz. Sonuçlar Genel Bakış ve
 Takip'te CSV kaynaklarından ayrı etiketlenir.
 
+**Arama sorguları → CTR ayrıştırması** aynı sayfanın yüklenmiş iki döneminde
+ortak sorguları karşılaştırır. CTR, ortak tıklamaların ortak gösterimlere
+oranıdır. Her sorgunun gösterim payını iki dönemin ortalamasında sabitleyince
+kalan değişim sorgu içi etkidir. Net farkın geri kalanı ağırlık etkisidir.
+En az iki ortak sorgu, her dönemde en az 100 ortak gösterim ve dönen
+gösterimlerin en az %80’i gerekir. Kapsam yalnız dönen satırlar içindir.
+Eksik ve anonim sorgular sıfır sayılmaz. 5.000 satır sınırında, sıfır gösterimde
+veya belirsiz veride sonuç verilmez. Bu gözlem neden kanıtlamaz.
+Ek istek veya dışa aktarım yoktur. Temsili tabloda **CTR · Simpson örneği**
+ayrı sentetik veriler kullanır.
+
 Google olmadan **CSV dosyaları** seçeneğini kullanın. İki eşit,
 çakışmayan tarih aralığına ait Search Console sayfa CSV'lerini seçin; ortak
 mülkü yazın ve filtrelerin ortak olduğunu onaylayın. **Karşılaştır**
@@ -513,6 +524,8 @@ After comparing, open **Content groups**. Enter one rule per line such as `Guide
 Loss share uses gross clicks lost across loaded pairs. Gains count toward the net change. Measured zeros count, blanks and missing rows stay out. CSV truncation is unknown. Capped or unverified API results show URL counts only. Grouping makes no requests. Rules stay in the current comparison and are excluded from the AI brief.
 
 The selected Google row can open **Search queries**, up to two explicit requests using the same loaded property, URL and periods. Top/anonymous/missing rows are not page totals; real CSV input cannot generate query data. **Google index status** makes one manual URL Inspection request with the existing read-only scope and an approved property. Google's recorded crawl, canonical and indexing state are separate from live technical checks; not a live indexing test, submission or causal proof.
+
+**Search queries → CTR breakdown** reuses both loaded exact-page periods. CTR is shared clicks divided by shared impressions. Holding each query’s impression share at its two-period mean gives the within-query change. The remainder is the weight effect. Require two shared queries, at least 100 shared impressions and 80% of returned impressions per period. Coverage is relative to returned rows only. Missing or anonymous queries are never zeros. The 5,000-row limit, zero impressions or uncertain data block the breakdown. Observational only, no extra requests or exports. The sample’s **CTR · Simpson example** uses a separate synthetic pair.
 
 Sample commands run without Google or live scanning:
 

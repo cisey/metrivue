@@ -1,6 +1,7 @@
 """Exact selected-page Search Console query comparison; missing is not zero."""
 import math
 
+from . import query_mix
 from .traffic_loss import GOOGLE_LIMIT, property_contains, validate_periods, sc_envelope_clear, sc_rows
 from .formatting import format_position, sc_safe_range
 
@@ -51,11 +52,13 @@ class QueryComparison(list):
 def fetch_query_comparison(client, prop, url, dates, today=None):
     if not property_contains(prop, url):
         raise ValueError("URL outside property")
+    dates = tuple(dates)
     p0, p1, c0, c1 = validate_periods(*dates)
     sc_safe_range("Özel aralık", p0, p1, today)
     sc_safe_range("Özel aralık", c0, c1, today)
 
     verified = []
+    known_shapes = []
     def fetch(start, end):
         body = {"startDate": start.isoformat(), "endDate": end.isoformat(),
                 "dimensions": ["query"], "type": "web", "dataState": "final",
@@ -65,12 +68,20 @@ def fetch_query_comparison(client, prop, url, dates, today=None):
         response = client.sc.searchanalytics().query(siteUrl=prop, body=body).execute()
         rows = sc_rows(response)
         verified.append(response.get("responseAggregationType") == "byPage" and len(rows) <= GOOGLE_LIMIT and sc_envelope_clear(response))
+        known_shapes.append(
+            response.keys() <= {"rows", "responseAggregationType", "warnings", "metadata"}
+            and all(row.keys() <= {"keys", *METRICS} for row in rows))
         return parse_rows(response)
 
     old, new = fetch(p0, p1), fetch(c0, c1)
     rows = QueryComparison(compare_queries(old, new))
     rows.diagnosis_verified = all(verified)
-    return rows, (len(old), len(new))
+    counts = len(old), len(new)
+    if rows.diagnosis_verified and all(known_shapes):
+        # Keep references to the immutable display tuples, never an exported field.
+        rows._mix_context = (prop, url, dates, counts, tuple(rows))
+        rows._mix = query_mix.decompose(old, new)
+    return rows, counts
 
 
 def sample_comparison():
