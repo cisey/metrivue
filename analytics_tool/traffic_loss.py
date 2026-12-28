@@ -248,6 +248,38 @@ def display_value(value):
     return str(value)
 
 
+def evidence_summary(record, language="tr", sample=False):
+    """Summarize a direct observation without implying traffic causality."""
+    from .noindex_policy import directives
+    def t(tr, en):
+        return en if language == "en" else tr
+    prefix = t("TEMSİLİ · ", "SAMPLE · ") if sample else ""
+    if record.get("status") != 200:
+        status = record.get("status")
+        found = f"HTTP {status}" if type(status) is int else t("Teknik yanıt bilinmiyor", "Technical response unknown")
+        action = t("URL'nin erişilebilirliğini doğrulayın.", "Verify whether this URL is accessible.")
+    elif record.get("final_url") != record.get("url"):
+        found = t("Farklı son URL", "Different final URL")
+        action = t("Yönlendirmeyi ve hedefi ayrı ayrı kontrol edin.", "Check the redirect and destination separately.")
+    else:
+        meta = directives(record.get("robots"), header=False)
+        header = directives(record.get("x_robots"), header=True)
+        if meta is True or header is True:
+            sources = ("meta + X-Robots-Tag" if meta is True and header is True else
+                       "meta" if meta is True else "X-Robots-Tag")
+            found = f"noindex ({sources})"
+            action = t("Dizine kapatma bilinçli mi kontrol edin.", "Check whether blocking indexing is intentional.")
+        elif meta is None and header is None:
+            found = t("Noindex kanıtı bilinmiyor.", "Noindex evidence unknown.")
+            action = t("Ham teknik kaydı ve yayın amacını kontrol edin.", "Review the raw evidence and publishing intent.")
+        else:
+            found = t("Kesin noindex sinyali saptanmadı; kapsam sınırlı.", "No explicit noindex signal detected; scope is limited.")
+            action = t("Ham teknik kaydı ve yayın amacını kontrol edin.", "Review the raw evidence and publishing intent.")
+    return (prefix + t("Bulunan: ", "Observed: ") + found + "\n"
+            + t("Sıradaki adım: ", "Next step: ") + action + "\n"
+            + t("Teknik bulgu trafik kaybının kesin nedeni değildir.", "Technical evidence does not establish the cause of traffic loss."))
+
+
 def technical_text(record, earlier=None, sample=False):
     lines = ["TEMSİLİ teknik yanıt — canlı tarama yapılmadı." if sample else "Teknik tarama (ham HTML)",
              "Taranan URL: " + record["url"], "Tarama zamanı (UTC): " + record["scanned_at"]]

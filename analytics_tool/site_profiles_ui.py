@@ -9,7 +9,7 @@ from .config import BASE
 from .local_transfer import transfer_local_data
 
 
-def manage_profiles(app, google_site=None):
+def manage_profiles(app, google_site=None, manual_url=None):
     store = app.profile_store
     dialog = tk.Toplevel(app)
     dialog.title(app.tr("Siteleri yönet"))
@@ -18,7 +18,7 @@ def manage_profiles(app, google_site=None):
     frame = ttk.Frame(dialog, padding=14)
     frame.pack(fill="both", expand=True)
     frame.columnconfigure(1, weight=1)
-    selected = tk.StringVar(value="" if google_site else store.active or "")
+    selected = tk.StringVar(value="" if google_site or manual_url else store.active or "")
     chooser = ttk.Combobox(frame, textvariable=selected, values=sorted(store.profiles), state="readonly")
     ttk.Label(frame, text="Kayıtlı profil").grid(row=0, column=0, sticky="w")
     chooser.grid(row=0, column=1, sticky="ew", pady=(0, 10))
@@ -128,5 +128,10 @@ def manage_profiles(app, google_site=None):
         fields["url"].set(url)
         fields["name"].set(urlsplit(url).hostname or google_site)
         fields["sc"].set(next((label for label, value in app.sites.items() if value == google_site), google_site))
+    if manual_url and not google_site:
+        parsed = urlsplit(manual_url)
+        if parsed.scheme in ("http", "https") and parsed.hostname:
+            fields["url"].set(manual_url)
+            fields["name"].set(parsed.hostname)
     apply_palette(dialog, app.ui_preferences["theme"])
     localize(dialog, app.ui_preferences["language"])

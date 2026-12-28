@@ -47,11 +47,18 @@ class TrackingTab(ttk.Frame):
         self.graph_points = []
         toolbar = ttk.Frame(self)
         toolbar.pack(fill="x", pady=4)
+        self.profile_actions = []
         for label, callback in (("Şimdi tara", self.manual), ("Planı etkinleştir", self.enable),
                                 ("Planı durdur", self.disable), ("İptal", self.cancel),
                                 ("Temsili örnek", self.example)):
-            ttk.Button(toolbar, text=label, command=callback,
-                       style="Primary.TButton" if callback == self.manual else "TButton").pack(side="left", padx=(0, 5))
+            button = ttk.Button(toolbar, text=label, command=callback,
+                                style="Primary.TButton" if callback == self.manual else "TButton")
+            button.pack(side="left", padx=(0, 5))
+            if callback in (self.manual, self.enable, self.disable):
+                self.profile_actions.append(button)
+                button.configure(state="disabled")
+        self.profile_link = ttk.Button(toolbar, text="Siteleri yönet", command=lambda: app.open_profiles())
+        self.profile_link.pack(side="left", padx=(0, 5))
         notice_button(toolbar, NOTICE, tr=lambda text: view.label(text, self.status.language)).pack(side="right")
         options = ttk.Frame(self)
         options.pack(fill="x", pady=2)
@@ -211,6 +218,12 @@ class TrackingTab(ttk.Frame):
         self.change_table.delete(*self.change_table.get_children())
         self.point_table.delete(*self.point_table.get_children())
         self.draw()
+        for button in self.profile_actions:
+            button.configure(state="normal" if profile else "disabled")
+        if profile:
+            self.profile_link.pack_forget()
+        elif not self.profile_link.winfo_manager():
+            self.profile_link.pack(side="left", padx=(0, 5))
         self.status.set("Site profili seçin.")
         if not profile:
             return

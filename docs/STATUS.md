@@ -1,5 +1,19 @@
 # Durum / Status
 
+## 2026-12-28 — Kullanım akışı UX denetimi, paket 1 · pilot adayı
+
+Taban: \`81d9d50de0b4d742927e301e6282ad91385916d9\`. İlk açılışta boş tablo
+yerine tek birincil **Örnekle dene** ve üç net iş hedefi vardır. Mevcut
+manuel/gerçek veriler örnek verilerle ezilmez; boş, bağlantısız manuel
+oturumda mevcut sentetik kaynaklar hazırlanır. Örnekte yalnız aynı
+tam URL'li yüklü sentetik Trafik/Çoklu URL satırlarına gidilir; diğer
+kaynak düğmeleri pasiftir. Kanıtın başında gözlenen noindex sinyali,
+önerilen ilk kontrol ve nedensellik uyarısı bulunur. Ham kanıt korunur.
+OAuth dosya seçicisinden önce bir defalık kurulum ve iptal seçeneği vardır;
+profil olmadan Takip'te tarama/plan ve haftalık Google getirme pasiftir.
+Beş ana sekme, Google API ve CLI/çıktı şemaları değişmez.
+Gerçek hesap erişimi, yeni EXE, fiziksel kullanıcı kabulü ve yayın bu paketin dışındadır.
+
 ## 2026-12-28 — İngilizce canlı rapor uyarıları ve iletişim kutuları · pilot adayı
 
 Gerçek Windows pilotu `d5ba78d` üzerinde GA4/GSC sayfa raporu ve AdSense site gelir toplamı/kırılımı başarıyla getirildi. Google kapsam uyarısı nedeniyle güvenilir gelir farkı gösterilmedi. Bu denemede İngilizce modunda Türkçe kalan uygulama kaynaklı rapor durumları ve site profili onayı görüldü.
