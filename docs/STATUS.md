@@ -1,5 +1,9 @@
 # Durum / Status
 
+## 2026-12-28 — İç bağlantı kaldırma simülasyonu · pilot adayı
+
+Toplu SEO penceresinde seçilen tek yönlü bağlantı için geçici, numaralı grafik önizlemesi. Erişim kaybı, derinlik artışı ve sıfır gelen ayrı gösterilir. Kısmi gözlem siteyi temsil etmez. Yeni istek, kalıcı kayıt veya dışa aktarım yok.
+
 ## 2026-12-28 — Sayfa içi hedefler · pilot adayı
 
 Çoklu URL’de tam text/html gözleminin son belgesi için sınırlı yerel özet. En fazla 2.000 bağlantı, 4.000 hedef ve değer başına 4.096 karakter. Sınır aşımı veya eksik kanıt bilinmiyor kalır. Takip geçmişi, CLI ve dışa aktarma değişmez.

@@ -369,6 +369,16 @@ Aynı profilin daha önce yüklenmiş gerçek Sayfa Analizi verisi varsa tam
 URL eşleşmesiyle tıklama ve tahmini gelir görünür, teknik öncelik eşitliğinde
 sıralamaya katılır. Eksik metrik bilinmiyor kalır.
 
+**Çoklu URL → Toplu SEO denetimi → Bağlantı kaldırmayı dene** penceresinde
+İç bağlantılar tablosundan başlangıç, kaynak ve hedef numaralarını seçin.
+Önizleme, kaynak → hedef ilişkisinin tüm tekrarlarını çıkararak en kısa
+derinliği, erişimi ve diğer sayfalardan gelen bağlantıları karşılaştırır.
+Erişimi kesilen bir döngünün hâlâ gelen bağlantıları olabilir. Yalnız aynı
+kökenden doğrudan 200, tam HTML ve kırpılmamış listeler kullanılır.
+Yönlendirmeler ve eksik sayfalar dışarıda kalır. Kısmi grafikte alternatif
+yollar bilinmez. 2.000 sayfayı aşan grafik çalıştırılmaz. Örnek ayrı bir
+grafiktir. Site, kayıtlar ve raporlar değişmez. SEO etkisi bilinmiyor.
+
 **Site Denetimi → Çoklu URL → Sayfa içi hedefler** için denetlenmiş tek
 satırı seçin. Son belgenin statik HTML’inde aynı belgeye giden bağlantılar
 `id` ve eski `a name` hedefleriyle karşılaştırılır. Örneğin ana sayfasında
@@ -627,6 +637,15 @@ python metrivue.py --overview-demo
 ### Technical SEO
 
 **Site audit → Multi-URL** discovers sitemap entries declared by robots.txt or /sitemap.xml and child sitemaps, then scans selected URLs (Ctrl/Shift or select all). The start URL remains selectable. Results cover HTTP redirects/status, canonical, title/description/H1/noindex, and same-host links. HTTP 404/410 is broken; network errors, robots blocks and exhausted budget are unknown. Default 100 requests and 0.5s delay; robots and redirects count, cancellation waits for in-flight requests. No different-host crawling, JavaScript rendering or complete Google indexing audit; Python robots interpretation is approximate. Local bulk checks, list import, pause/resume and incomplete-scan reporting are documented in the [roadmap](docs/ROADMAP.md). Previously loaded matching page clicks/earnings may inform priority, without inventing missing values. Single-page checks preserve original CLI/JSON findings and text/clipboard support.
+
+**Multi-URL → Bulk SEO audit → Simulate link removal** uses Internal links
+row numbers for the entry root, source and target. Preview removes every
+occurrence of one directed relationship and compares shortest depth, reach
+and inbound counts from other pages. A disconnected cycle can retain inbound
+links. Only same-origin direct 200s with complete HTML and uncapped lists
+qualify. Redirects and missing nodes are excluded. Partial graphs can hide
+alternate paths. Graphs above 2,000 pages are refused. The example uses a
+separate graph. No site changes, saves, report updates or SEO predictions.
 
 **Site audit → Multi-URL → Page anchors** uses the selected audit’s final static
 HTML. Link ordinals count a and area links containing #, including other documents.
