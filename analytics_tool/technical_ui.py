@@ -10,6 +10,7 @@ from . import link_removal, link_removal_ui
 from . import report_display as view
 from .layout import wrapped_label, notice_button, result_split
 from .overview_ui import REPORTS
+from .technical_plan_ui import PlanWindow
 from .technical import Crawl, NOTICE, demo, detail, priority, scoped
 from .url_migration_ui import MigrationWindow, activate_button
 from .page_analysis import show_number
@@ -436,7 +437,10 @@ class TechnicalTab(ttk.Frame):
         self.metrics = {}
         self.currency = None
         self.metric_caption = ""
-        self.progress = ttk.Progressbar(self, mode="determinate", maximum=1, value=0)
+        self.plan_window = None
+        self.plan_profile = None
+        progress_bar = ttk.Frame(self)
+        self.progress = ttk.Progressbar(progress_bar, mode="determinate", maximum=1, value=0)
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=6)
         ttk.Label(bar, text="Site URL").pack(side="left")
@@ -488,7 +492,10 @@ class TechnicalTab(ttk.Frame):
         self.bulk_button.pack(side="left", padx=(5, 0))
         notice_button(actions, NOTICE, tr=lambda text: view.label(text, self.status.language)).pack(side="right")
         wrapped_label(self, textvariable=self.status).pack(fill="x", pady=2)
-        self.progress.pack(fill="x", pady=(0, 4))
+        progress_bar.pack(fill="x", pady=(0, 4))
+        self.plan_button = ttk.Button(progress_bar, text="Eylem planı", command=self.open_plan)
+        self.plan_button.pack(side="right", padx=(6, 0))
+        self.progress.pack(fill="x", expand=True, side="left")
         top, bottom = result_split(self)
         labels = ("URL", "HTTP", "Öncelik", "Bulgu", "Kırık", "GSC tıklama", "AdSense geliri", "Tarama UTC")
         self.tree = ttk.Treeview(top, columns=labels, show="headings", selectmode="extended")
@@ -514,6 +521,7 @@ class TechnicalTab(ttk.Frame):
         self.after(100, self.poll)
 
     def relocalize(self, language):
+        self.plan_button.configure(text="Action plan" if language == "en" else "Eylem planı")
         self.fragment_button.configure(text=fragment_audit.title(language))
         previous = self.status.language
         self.status.relocalize(language)
@@ -528,7 +536,19 @@ class TechnicalTab(ttk.Frame):
         if self.tree.selection():
             self.show_detail()
 
+    def close_plan(self):
+        if self.plan_window and self.plan_window.winfo_exists():
+            self.plan_window.destroy()
+        self.plan_window = None
+
+    def open_plan(self):
+        self.close_plan()
+        if not self.app.busy:
+            self.plan_window = PlanWindow(self)
+
     def reset(self, profile=None, keep_dialog=False):
+        self.plan_profile = dict(profile) if profile else None
+        self.close_plan()
         self.close_policy()
         self.set_audit_actions(state="disabled")
         self.close_diagnosis()
@@ -703,6 +723,7 @@ class TechnicalTab(ttk.Frame):
         self.policy_window = None
 
     def policy_base_changed(self, *_):
+        self.close_plan()
         self.close_policy()
         selected = self.tree.selection()
         url = self.tree.item(selected[0], "values")[0] if len(selected) == 1 else None
@@ -836,12 +857,13 @@ class TechnicalTab(ttk.Frame):
         if busy:
             self.close_policy()
             self.set_audit_actions(state="disabled")
+            self.close_plan()
             self.close_migration()
             self.close_diagnosis()
             self.diagnose_button.configure(state="disabled")
         for control in (self.entry, self.budget_entry, self.delay_entry, self.discover_button,
                         self.example_button, self.scan_button, self.all_button, self.import_button,
-                        self.bulk_button, self.migration_button):
+                        self.bulk_button, self.migration_button, self.plan_button):
             control.config(state="disabled" if busy else "normal")
         self.cancel_button.config(state="normal" if busy else "disabled")
         self.pause_button.config(state="normal" if busy else "disabled")

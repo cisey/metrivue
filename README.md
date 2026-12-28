@@ -8,6 +8,8 @@ Website health, SEO, traffic and publisher revenue in one local desktop applicat
 
 ## Türkçe
 
+**Çoklu URL → Eylem planı** son yedi günün aynı kökenli doğrudan taramalarını gruplar. Önce HTTP 404/410 ve 5xx, sonra tam HTML'deki başlık ve canonical sorunları, son olarak Google metin araması için noindex amacı incelenir. Grup içindeki yerel satırı açarak teşhise geçin. Gerçek profilde Takip'e ekleme ve yeniden tarama ayrı manuel adımlardır.
+
 Metrivue, bağımsız SiteHealth ve GMetrics Desk projelerinin Python sürümlerinden
 başlatılan, geliştirme aşamasındaki masaüstü uygulamasıdır. İnternet sitelerinin
 teknik durumunu ve Google performans/gelir raporlarını aynı pencerede gösterir. Bağımsız bir projedir; Google ile resmî bağlantısı yoktur.
@@ -557,6 +559,8 @@ HTTP 400 `INVALID_ARGUMENT` verdi. Daha sonra site filtresiyle HTTP 200/boş PAG
 
 
 ## English
+
+**Multi-URL → Action plan** groups direct same-origin observations from the last seven days. Review HTTP 404/410 and 5xx first, then title and canonical findings in complete HTML, then noindex intent for Google text Search. Open a local row for diagnosis. Adding to Monitor and rescanning require separate manual steps with a real profile.
 
 Metrivue is an independent Python desktop application for website owners and independent publishers. It originated from the author’s SiteHealth and GMetrics Desk Python projects and combines technical website checks with optional Google Analytics 4, Search Console and AdSense reports. It is not affiliated with Google.
 
