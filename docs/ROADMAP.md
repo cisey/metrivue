@@ -157,12 +157,12 @@ Bu üç kalem Aşama 4 ve mevcut araştırma listesiyle ilişkili tamamlayıcı 
 
 Bütün paketler bağımsız test, TR/EN ve ortak tasarım denetimi, yerel gizlilik, eksik veri/gerçek sıfır ayrımı ve ayrı pilot incelemesi gerektirir.
 
-### English · complementary SEO workflows (approved backlog, not implemented)
+### English · complementary SEO workflows (#46 in pilot, action plan under review)
 
 Inspired by Ubersuggest's public Apache-2.0 skill descriptions, plan (1) one evidence-backed next SEO action, (2) content opportunities using loaded GSC impressions, CTR and content-group evidence, and (3) prioritized technical findings with concrete remediation and re-check steps. Reuse the existing analysis engines; do not duplicate previous roadmap items or invent query volume, competitor or revenue measurements. No Ubersuggest MCP, paid service, automatic data transmission or site changes. The current pilot sequence and release gates remain unchanged.
 
 ## Tamamlayıcı SEO çalışmaları
 
-1. ve 2. madde tek pilot adayında birleşti. Genel Bakış’taki ilk SEO kontrolü, doğrudan erişim hatasına öncelik verir. İçerik fırsatı yalnız seçili sayfanın karşılaştırılabilir GSC kanıtı ve #38 sorgu ayrıştırması destekliyorsa gösterilir. Ek sorgu, rakip verisi veya içerik üretimi yok.
+1. ve 2. madde #46 ile pilot-onceligi dalında birleşti (`5297da0`). Genel Bakış’taki ilk SEO kontrolü, doğrudan erişim hatasına öncelik verir. İçerik fırsatı yalnız seçili sayfanın karşılaştırılabilir GSC kanıtı ve #38 sorgu ayrıştırması destekliyorsa gösterilir. Ek sorgu, rakip verisi veya içerik üretimi yok.
 
-3. madde olan teknik eylem planı ayrı, sonraki bir çalışmadır. Bu aday `24e3dee` Windows test paketine dahil değildir. Ana dal ve yayın ayrı onaya tabidir.
+3. madde ayrı pilot adayıdır. Çoklu URL taramalarında tekrarlanan teknik bulguları yerel satırlarla gruplar. #46 ve bu plan `24e3dee` özel Windows test paketine dahil değildir. Gerçek cihaz ve Google kabulü bekliyor. Ana dal ve yayın ayrı onaya tabidir.

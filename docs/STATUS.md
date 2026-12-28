@@ -1,6 +1,12 @@
 # Durum / Status
 
-## 2026-12-28 — İlk SEO kontrolü · pilot adayı
+## 2026-12-28 — Teknik eylem planı · pilot adayı
+
+Çoklu URL'nin yedi günlük doğrudan gözlemleri aynı kökende, etkin oturum ve profil içinde değerlendirilir. SiteHealth yalnız aynı tam adresin durumunu karşılaştırır. Çelişki, yönlendirme, eksik kanıt veya eski kayıt dışarıda kalır. Statik noindex için yayın amacı kullanıcıya bırakılır. Eş düzeyde daha çok farklı URL önce gelir. Gruplar örtüşebilir ve ortak neden kanıtlamaz. Teşhise geçiş, Takip'e ekleme ve yeniden tarama ayrı kullanıcı adımlarıdır.
+
+Bu aday ve #46, `24e3dee` özel EXE'sinde yoktur. Gerçek Windows kullanıcı denemesi, Google kabulü, ana dal ve yayın ayrı kalır.
+
+## 2026-12-28 — İlk SEO kontrolü · #46 pilotta (`5297da0`)
 
 Tamamlayıcı 1 ve 2 birlikte. Genel Bakış yalnız oturumdaki uygun kanıtla tek manuel kontrol seçer. Sorgu ağırlığındaki değişim tek başına içerik önerisi üretmez. Yeni istek, çıktı veya kayıt yok.
 
