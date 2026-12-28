@@ -8,6 +8,8 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 from .config import OUT
+from . import csv_scenario
+from .appearance import apply_palette, localize
 from .content_groups_ui import GroupWindow
 from . import report_display as view
 from .layout import wrapped_label, result_split, set_indeterminate
@@ -55,10 +57,14 @@ class TrafficLossTab(ttk.Frame):
                                      command=self.switch_source)
             button.pack(side="left", padx=(0, 14))
             self.source_buttons.append(button)
+        self.scenario_window = None
+        self.scenario_button = ttk.Button(source_bar, text=csv_scenario.title(self.status.language),
+                                          command=self.open_scenario, state="disabled")
         self.groups_window = None
         self.groups_current = False
         self.groups_button = ttk.Button(source_bar, text="İçerik grupları", command=self.open_groups, state="disabled")
         self.groups_button.pack(side="left", padx=4)
+        self.scenario_button.pack(side="left")
         for var in (*self.paths, *self.dates, self.property, self.confirmed, self.source):
             var.trace_add("write", self.invalidate_groups)
         self.form_visible = tk.BooleanVar(value=True)
@@ -172,9 +178,54 @@ class TrafficLossTab(ttk.Frame):
     def invalidate_groups(self, *_):
         self.groups_current = False
         self.groups_button.configure(state="disabled")
+        self.scenario_button.configure(state="disabled")
+        if self.scenario_window and self.scenario_window.winfo_exists():
+            self.scenario_window.destroy()
+        self.scenario_window = None
         if self.groups_window and self.groups_window.winfo_exists():
             self.groups_window.destroy()
         self.groups_window = None
+
+    def open_scenario(self):
+        if (not self.app or self.busy or not self.groups_current or self.loaded_source != "csv"
+                or self.source.get() != "csv" or not self.confirmed.get() or not self.loaded_scope):
+            return
+        if self.scenario_window and self.scenario_window.winfo_exists():
+            self.scenario_window.lift()
+            return
+        prop, dates = self.loaded_scope
+        try:
+            result = csv_scenario.calculate(self.rows, prop, dates, self.confirmed.get())
+        except (TypeError, ValueError, AttributeError, OverflowError):
+            result = None
+        win = self.scenario_window = tk.Toplevel(self.app)
+        win.transient(self.app)
+        win.geometry(f"{min(610, win.winfo_screenwidth()-40)}x{min(510, win.winfo_screenheight()-90)}")
+        frame = ttk.Frame(win, padding=12)
+        frame.pack(fill="both", expand=True)
+        ttk.Button(frame, text="Kapat", command=win.destroy).pack(side="bottom", anchor="e", pady=(6, 0))
+        body = tk.Text(frame, wrap="word", font="TkDefaultFont", padx=10, pady=8, spacing3=3, exportselection=False)
+        scroll = ttk.Scrollbar(frame, command=body.yview)
+        scroll.pack(side="right", fill="y")
+        body.configure(yscrollcommand=scroll.set)
+        body.pack(fill="both", expand=True)
+
+        def render(language):
+            win.title(csv_scenario.title(language))
+            if result is None:
+                text = ("Empty period or invalid CSV evidence." if language == "en"
+                        else "Boş dönem veya geçersiz CSV kanıtı.")
+            else:
+                text = csv_scenario.describe(result, dates, self.sample, language)
+            body.configure(state="normal")
+            body.delete("1.0", "end")
+            body.insert("end", text)
+            body.configure(state="disabled")
+
+        win._mv_relocalize = render
+        win.bind("<Escape>", lambda event: win.destroy())
+        apply_palette(win, self.app.ui_preferences["theme"])
+        localize(win, self.app.ui_preferences["language"])
 
     def open_groups(self):
         if not self.groups_current or self.busy or not self.app:
@@ -209,6 +260,7 @@ class TrafficLossTab(ttk.Frame):
 
     def relocalize(self, language):
         self.status.relocalize(language)
+        self.scenario_button.configure(text=csv_scenario.title(language))
         for item, row in zip(self.tree.get_children(), self.rows):
             self.tree.item(item, values=self.display_row(row))
         self.set_detail(getattr(self, "_detail_raw", ""))
@@ -402,6 +454,8 @@ class TrafficLossTab(ttk.Frame):
             current = (self.property.get().strip(), tuple(d.get().strip() for d in self.dates))
             self.groups_current = self.loaded_scope == current and self.loaded_source == self.source.get()
         self.groups_button.configure(state="normal" if self.app and self.groups_current and not self.busy else "disabled")
+        available = self.app and self.groups_current and self.loaded_source == "csv" and not self.busy
+        self.scenario_button.configure(state="normal" if available else "disabled")
         enabled = self.app and self.tree.selection() and self.loaded_scope and not self.busy and (
             self.sample or self.loaded_source == "google")
         self.query_button.config(state="normal" if enabled else "disabled")

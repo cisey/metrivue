@@ -1,5 +1,9 @@
 # Durum / Status
 
+## 2026-12-28 — CSV duyarlılığı · pilot adayı
+
+Trafik kaybında ayrı varsayımsal görünüm yalnız dönmeyen satıra sıfır uygular. Örnekte ölçülen −575, varsayımsal −730 tıklama. Ana tablo, kayıtlar ve çıktılar değişmez.
+
 ## 2026-12-28 — Ortak sorgularda CTR ayrıştırması · pilot adayı
 
 Arama sorguları penceresi aynı sayfanın yüklenmiş GSC web/final verisinde ağırlık ve sorgu içi etkileri yüzde puanla ayırır. Ayrı Simpson örneğinde −7,2 + 1,0 = −6,2 puan. Payda yalnız ortak sorguların gösterimleridir. Görünüm yeni istek, kayıt, AI veya rapor çıktısı üretmez. Gerçek hesap ve kullanıcı kabulü açık.
