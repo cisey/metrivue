@@ -1,5 +1,9 @@
 # Durum / Status
 
+## 2026-12-28 — URL gizliliği · pilot adayı
+
+Trafik kaybında yerel aday sayımı. En fazla 8.192 karakter ve iki yüzde çözme adımı. Bozuk veya uzun girdiler eksik sayılabilir. Ham veri yeni görünüme, kayda veya AI çıktısına taşınmaz.
+
 ## 2026-12-28 — CSV duyarlılığı · pilot adayı
 
 Trafik kaybında ayrı varsayımsal görünüm yalnız dönmeyen satıra sıfır uygular. Örnekte ölçülen −575, varsayımsal −730 tıklama. Ana tablo, kayıtlar ve çıktılar değişmez.

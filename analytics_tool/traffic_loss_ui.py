@@ -8,7 +8,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 from .config import OUT
-from . import csv_scenario
+from . import csv_scenario, url_privacy
 from .appearance import apply_palette, localize
 from .content_groups_ui import GroupWindow
 from . import report_display as view
@@ -135,6 +135,10 @@ class TrafficLossTab(ttk.Frame):
         ttk.Label(heading, text="Seçili URL — teknik durum ve geçmiş").pack(side="left")
         self.query_button = ttk.Button(heading, text="Arama sorguları", state="disabled", command=self.queries)
         self.query_button.pack(side="right")
+        self.privacy_window = None
+        self.privacy_button = ttk.Button(heading, text=url_privacy.title(self.status.language),
+                                         command=self.open_privacy, state="disabled")
+        self.privacy_button.pack(side="right", padx=5)
         self.tree.bind("<<TreeviewSelect>>", self.on_select)
         self.detail = tk.Text(detail, height=3, wrap="word", state="disabled", font=("Segoe UI", 10))
         scrollbar = ttk.Scrollbar(detail, orient="vertical", command=self.detail.yview)
@@ -179,12 +183,48 @@ class TrafficLossTab(ttk.Frame):
         self.groups_current = False
         self.groups_button.configure(state="disabled")
         self.scenario_button.configure(state="disabled")
+        self.privacy_button.configure(state="disabled")
+        if self.privacy_window and self.privacy_window.winfo_exists():
+            self.privacy_window.destroy()
+        self.privacy_window = None
         if self.scenario_window and self.scenario_window.winfo_exists():
             self.scenario_window.destroy()
         self.scenario_window = None
         if self.groups_window and self.groups_window.winfo_exists():
             self.groups_window.destroy()
         self.groups_window = None
+
+    def open_privacy(self):
+        if not self.app or self.busy or not self.groups_current or not self.rows:
+            return
+        if self.privacy_window and self.privacy_window.winfo_exists():
+            self.privacy_window.lift()
+            return
+        counts = url_privacy.count(row[0] for row in self.rows)
+        sample = self.sample
+        win = self.privacy_window = tk.Toplevel(self.app)
+        win.transient(self.app)
+        win.geometry(f"{min(550, win.winfo_screenwidth()-40)}x{min(480, win.winfo_screenheight()-90)}")
+        frame = ttk.Frame(win, padding=12)
+        frame.pack(fill="both", expand=True)
+        ttk.Button(frame, text="Kapat", command=win.destroy).pack(side="bottom", anchor="e", pady=(6, 0))
+        body = tk.Text(frame, wrap="word", font="TkDefaultFont", padx=10, pady=8, spacing3=3, exportselection=False)
+        scroll = ttk.Scrollbar(frame, command=body.yview)
+        scroll.pack(side="right", fill="y")
+        body.configure(yscrollcommand=scroll.set)
+        body.pack(fill="both", expand=True)
+
+        def render(language):
+            win.title(url_privacy.title(language))
+            body.configure(state="normal")
+            body.delete("1.0", "end")
+            body.insert("end", url_privacy.describe(counts, sample, language))
+            body.configure(state="disabled")
+
+        win._mv_relocalize = render
+        win.bind("<Escape>", lambda event: win.destroy())
+        apply_palette(win, self.app.ui_preferences["theme"])
+        localize(win, self.app.ui_preferences["language"])
 
     def open_scenario(self):
         if (not self.app or self.busy or not self.groups_current or self.loaded_source != "csv"
@@ -260,6 +300,7 @@ class TrafficLossTab(ttk.Frame):
 
     def relocalize(self, language):
         self.status.relocalize(language)
+        self.privacy_button.configure(text=url_privacy.title(language))
         self.scenario_button.configure(text=csv_scenario.title(language))
         for item, row in zip(self.tree.get_children(), self.rows):
             self.tree.item(item, values=self.display_row(row))
@@ -454,6 +495,8 @@ class TrafficLossTab(ttk.Frame):
             current = (self.property.get().strip(), tuple(d.get().strip() for d in self.dates))
             self.groups_current = self.loaded_scope == current and self.loaded_source == self.source.get()
         self.groups_button.configure(state="normal" if self.app and self.groups_current and not self.busy else "disabled")
+        ready = self.app and self.groups_current and self.rows and not self.busy
+        self.privacy_button.configure(state="normal" if ready else "disabled")
         available = self.app and self.groups_current and self.loaded_source == "csv" and not self.busy
         self.scenario_button.configure(state="normal" if available else "disabled")
         enabled = self.app and self.tree.selection() and self.loaded_scope and not self.busy and (

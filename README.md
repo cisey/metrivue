@@ -423,6 +423,11 @@ yerel `ciktilar/traffic_pilot.sqlite3` dosyasında tutulur. Gerçek önceki
 kayıt yoksa bu açıkça belirtilir. CSV'nin filtre ve tarih bilgileri
 kullanıcı beyanıdır; bu metadata CSV'den doğrulanmaz.
 
+**URL gizliliği** yüklenen trafik tablosundaki URL’lerin parametre ve fragmentlerini
+yerelde denetler. Yalnız aday kategorilerini, URL sayılarını ve önerileri gösterir.
+Mevcut tablo tam URL’leri göstermeye devam eder. Bu kontrol maskeleme yapmaz,
+veri göndermez ve güvenlik garantisi vermez.
+
 **Varsayımsal senaryo** yalnız onaylanan CSV karşılaştırmasında açılır.
 İki dönemde ölçülen URL’lerin net farkını, tek taraflı URL’lerin dönmeyen
 tarafını sıfır varsayan sonuçla karşılaştırır. Boş hücre, boş dönem veya
@@ -530,6 +535,10 @@ After comparing, open **Content groups**. Enter one rule per line such as `Guide
 Loss share uses gross clicks lost across loaded pairs. Gains count toward the net change. Measured zeros count, blanks and missing rows stay out. CSV truncation is unknown. Capped or unverified API results show URL counts only. Grouping makes no requests. Rules stay in the current comparison and are excluded from the AI brief.
 
 The selected Google row can open **Search queries**, up to two explicit requests using the same loaded property, URL and periods. Top/anonymous/missing rows are not page totals; real CSV input cannot generate query data. **Google index status** makes one manual URL Inspection request with the existing read-only scope and an approved property. Google's recorded crawl, canonical and indexing state are separate from live technical checks; not a live indexing test, submission or causal proof.
+
+**URL privacy** checks parameters and fragments in loaded traffic rows locally.
+Only candidate categories, counts and guidance appear in the new view.
+The existing table still displays full URLs. No transmission or safety guarantee.
 
 **What-if scenario** compares measured CSV pairs with a separate estimate assuming zero only for absent rows. Blank clicks, empty periods or no measured overlap block the estimate. Scope is declared and truncation unknown. Nothing is saved.
 
