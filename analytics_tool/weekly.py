@@ -12,6 +12,35 @@ from .traffic_loss import default_google_periods, property_contains, validate_pe
 GA = ["activeUsers", "sessions", "screenPageViews"]
 SC = ["clicks", "impressions", "ctr", "position"]
 ADS = ["ESTIMATED_EARNINGS", "PAGE_VIEWS", "IMPRESSIONS", "CLICKS"]
+AFC_PRODUCT = "AFC"
+AFC_SCOPE_TAG = "PRODUCT_CODE=AFC"
+
+
+def afc_scope(profile):
+    """Separate product and metric identity; never interchangeable with site totals."""
+    return (profile["ad_account"], profile["ad_domain"], "ACCOUNT_TIME_ZONE", AFC_SCOPE_TAG, tuple(ADS))
+
+
+def is_afc_scope(candidate):
+    return isinstance(candidate, tuple) and len(candidate) == 5 and candidate[3] == AFC_SCOPE_TAG
+
+
+def afc_pair_comparable(pair, profile, dates):
+    """Only exact product, site, requested dates, complete evidence and same currency."""
+    if not isinstance(pair, tuple) or len(pair) != 2:
+        return False
+    try:
+        spans = periods(dates)
+        expected = afc_scope(profile)
+        return all(isinstance(item, Total) and item.quality == "Tam" and item.scope == expected
+                   and item.period == tuple(day.isoformat() for day in span)
+                   and currency_code(item.currency)
+                   and len(item.values) == len(LABELS["AdSense"])
+                   and all(value is not None for value in item.values[:4])
+                   for item, span in zip(pair, spans)) and pair[0].currency == pair[1].currency
+    except (KeyError, TypeError, ValueError):
+        return False
+
 LABELS = {
     "GA4": ("Etkin kullanıcı", "Oturum", "Görüntüleme"),
     "GSC": ("Tıklama", "Gösterim", "CTR", "Ort. sıra"),
@@ -60,6 +89,15 @@ def total(values, warning=False, currency=""):
 
 def difference(before, after, index):
     old, new = before.value(index), after.value(index)
+    if is_afc_scope(before.scope) or is_afc_scope(after.scope):
+        if before.scope != after.scope or before.scope[4] != tuple(ADS):
+            return None, None
+        try:
+            if len(before.period) != 2 or len(after.period) != 2:
+                return None, None
+            periods((*before.period, *after.period))
+        except (TypeError, ValueError):
+            return None, None
     if (before.quality != "Tam" or after.quality != "Tam" or None in (old, new)
             or before.currency != after.currency):
         return None, None
@@ -124,8 +162,14 @@ def search(client, profile, start, end):
                  period=(start.isoformat(), end.isoformat()) if verified else ())
 
 
-def adsense(client, profile, start, end):
+def adsense(client, profile, start, end, *, product=None):
+    if product not in (None, AFC_PRODUCT):
+        raise ValueError("Unsupported AdSense product scope")
     args = report_args(profile, start, end, ADS)
+    if product == AFC_PRODUCT:
+        # Preserve the exact site filter; a second filter is AND, never fallback.
+        args["filters"] = [*args["filters"], "PRODUCT_CODE==" + AFC_PRODUCT]
+
     response = client.ads.accounts().reports().generate(**args).execute()
     headers = response.get("headers", [])
     names = [h["name"] for h in headers]
@@ -181,10 +225,17 @@ def adsense(client, profile, start, end):
     exact_period = (exact_period and ("warnings" not in response or isinstance(response["warnings"],list) and not response["warnings"])
                     and metric_cells_are_consistent()
                     and "totalMatchedRows" in response and matched == len(rows))
+    if product == AFC_PRODUCT:
+        exact_period = exact_period and bool(currency) and all(value is not None for value in values)
+        if not exact_period:
+            # Narrow comparison never treats malformed/missing provenance as complete.
+            quality = "Uyarılı / doğrulanmadı"
+    requested_scope = afc_scope(profile) if product == AFC_PRODUCT else (
+        profile["ad_account"], profile["ad_domain"], "ACCOUNT_TIME_ZONE")
     # Only attach evidence when the request's dimensions and dates are exact.
     # Keep the existing weekly report behavior for older totals-only responses.
     return Total(result.values + (rpm, per_page), quality, currency,
-                 (profile["ad_account"], profile["ad_domain"], "ACCOUNT_TIME_ZONE") if exact_period else (),
+                 requested_scope if exact_period else (),
                  (start.isoformat(), end.isoformat()) if exact_period else ())
 
 
@@ -217,6 +268,22 @@ def collect(client, profile, resources, dates):
     if account and domain and covers("sc-domain:" + domain):
         results["AdSense"] = tuple(read(adsense, span) for span in ranges)
     return results
+
+
+def collect_afc(client, profile, resources, dates):
+    """Two explicit AFC site totals, kept out of the ordinary weekly result map."""
+    spans = periods(dates)
+    _, _, account, domain = resolve_resources(profile, *resources)
+    skipped = Total(quality="Eşleşme yok")
+    failed = Total(quality="Sorgu hatası")
+    if not account or not domain or not property_contains("sc-domain:" + domain, profile["url"]):
+        return skipped, skipped
+    def read(span):
+        try:
+            return adsense(client, profile, *span, product=AFC_PRODUCT)
+        except Exception:
+            return failed
+    return tuple(read(span) for span in spans)
 
 
 def demo(dates=None, revenue_pair=None):

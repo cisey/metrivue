@@ -201,3 +201,13 @@ The owner approved the UX audit improvements in three separately reviewed packag
 | F09-F12 | Third candidate: compact audit/export controls, scan settings, CSV steps, keyboard/scaling/contrast, canonical English controls and UTC timestamp display. CSV errors reopen the form; per-field inline validation and physical DPI acceptance remain refinements. |
 
 The next gate remains independent candidate review, explicit owner approval, real Google/Windows acceptance and a verified new executable. No automatic queries, paid service, site changes, causal claims or public/main release in these changes.
+
+
+## AdSense product scope follow-up
+
+The exact pilot's live acceptance found a provider dimension compatibility
+warning for some ad clients. The owner approved an explicit AFC-only
+comparison, tested separately using the exact site and two periods. The
+all-product warning stays intact, no hidden substitution or persistence.
+No new provider, paid dependency or automatic request. Candidate requires
+independent review, offline regression and separate pilot merge approval.

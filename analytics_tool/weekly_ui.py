@@ -81,6 +81,7 @@ class WeeklyWindow(tk.Toplevel):
         self._alert_status_key = ""
         self._goal_status_key = ""
         self.change_plan = None
+        self.afc_window = None
         self.change_options = ()
         self._setting_change_dates = False
         self.event_records = []
@@ -183,11 +184,20 @@ class WeeklyWindow(tk.Toplevel):
         self.revenue_tab = revenue_tab = ttk.Frame(self.bottom_tabs, padding=4)
         self.bottom_tabs.add(revenue_tab, text=revenue_change.LABEL)
         self.revenue_status = tk.StringVar(self)
-        self.revenue_note = ttk.Label(revenue_tab, textvariable=self.revenue_status,
+        revenue_header = ttk.Frame(revenue_tab)
+        revenue_header.pack(fill="x")
+        self.revenue_note = ttk.Label(revenue_header, textvariable=self.revenue_status,
                                       wraplength=width-55, style="Muted.TLabel")
-        self.revenue_note.pack(fill="x")
+        if not sample:
+            self.afc_button = ttk.Button(revenue_header, text="AdSense for Content (AFC)",
+                                         command=self.load_afc)
+            self.afc_button.pack(side="right", padx=(4, 0))
+            if not self.profile.get("ad_account") or not self.profile.get("ad_domain") or not app.connected:
+                self.afc_button.state(("disabled",))
+        self.revenue_note.pack(side="left", fill="x", expand=True)
         revenue_tab.bind("<Configure>", lambda event:
-                         self.revenue_note.configure(wraplength=max(300, event.width-10)))
+                         self.revenue_note.configure(wraplength=max(250, event.width -
+                             (self.afc_button.winfo_reqwidth() if hasattr(self,"afc_button") else 0) - 20)))
         revenue_frame = ttk.Frame(revenue_tab)
         revenue_frame.pack(fill="both", expand=True)
         revenue_cols = ("Metrik", "Önceki", "Güncel", revenue_change.CONTRIBUTION)
@@ -500,6 +510,7 @@ class WeeklyWindow(tk.Toplevel):
     def sync_profile(self):
         active = self.app.active_profile() or {}
         if self.profile_id != (identity(active) if active else None):
+            self.close_afc()
             return False
         scope_changed = scope(self.profile) != scope(active)
         self.profile = dict(active)
@@ -508,6 +519,10 @@ class WeeklyWindow(tk.Toplevel):
             self.reload_goals()
         if scope_changed or not self.app.connected:
             self.changed()
+        if hasattr(self, "afc_button"):
+            ready = bool(active.get("ad_account") and active.get("ad_domain") and self.app.connected
+                         and not self.app.busy)
+            self.afc_button.configure(state="normal" if ready else "disabled")
         self.title(self.tr("Haftalık performans") + " · " + active.get("name", "—"))
         return True
 
@@ -516,6 +531,7 @@ class WeeklyWindow(tk.Toplevel):
 
     def changed(self, *_):
         if self._setting_change_dates: return
+        self.close_afc()
         if self.change_plan is not None and self.dates_text()!=self.change_plan.dates:
             self.change_plan=None
         self.revision += 1
@@ -560,7 +576,7 @@ class WeeklyWindow(tk.Toplevel):
         self.changed()
         self.set_status("Yükleniyor…")
         self.app._set_busy(True)
-        for widget in self.entries + [self.fetch]:
+        for widget in self.entries + [self.fetch, self.afc_button]:
             widget.configure(state="disabled")
         results = queue.Queue()
         client = self.app.client
@@ -583,7 +599,7 @@ class WeeklyWindow(tk.Toplevel):
             self.app._set_busy(False)
             if not self.winfo_exists():
                 return
-            for widget in self.entries + [self.fetch]:
+            for widget in self.entries + [self.fetch, self.afc_button]:
                 widget.configure(state="normal")
             if not self.sync_profile() or revision != self.revision:
                 return
@@ -594,6 +610,69 @@ class WeeklyWindow(tk.Toplevel):
                 self.set_status("Sorgu hatası")
             else:
                 self.render(result, dates=dates)
+
+        threading.Thread(target=worker, daemon=True).start()
+        self.app.after(100, poll)
+
+    def close_afc(self):
+        window = self.afc_window
+        self.afc_window = None
+        if window is not None and window.winfo_exists():
+            window.destroy()
+
+    def load_afc(self):
+        """Explicit, separate read-only query. Never feeds broad report consumers."""
+        if self.sample or self.app.busy or not self.sync_profile():
+            return
+        if not self.profile or not self.app.connected:
+            self.set_status("Profil seçip Google'a bağlanın.")
+            return
+        dates = self.dates_text()
+        if self.change_plan is not None:
+            messagebox.showinfo(self.tr("AdSense for Content (AFC)"),
+                                self.tr("AFC karşılaştırması için normal haftalık dönemleri seçin."), parent=self)
+            return
+        try:
+            weekly.periods(dates)
+        except ValueError:
+            self.set_status(PERIOD_ERROR)
+            return
+        if not self.profile.get("ad_account") or not self.profile.get("ad_domain"):
+            messagebox.showinfo(self.tr("AdSense for Content (AFC)"),
+                                self.tr("Önce site profiline AdSense sitesi eşleyin."), parent=self)
+            return
+        self.close_afc()
+        client, resources, revision = self.app.client, snapshot_resources(self.app), self.revision
+        profile = MappingProxyType({key: self.profile.get(key) for key in (*FIELDS, "_id")})
+        window = self.afc_window = AFCWindow(self, profile, dates)
+        self.app._set_busy(True)
+        for widget in self.entries + [self.fetch, self.afc_button]:
+            widget.configure(state="disabled")
+        replies = queue.Queue()
+
+        def worker():
+            try:
+                replies.put(weekly.collect_afc(client, profile, resources, dates))
+            except Exception:
+                replies.put(None)
+
+        def poll():
+            try:
+                pair = replies.get_nowait()
+            except queue.Empty:
+                self.app.after(100, poll)
+                return
+            self.app._set_busy(False)
+            if not self.winfo_exists():
+                return
+            for widget in self.entries + [self.fetch, self.afc_button]:
+                widget.configure(state="normal")
+            if (self.afc_window is not window or not window.winfo_exists() or not self.sync_profile()
+                    or revision != self.revision or scope(profile) != scope(self.profile)
+                    or client is not self.app.client or resources != snapshot_resources(self.app)):
+                self.close_afc()
+                return
+            window.render(pair)
 
         threading.Thread(target=worker, daemon=True).start()
         self.app.after(100, poll)
@@ -1245,3 +1324,75 @@ class WeeklyWindow(tk.Toplevel):
             basis="UTC" if p.event.basis=="utc" else self.tr("Kullanıcı tarihi")
             text=f"{self.tr(change_comparison.LABEL)}: {p.event.day} ({basis}) · {p.days} {self.tr('gün')} · {self.tr('Bekleme')}: {p.buffer} {self.tr('gün')} | "+text
         self.marker_text.set(text)
+
+
+class AFCWindow(tk.Toplevel):
+    def __init__(self, parent, profile, dates):
+        super().__init__(parent)
+        self.parent, self.profile, self.dates = parent, dict(profile), tuple(dates)
+        self.tr = parent.tr
+        self.pair = None
+        self.transient(parent)
+        self.title(self.tr("AdSense for Content (AFC)"))
+        self.geometry("760x450")
+        self.minsize(320, 320)
+        body = ttk.Frame(self, padding=10)
+        body.pack(fill="both", expand=True)
+        self.context = tk.StringVar(self)
+        context = ttk.Label(body, textvariable=self.context, justify="left", wraplength=700)
+        context.pack(fill="x", pady=(0, 6))
+        self.status = tk.StringVar(self)
+        info = ttk.Label(body, textvariable=self.status, justify="left", wraplength=700)
+        info.pack(fill="x", pady=(0, 6))
+        body.bind("<Configure>", lambda event: (context.configure(wraplength=max(260,event.width-20)),
+                                                info.configure(wraplength=max(260,event.width-20))))
+        self.close_button = ttk.Button(body,text="Kapat",command=self.destroy)
+        self.close_button.pack(side="bottom",anchor="e",pady=(6,0))
+        frame = ttk.Frame(body)
+        frame.pack(fill="both", expand=True)
+        frame.columnconfigure(0, weight=1)
+        frame.rowconfigure(0, weight=1)
+        self.table = ttk.Treeview(frame, columns=("metric","previous","current","delta","percent"),
+                                  show="headings", height=6)
+        for key, width in zip(self.table["columns"], (180,125,125,125,80)):
+            self.table.column(key,width=width,minwidth=width,stretch=False,
+                              anchor="w" if key=="metric" else "e")
+        self.table.grid(row=0,column=0,sticky="nsew")
+        horizontal=ttk.Scrollbar(frame,orient="horizontal",command=self.table.xview)
+        horizontal.grid(row=1,column=0,sticky="ew")
+        vertical=ttk.Scrollbar(frame,orient="vertical",command=self.table.yview)
+        vertical.grid(row=0,column=1,sticky="ns")
+        self.table.configure(xscrollcommand=horizontal.set,yscrollcommand=vertical.set)
+        self._mv_relocalize = self.relocalize
+        self.relocalize(getattr(parent.app,"ui_preferences",{}).get("language","tr"))
+        localize(self,getattr(parent.app,"ui_preferences",{}).get("language","tr"))
+
+    def relocalize(self, language):
+        tr=self.tr
+        self.title(tr("AdSense for Content (AFC)"))
+        self.context.set(self.profile.get("ad_domain","") + " · " + tr("Yalnızca AFC · hesap saati") + "\n" +
+                         tr("Önceki") + ": " + self.dates[0] + " – " + self.dates[1] + "\n" +
+                         tr("Güncel") + ": " + self.dates[2] + " – " + self.dates[3] + "\n" +
+                         tr("Tüm reklam ürünlerinin toplamı değildir. Ayrı rapordur; takibe veya genel rapora eklenmez."))
+        for key, label in zip(self.table["columns"],("Metrik","Önceki","Güncel","Fark","%")):
+            self.table.heading(key,text=tr(label))
+        self.table.delete(*self.table.get_children())
+        if self.pair is None:
+            self.status.set(tr("Yükleniyor…"))
+            return
+        if (not isinstance(self.pair, tuple) or len(self.pair) != 2
+                or not all(isinstance(item,weekly.Total) for item in self.pair)):
+            self.status.set(tr("Sorgu hatası"))
+            return
+        before, after = self.pair
+        quality=tr(before.quality)+" / "+tr(after.quality)
+        if not weekly.afc_pair_comparable(self.pair,self.profile,self.dates):
+            self.status.set(quality+" · "+tr("AFC kapsamı veya dönemleri doğrulanamadı; karşılaştırma gösterilmiyor."))
+            return
+        self.status.set(quality+" · "+tr("AFC kapsamı ve iki dönem doğrulandı."))
+        for index,label in enumerate(weekly.LABELS["AdSense"]):
+            self.table.insert("", "end", values=(tr(label),*metric_row("AdSense",label,index,before,after)))
+
+    def render(self, pair):
+        self.pair = pair if pair is not None else False
+        self.relocalize(getattr(self.parent.app,"ui_preferences",{}).get("language","tr"))
