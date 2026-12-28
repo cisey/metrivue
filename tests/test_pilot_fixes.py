@@ -29,8 +29,12 @@ class PilotFixTests(unittest.TestCase):
             w.winfo_children = Mock(return_value=[])
         root.option_add = Mock()
         root.winfo_children.return_value = [entry, combo]
-        with patch("analytics_tool.appearance.ttk.Style") as style:
+        with (patch("analytics_tool.appearance.ttk.Style") as style,
+              patch("analytics_tool.appearance.tkfont.Font") as font):
             style.return_value.theme_names.return_value = ()
+            # This fixture deliberately has no Tcl interpreter; mock only
+            # the measured font, not the widget classes under test.
+            font.return_value.metrics.return_value = 20
             apply_palette(root, "dark")
         entry.configure.assert_not_called()
         combo.configure.assert_not_called()

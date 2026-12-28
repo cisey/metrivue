@@ -284,9 +284,15 @@ class FragmentWindow(unittest.TestCase):
                     root.ui_preferences.update(language=lang, theme=theme)
                     root.apply_appearance()
                     root.update()
+                    self.assertTrue(tab.other_button.winfo_ismapped())
+                    self.assertGreaterEqual(tab.other_button.winfo_width(), tab.other_button.winfo_reqwidth())
+                    tab.populate_other_tools()
                     for button in (tab.fragment_button, tab.policy_button, tab.migration_button):
-                        self.assertTrue(button.winfo_ismapped())
-                        self.assertGreaterEqual(button.winfo_width(), button.winfo_reqwidth())
+                        self.assertFalse(button.winfo_ismapped())
+                        index = tab.tool_buttons.index(button)
+                        self.assertEqual(tab.other_menu.entrycget(index, "label"), button.cget("text"))
+                        self.assertEqual(tab.other_menu.entrycget(index, "state"),
+                                         "disabled" if button.instate(("disabled",)) else "normal")
                     self.assertGreater(tab.entry.winfo_width(), 110)
                     colors.add(str(body.cget("background")))
                     text = body.get("1.0", "end")

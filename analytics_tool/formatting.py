@@ -17,6 +17,24 @@ _NOISE_WORDS = {
 }
 
 
+def display_utc(value, language="tr"):
+    """Format explicit tz-aware ISO timestamps for display only; retain invalid/raw values."""
+    if not isinstance(value, str) or "T" not in value:
+        return value
+    try:
+        stamp = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if stamp.tzinfo is None or stamp.utcoffset() is None:
+            return value
+        stamp = stamp.astimezone(dt.timezone.utc)
+        date = stamp.strftime("%Y-%m-%d" if language == "en" else "%d.%m.%Y")
+        time = stamp.strftime("%H:%M:%S")
+        if stamp.microsecond:
+            time += f".{stamp.microsecond:06d}"
+        return f"{date} {time} UTC"
+    except (ValueError, OverflowError):
+        return value
+
+
 def valid_provider_timezone(value):
     """Accept an exact known IANA timezone, never fabricate one or trim provider evidence."""
     if not isinstance(value,str) or not value or len(value)>100 or value!=value.strip():

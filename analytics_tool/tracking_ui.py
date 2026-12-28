@@ -9,6 +9,7 @@ from tkinter import ttk, messagebox, font
 import math
 
 from .config import OUT
+from .formatting import display_utc
 from . import diagnosis, diagnosis_ui, history_signals, report_display as view
 from .layout import wrapped_label, notice_button, set_indeterminate
 from .tracking import History, settings, run_scan, baseline, comparable_changes, technical_points, demo, NOTICE
@@ -48,7 +49,7 @@ class TrackingTab(ttk.Frame):
         toolbar = ttk.Frame(self)
         toolbar.pack(fill="x", pady=4)
         self.profile_actions = []
-        for label, callback in (("Şimdi tara", self.manual), ("Planı etkinleştir", self.enable),
+        for label, callback in (("Tara ve geçmişe kaydet", self.manual), ("Planı etkinleştir", self.enable),
                                 ("Planı durdur", self.disable), ("İptal", self.cancel),
                                 ("Temsili örnek", self.example)):
             button = ttk.Button(toolbar, text=label, command=callback,
@@ -156,12 +157,14 @@ class TrackingTab(ttk.Frame):
 
     def display_point(self, point):
         start, end, value, imported = point
-        return (start, end, view.label("Bilinmiyor", self.status.language) if value is None else value,
-                view.label(imported, self.status.language) if self.sample else imported)
+        language = self.status.language
+        return (display_utc(start, language), display_utc(end, language),
+                view.label("Bilinmiyor", language) if value is None else value,
+                display_utc(view.label(imported, language) if self.sample else imported, language))
 
     def display_change(self, row):
         url, scanned, kind, msg = row
-        return (url, scanned, view.label(kind, self.status.language),
+        return (url, display_utc(scanned, self.status.language), view.label(kind, self.status.language),
                 view.monitor_evidence(msg, self.status.language, self.sample))
 
     def toggle_settings(self):

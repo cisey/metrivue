@@ -44,7 +44,7 @@ from .publisher_ui import PublisherTab
 from .technical_ui import TechnicalTab
 from .overview_ui import OverviewTab
 from .tracking_ui import TrackingTab
-from .appearance import read_preferences, write_preferences, apply_palette, localize, translate, PALETTES, window_geometry, metric_count_text
+from .appearance import read_preferences, write_preferences, apply_palette, localize, translate, PALETTES, window_geometry, metric_count_text, CanonicalCombo
 
 
 def _open_folder(path):
@@ -527,39 +527,43 @@ class App(tk.Tk):
 
         connection = ttk.Frame(top)
         connection.pack(fill="x", pady=(0, 4))
-        ttk.Button(connection, text="Metrikler + denetim (.md)", command=self.export_combined).pack(side="left", padx=8)
-        ttk.Button(connection, text="Tek sayfada aç", command=self.inspect_selected_url).pack(side="left")
+        self.export_combined_button = ttk.Button(connection, text="Metrikler ve denetim raporu (.md)", command=self.export_combined)
+        self.export_menu_button = ttk.Menubutton(connection, text="Rapor dışa aktar", takefocus=True)
+        self.export_menu = tk.Menu(self.export_menu_button, tearoff=False, postcommand=self.populate_export_menu)
+        self.export_menu_button.configure(menu=self.export_menu)
+        self.export_menu_button.pack(side="left", padx=(0, 8))
+        ttk.Button(connection, text="Bu URL'yi denetle", command=self.inspect_selected_url).pack(side="left")
         self.metrics_sources = r1 = ttk.Frame(top)
         r1.pack(fill="x", pady=2)
         r1.columnconfigure(1, weight=1)
         r1.columnconfigure(3, weight=1)
         ttk.Label(r1, text="Analytics sitesi:").grid(row=0, column=0, sticky="w")
-        self.cb_prop = ttk.Combobox(r1, width=12, state="readonly", values=[NONE])
+        self.cb_prop = CanonicalCombo(r1, width=12, state="readonly", values=[NONE], translate_indexes=(0,))
         self.cb_prop.set(NONE)
         self.cb_prop.grid(row=0, column=1, sticky="ew", padx=(4, 12), pady=2)
         self.cb_prop.bind("<<ComboboxSelected>>", self.on_prop_change)
 
         ttk.Label(r1, text="Search Console sitesi:").grid(row=0, column=2, sticky="w")
-        self.cb_site = ttk.Combobox(r1, width=12, state="readonly", values=[NONE])
+        self.cb_site = CanonicalCombo(r1, width=12, state="readonly", values=[NONE], translate_indexes=(0,))
         self.cb_site.set(NONE)
         self.cb_site.grid(row=0, column=3, sticky="ew", padx=4, pady=2)
         self.cb_site.bind("<<ComboboxSelected>>", self.on_site_change)
 
         ttk.Label(r1, text="AdSense:").grid(row=1, column=0, sticky="w")
-        self.cb_ad = ttk.Combobox(r1, width=12, state="readonly", values=[NONE])
+        self.cb_ad = CanonicalCombo(r1, width=12, state="readonly", values=[NONE], translate_indexes=(0,))
         self.cb_ad.set(NONE)
         self.cb_ad.grid(row=1, column=1, sticky="ew", padx=(4, 12), pady=2)
         self.cb_ad.bind("<<ComboboxSelected>>", self.on_ad_change)
 
         ttk.Label(r1, text="AdSense sitesi:").grid(row=1, column=2, sticky="w")
-        self.cb_ad_site = ttk.Combobox(r1, width=12, state="readonly", values=[ALL_SITES])
+        self.cb_ad_site = CanonicalCombo(r1, width=12, state="readonly", values=[ALL_SITES], translate_indexes=(0,))
         self.cb_ad_site.set(ALL_SITES)
         self.cb_ad_site.grid(row=1, column=3, sticky="ew", padx=4, pady=2)
 
         self.metrics_dates = r2 = ttk.Frame(top)
         r2.pack(fill="x", pady=2)
         ttk.Label(r2, text="Tarih:").pack(side="left")
-        self.cb_range = ttk.Combobox(r2, width=14, state="readonly", values=RANGES)
+        self.cb_range = CanonicalCombo(r2, width=14, state="readonly", values=RANGES)
         saved_range = self.cfg.get("range", "Son 7 gün")
         self.cb_range.set(saved_range if saved_range in RANGES else "Son 7 gün")
         self.cb_range.pack(side="left", padx=(4, 8))
@@ -581,7 +585,7 @@ class App(tk.Tk):
         r3.pack(fill="x", pady=2)
         ttk.Checkbutton(r3, text="Önceki dönemle karşılaştır", variable=self.var_cmp).pack(side="left", padx=8)
         ttk.Label(r3, text="Trafik:").pack(side="left")
-        self.cb_mode = ttk.Combobox(r3, width=18, state="readonly", values=MODES)
+        self.cb_mode = CanonicalCombo(r3, width=18, state="readonly", values=MODES)
         mode_idx = self.cfg.get("mode", 0)
         self.cb_mode.current(mode_idx if mode_idx in (0, 1, 2) else 0)
         self.cb_mode.pack(side="left", padx=(4, 8))
@@ -595,11 +599,10 @@ class App(tk.Tk):
         self.btn_exp_md = ttk.Button(
             connection, text="Tüm metrikler (.md)", command=self.export_all, state="disabled"
         )
-        self.btn_exp_md.pack(side="left", padx=4)
         self.btn_exp_csv = ttk.Button(
             connection, text="Tablo CSV", command=self.export_csv, state="disabled"
         )
-        self.btn_exp_csv.pack(side="left", padx=4)
+        self.populate_export_menu()
         self.on_range_change()
 
         self.var_status = tk.StringVar(value="Google bağlı değil — bağlanmak için düğmeye basın.")
@@ -645,6 +648,15 @@ class App(tk.Tk):
         self.var_count = tk.StringVar(value="")
         wrapped_label(self.metrics_tab, textvariable=self.var_count).pack(fill="x", padx=10, pady=(0, 3))
         self.show_table(None)
+
+    def populate_export_menu(self):
+        self.export_menu.delete(0, "end")
+        for button in (self.export_combined_button, self.btn_exp_md, self.btn_exp_csv):
+            disabled = button.instate(("disabled",)) or self.busy
+            if button is self.export_combined_button:
+                disabled = disabled or not self.tables or not self.health_snapshot
+            self.export_menu.add_command(label=button.cget("text"), command=button.invoke,
+                                         state="disabled" if disabled else "normal")
 
     def _set_busy(self, busy):
         self.busy = busy
