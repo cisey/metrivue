@@ -112,3 +112,98 @@ def set_indeterminate(bar, active):
     else:
         bar.stop()
         bar.configure(mode="determinate", value=0)
+
+class AdaptiveViewport(ttk.Frame):
+    """Keep the full native layout reachable when the client area cannot fit it.
+
+    The minimum content size is in 96-DPI logical pixels; fonts retain their
+    normal size at higher DPI. Scrollbars appear only when either axis needs
+    space. This does not resize the OS window or alter system scaling.
+    """
+    def __init__(self, parent, minimum=(840, 650)):
+        super().__init__(parent)
+        self.minimum = minimum
+        self.canvas = canvas = tk.Canvas(self, width=1, height=1, highlightthickness=0,
+                                         background=ttk.Style(self).lookup("TFrame", "background"))
+        self.vertical = ttk.Scrollbar(self, orient="vertical", command=canvas.yview)
+        self.horizontal = ttk.Scrollbar(self, orient="horizontal", command=canvas.xview)
+        canvas.configure(yscrollcommand=self.vertical.set, xscrollcommand=self.horizontal.set)
+        canvas.grid(row=0, column=0, sticky="nsew")
+        self.rowconfigure(0, weight=1)
+        self.columnconfigure(0, weight=1)
+        self.content = ttk.Frame(canvas)
+        self.item = canvas.create_window(0, 0, anchor="nw", window=self.content)
+        self.bind("<Configure>", self.resize, add="+")
+        self.content.bind("<Map>", self.resize, add="+")
+        parent.bind("<FocusIn>", self._focus, add="+")
+        parent.bind("<MouseWheel>", self._wheel, add="+")
+        parent.bind("<Button-4>", self._wheel, add="+")
+        parent.bind("<Button-5>", self._wheel, add="+")
+
+    def resize(self, event=None):
+        w, h = self.winfo_width(), self.winfo_height()
+        if w < 2 or h < 2:
+            return
+        ratio = max(1.0, self.winfo_fpixels("1i") / 96.0)
+        mw, mh = (round(v * ratio) for v in self.minimum)
+        need_x, need_y = w < mw, h < mh
+        # Either scrollbar can consume the last few available pixels.
+        need_x = need_x or (need_y and w-self.vertical.winfo_reqwidth() < mw)
+        need_y = need_y or (need_x and h-self.horizontal.winfo_reqheight() < mh)
+        if need_y:
+            self.vertical.grid(row=0, column=1, sticky="ns")
+        else:
+            self.vertical.grid_remove()
+        if need_x:
+            self.horizontal.grid(row=1, column=0, sticky="ew")
+        else:
+            self.horizontal.grid_remove()
+        width = max(mw, w-(self.vertical.winfo_reqwidth() if need_y else 0))
+        height = max(mh, h-(self.horizontal.winfo_reqheight() if need_x else 0))
+        self.canvas.itemconfigure(self.item, width=width, height=height)
+        self.canvas.configure(scrollregion=(0, 0, width, height))
+        if not need_x:
+            self.canvas.xview_moveto(0)
+        if not need_y:
+            self.canvas.yview_moveto(0)
+
+    def _contains(self, widget):
+        while widget is not None:
+            if widget is self.content:
+                return True
+            widget = getattr(widget, "master", None)
+        return False
+
+    def reveal(self, widget):
+        if not self._contains(widget) or not widget.winfo_ismapped():
+            return
+        for axis, edge, extent, origin, view, total, setview in (
+            ("x", widget.winfo_rootx(), widget.winfo_width(), self.canvas.winfo_rootx(),
+             self.canvas.winfo_width(), self.content.winfo_width(), self.canvas.xview_moveto),
+            ("y", widget.winfo_rooty(), widget.winfo_height(), self.canvas.winfo_rooty(),
+             self.canvas.winfo_height(), self.content.winfo_height(), self.canvas.yview_moveto),
+        ):
+            offset = edge-origin
+            if offset < 0 or offset + min(extent, view) > view:
+                current = self.canvas.canvasx(0) if axis == "x" else self.canvas.canvasy(0)
+                delta = offset if offset < 0 else offset + min(extent, view) - view
+                setview(max(0, (current+delta)/max(1,total)))
+
+    def _focus(self, event):
+        if isinstance(event.widget, (ttk.Notebook, tk.Canvas)):
+            return
+        self.after_idle(lambda: self.reveal(event.widget) if event.widget.winfo_exists() else None)
+
+    def _wheel(self, event):
+        widget = event.widget
+        if not self._contains(widget) and widget is not self.canvas:
+            return
+        # Preserve the widget's own scroll/selection behavior.
+        if isinstance(widget, (ttk.Treeview, ttk.Combobox, tk.Text, tk.Listbox, tk.Canvas)) and widget is not self.canvas:
+            return
+        if not self.vertical.winfo_ismapped():
+            return
+        amount = -1 if getattr(event, "num", None)==4 else 1 if getattr(event, "num", None)==5 else -int(event.delta/120)
+        if amount:
+            self.canvas.yview_scroll(amount, "units")
+            return "break"

@@ -94,8 +94,11 @@ class WeeklyWindow(tk.Toplevel):
                    (self.tr("Temsili örnek") if sample else self.profile.get("name", "—")))
         width = min(1020, self.winfo_screenwidth() - 40)
         self.geometry(f"{width}x{min(800, self.winfo_screenheight() - 90)}")
-        self.minsize(760, 520)
-        body = ttk.Frame(self, padding=10)
+        self.minsize(420, 300)
+        from .layout import AdaptiveViewport
+        self.viewport = AdaptiveViewport(self, minimum=(740, 760))
+        self.viewport.pack(fill="both", expand=True)
+        body = ttk.Frame(self.viewport.content, padding=10)
         body.pack(fill="both", expand=True)
         bar = ttk.Frame(body)
         bar.pack(fill="x")

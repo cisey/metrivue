@@ -35,3 +35,10 @@ jobs:
         run: python -B -X utf8 -m unittest discover -s tests -v
       - name: Existing layout checks
         run: python -B -X utf8 -c "from analytics_tool.app import App; from metrivue import check_overview_layout, check_pilot_layout; app=App(); check_overview_layout(app); check_pilot_layout(app); app.destroy()"
+      - name: 100, 125 and 150 percent DPI compact viewport
+        shell: pwsh
+        run: |
+          foreach ($scale in '1.3333','1.6667','2.0') {
+            python -B -X utf8 dpi_layout_check.py $scale
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
