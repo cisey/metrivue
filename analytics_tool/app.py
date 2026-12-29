@@ -28,7 +28,7 @@ from .config import (
     load_config,
     save_config,
 )
-from .layout import wrapped_label, notice_button, set_indeterminate, bind_localized_status
+from .layout import wrapped_label, notice_button, set_indeterminate, bind_localized_status, AdaptiveViewport
 from .exporters import export_markdown_report, export_table_csv
 from .formatting import fmt, match_site_to_prop, prev_range, resolve_range, sc_safe_range, comparison_is_complete, sanitize_filename, safe_api_error, short_err, sort_report_rows
 from .google_api import GoogleClient, read_desktop_secret, install_desktop_secret, forget_local_token
@@ -101,7 +101,10 @@ class App(tk.Tk):
         except (OSError, ValueError, TypeError) as exc:
             self.profile_store = None
             self.profile_error = str(exc)
-        header = ttk.Frame(self, style="Brand.TFrame", padding=(12, 6, 12, 4))
+        self.viewport = AdaptiveViewport(self, minimum=(840, 650))
+        self.viewport.pack(fill="both", expand=True)
+        surface = self.viewport.content
+        header = ttk.Frame(surface, style="Brand.TFrame", padding=(12, 6, 12, 4))
         header.pack(fill="x")
         ttk.Label(header, text="Metrivue", style="Brand.TLabel").pack(side="left")
         ttk.Label(header, text="Neyin değiştiğini gör. Nedenini anla.", style="BrandTagline.TLabel").pack(side="left", padx=(12, 0))
@@ -111,7 +114,7 @@ class App(tk.Tk):
         language = ttk.Combobox(header, width=10, state="readonly", textvariable=self.language_var, values=("TR", "EN (beta)"))
         language.pack(side="right")
         language.bind("<<ComboboxSelected>>", self.switch_language)
-        bar = ttk.Frame(self, style="Brand.TFrame", padding=(12, 2, 12, 4))
+        bar = ttk.Frame(surface, style="Brand.TFrame", padding=(12, 2, 12, 4))
         bar.pack(fill="x")
         ttk.Label(bar, text="Site:", style="BrandMuted.TLabel").pack(side="left")
         self.profile_combo = ttk.Combobox(bar, width=12, state="readonly")
@@ -124,7 +127,7 @@ class App(tk.Tk):
         self.btn_forget = ttk.Button(bar, text="Yerel oturumu sil", command=self.disconnect_google)
         self.btn_forget.pack(side="left")
         self.btn_forget.config(state="normal" if Path(TOKEN).is_file() else "disabled")
-        status_bar = ttk.Frame(self, padding=(10, 0, 10, 4))
+        status_bar = ttk.Frame(surface, padding=(10, 0, 10, 4))
         status_bar.pack(fill="x")
         self.profile_status = tk.StringVar(value="")
         wrapped_label(status_bar, textvariable=self.profile_status, style="Muted.TLabel").pack(side="top", fill="x")
@@ -137,7 +140,7 @@ class App(tk.Tk):
             else:
                 tracking_label.pack_forget()
         self.tracking_notice.trace_add("write", tracking_visibility)
-        self.tabs = ttk.Notebook(self, style="Shell.TNotebook")
+        self.tabs = ttk.Notebook(surface, style="Shell.TNotebook")
         self.overview_tab = OverviewTab(self.tabs, self, _open_folder)
         self.tabs.add(self.overview_tab, text="Genel Bakış")
         self.traffic_group = ttk.Notebook(self.tabs)
@@ -195,6 +198,8 @@ class App(tk.Tk):
         messagebox.showerror("Metrivue", self.tr("İşlem tamamlanamadı. Teşhis kaydı için diagnostics/metrivue.log dosyasını kontrol edin."))
 
     def open_section(self, target):
+        self.viewport.canvas.yview_moveto(0)
+        self.viewport.canvas.xview_moveto(0)
         parent = target.master
         if parent in (self.traffic_group, self.audit_group):
             self.tabs.select(parent)
