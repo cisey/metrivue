@@ -192,8 +192,6 @@ class WeeklyWindow(tk.Toplevel):
             self.afc_button = ttk.Button(revenue_header, text="AdSense for Content (AFC)",
                                          command=self.load_afc)
             self.afc_button.pack(side="right", padx=(4, 0))
-            if not self.profile.get("ad_account") or not self.profile.get("ad_domain") or not app.connected:
-                self.afc_button.state(("disabled",))
         self.revenue_note.pack(side="left", fill="x", expand=True)
         revenue_tab.bind("<Configure>", lambda event:
                          self.revenue_note.configure(wraplength=max(250, event.width -
@@ -453,6 +451,10 @@ class WeeklyWindow(tk.Toplevel):
                              and self.profile_id == identity(active) and scope(active) == scope(self.profile)
                              and not getattr(self.app, "busy", False))
             self.fetch.configure(state="normal" if connected and ready else "disabled")
+            # A closed AFC child skips profile sync when its pending reply arrives.
+            # Restore the action from current eligibility, independent of that child.
+            afc_ready = connected and plan is None and active.get("ad_account") and active.get("ad_domain")
+            self.afc_button.configure(state="normal" if afc_ready else "disabled")
             results, period = ((self.change_results, self.change_results_dates) if plan else
                                (self.last_results, self.last_dates))
             loaded = connected and ready and bool(results) and tuple(period or ()) == dates
@@ -540,10 +542,6 @@ class WeeklyWindow(tk.Toplevel):
             self.reload_goals()
         if scope_changed or not self.app.connected:
             self.changed()
-        if hasattr(self, "afc_button"):
-            ready = bool(active.get("ad_account") and active.get("ad_domain") and self.app.connected
-                         and not self.app.busy)
-            self.afc_button.configure(state="normal" if ready else "disabled")
         self.title(self.tr("Haftalık performans") + " · " + active.get("name", "—"))
         return True
 

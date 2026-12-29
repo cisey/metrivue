@@ -12,6 +12,12 @@ from analytics_tool.app import App
 
 class ShortClientTests(unittest.TestCase):
     def test_metrivue_pyw_short_client(self):
+        self.run_entry(self.exercise)
+
+    def test_afc_close_before_reply(self):
+        self.run_entry(self.afc_retry)
+
+    def run_entry(self, exercise):
         errors = []
         mainloop = App.mainloop
 
@@ -20,7 +26,7 @@ class ShortClientTests(unittest.TestCase):
 
             def drive():
                 try:
-                    self.exercise(root)
+                    exercise(root)
                 except Exception as exc:
                     errors.append(exc)
                 finally:
@@ -169,3 +175,71 @@ class ShortClientTests(unittest.TestCase):
             fetch.assert_not_called()
             win.destroy()
             root.connected = False
+
+    def afc_retry(self, root):
+        from analytics_tool import weekly
+
+        profile = dict(name="Mock", url="https://pilot.example/", _id="test-afc", ga="", sc="",
+                       ad_account="accounts/pub-123", ad_domain="pilot.example")
+        root.connected = True
+        root.accts = {"Mock": profile["ad_account"]}
+        root.ad_sites = {profile["ad_account"]: [profile["ad_domain"]]}
+        with patch.object(root, "active_profile", return_value=profile) as active:
+            win = root.overview_tab.show_weekly(revenue=True)
+            root.update()
+            dates = win.dates_text()
+            broad = weekly.demo(dates)
+            win.render(broad, dates)
+            pair = tuple(weekly.Total((n, 100, 200, 5, n*10, 2), "Tam", "USD",
+                                      weekly.afc_scope(profile), tuple(map(str, span)))
+                         for n, span in zip((10, 15), weekly.periods(dates)))
+            for close in ("button", "escape", "failed", "retry"):
+                with self.subTest(close=close), patch("analytics_tool.weekly.collect_afc", return_value=pair) as collect, \
+                        patch("analytics_tool.weekly_ui.threading.Thread") as worker, patch.object(root, "after") as timer:
+                    if close == "failed":
+                        collect.side_effect = OSError("offline")
+                    self.assertFalse(win.afc_button.instate(["disabled"]))
+                    win.afc_button.invoke()
+                    poll = timer.call_args.args[1]
+                    dialog = win.afc_window
+                    root.update()
+                    self.assertTrue(root.busy)
+                    self.assertTrue(win.afc_button.instate(["disabled"]))
+                    if close == "button":
+                        dialog.close_button.invoke()
+                    elif close == "escape":
+                        dialog.close_button.focus_force()
+                        root.update()
+                        dialog.close_button.event_generate("<Escape>")
+                    if close in ("button", "escape"):
+                        self.assertFalse(dialog.winfo_exists())
+                    poll()  # No reply yet. The action must remain disabled.
+                    self.assertTrue(win.afc_button.instate(["disabled"]))
+                    worker.call_args.kwargs["target"]()
+                    timer.call_args.args[1]()
+                    collect.assert_called_once()
+                    self.assertFalse(root.busy)
+                    self.assertFalse(win.afc_button.instate(["disabled"]))
+                    self.assertIs(win.last_results, broad)
+                    if close == "retry":
+                        self.assertEqual(len(dialog.table.get_children()), 6)
+                    elif close == "failed":
+                        self.assertFalse(dialog.table.get_children())
+                    else:
+                        self.assertIsNone(win.afc_window)
+            for invalid in (None, {}, dict(profile, _id="other"), dict(profile, url="https://other.example/"),
+                            dict(profile, ad_account=""), dict(profile, ad_domain="")):
+                active.return_value = invalid
+                win.update_actions()
+                self.assertTrue(win.afc_button.instate(["disabled"]))
+            for key in ("ad_account", "ad_domain"):
+                active.return_value = dict(profile, **{key: ""})
+                win.sync_profile()
+                self.assertTrue(win.afc_button.instate(["disabled"]))
+            active.return_value = profile
+            win.sync_profile()
+            self.assertFalse(win.afc_button.instate(["disabled"]))
+            root.connected = False
+            win.update_actions()
+            self.assertTrue(win.afc_button.instate(["disabled"]))
+            win.destroy()
