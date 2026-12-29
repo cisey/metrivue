@@ -12,7 +12,7 @@ from . import csv_scenario, url_privacy
 from .appearance import apply_palette, localize
 from .content_groups_ui import GroupWindow
 from . import report_display as view
-from .layout import wrapped_label, result_split, set_indeterminate
+from .layout import BusyProgress, ScrollForm, wrapped_label, result_split, set_indeterminate
 from .index_inspection_ui import open_inspection
 from .page_analysis import latest_history
 from .query_mix import verified_page_mix
@@ -71,8 +71,8 @@ class TrafficLossTab(ttk.Frame):
         self.form_visible = tk.BooleanVar(value=True)
         ttk.Checkbutton(source_bar, text="Karşılaştırma ayarları", variable=self.form_visible,
                         command=self.toggle_form).pack(side="right")
-        self.form = ttk.Frame(self)
-        self.form.pack(fill="x")
+        self.viewport = ScrollForm(self)
+        self.form = self.viewport.content
         self.step_files = ttk.Label(self.form, text="1. Dosyalar ve mülk")
         self.step_files.pack(anchor="w", pady=(0, 2))
         self.inputs = inputs = ttk.Frame(self.form)
@@ -105,7 +105,7 @@ class TrafficLossTab(ttk.Frame):
         self.step_confirm.pack(anchor="w", pady=(3, 0))
         self.confirm_button.pack(anchor="w", pady=4)
         self.actions = actions = ttk.Frame(self)
-        actions.pack(fill="x", pady=4)
+        actions.pack(fill="x", pady=1)
         self.compare_button = ttk.Button(actions, text="Karşılaştır", style="Primary.TButton", command=self.compare)
         self.compare_button.pack(side="left")
         self.example_button = ttk.Button(actions, text="Temsili örnek", command=self.example)
@@ -117,8 +117,8 @@ class TrafficLossTab(ttk.Frame):
         ttk.Button(actions, text="Bilgi", command=lambda: messagebox.showinfo(
             view.label("Kapsam ve dönem", self.status.language),
             view.label(self.loaded_notice or SCOPE_NOTICE, self.status.language), parent=self)).pack(side="right")
-        self.progress = ttk.Progressbar(self, mode="determinate", value=0)
-        self.progress.pack(fill="x", pady=(0, 3))
+        self.progress = BusyProgress(self, fill="x", after=actions)
+        self.viewport.bind_fields()
         wrapped_label(self, textvariable=self.status).pack(fill="x", anchor="w", pady=2)
         table, detail = result_split(self)
         self.result_panel = table.master
@@ -139,7 +139,7 @@ class TrafficLossTab(ttk.Frame):
         table.columnconfigure(0, weight=1)
         table.rowconfigure(0, weight=1)
         heading = ttk.Frame(detail)
-        heading.pack(fill="x", pady=(5, 2))
+        heading.pack(fill="x")
         ttk.Label(heading, text="Seçili URL — teknik durum ve geçmiş").pack(side="left")
         self.query_button = ttk.Button(heading, text="Arama sorguları", state="disabled", command=self.queries)
         self.query_button.pack(side="right")
@@ -153,10 +153,16 @@ class TrafficLossTab(ttk.Frame):
         self.detail.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side="right", fill="y")
         self.detail.pack(fill="both", expand=True)
-        # Preserve three visible result rows in the smaller supported window.
-        # The summary's leading three lines remain above the scrollable history.
-        self.bind("<Configure>", lambda event: self.detail.configure(height=5 if event.width < 1050 else 6)
-                  if event.widget is self else None, add="+")
+        # Keep the evidence summary scrollable even in short client areas.
+        def resize(event):
+            short = event.height < 350
+            self.detail.configure(height=2 if short else 5 if event.width < 1050 else 6)
+            self.tree.column("url", width=max(200, min(650, event.width - 465)))
+            source_bar.pack_configure(pady=0 if short else (0, 5))
+            actions.pack_configure(pady=0 if short else 4)
+            heading.pack_configure(pady=0 if short else (5, 2))
+
+        self.bind("<Configure>", resize, add="+")
         self._mv_relocalize = self.relocalize
         self.set_detail("Önce iki dönemi karşılaştırın.")
         self.after(100, self.poll)
@@ -164,12 +170,12 @@ class TrafficLossTab(ttk.Frame):
 
     def toggle_form(self):
         if self.form_visible.get():
-            self.form.pack(fill="x", before=self.actions)
+            self.viewport.pack(fill="both", expand=True)
         else:
-            self.form.pack_forget()
+            self.viewport.pack_forget()
         panel = getattr(self, "result_panel", None)
         if panel is not None:
-            if self.form_visible.get() and not self.rows:
+            if self.form_visible.get():
                 panel.pack_forget()
             elif not panel.winfo_manager():
                 panel.pack(fill="both", expand=True)

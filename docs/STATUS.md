@@ -1539,3 +1539,7 @@ change analysis. Exact product and metric identity, dates, currency and
 warnings checked; no automatic fallback, persistence, export or broad
 all-product result change. Review and merge are separate; no live calls
 needed for candidate regression tests.
+
+## Küçük pencere ve haftalık rapor · pilot adayı
+
+`afb66ae` üzerinde 760×450 ve 1366×768 istemci alanları için tablo, kaydırılabilir ayar ve odak kontrolleri eklendi. Haftalık getirme profil ve bağlantıya, dışa aktarım seçili dönem için yüklenen rapora bağlı. AFC ayrı kalır. Bu kontroller gerçek kullanıcı DPI ve Google kabulünü kapsamaz.

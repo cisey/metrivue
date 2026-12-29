@@ -11,7 +11,7 @@ import math
 from .config import OUT
 from .formatting import display_utc
 from . import diagnosis, diagnosis_ui, history_signals, report_display as view
-from .layout import wrapped_label, notice_button, set_indeterminate
+from .layout import BusyProgress, ScrollForm, wrapped_label, notice_button, set_indeterminate
 from .tracking import History, settings, run_scan, baseline, comparable_changes, technical_points, demo, NOTICE
 from .technical import scoped
 from .overview_ui import REPORTS
@@ -58,10 +58,10 @@ class TrackingTab(ttk.Frame):
             if callback in (self.manual, self.enable, self.disable):
                 self.profile_actions.append(button)
                 button.configure(state="disabled")
-        self.profile_link = ttk.Button(toolbar, text="Siteleri yönet", command=lambda: app.open_profiles())
+        options = ttk.Frame(self)
+        self.profile_link = ttk.Button(options, text="Siteleri yönet", command=lambda: app.open_profiles())
         self.profile_link.pack(side="left", padx=(0, 5))
         notice_button(toolbar, NOTICE, tr=lambda text: view.label(text, self.status.language)).pack(side="right")
-        options = ttk.Frame(self)
         options.pack(fill="x", pady=2)
         self.settings_visible = tk.BooleanVar(value=False)
         ttk.Checkbutton(options, text="Takip ayarları", variable=self.settings_visible,
@@ -70,13 +70,24 @@ class TrackingTab(ttk.Frame):
         method.configure(text="Sapma yöntemi")
         method.pack(side="right")
         wrapped_label(self, textvariable=self.status).pack(fill="x")
-        wrapped_label(self, textvariable=self.alert, style="Alert.TLabel").pack(fill="x")
-        self.progress = ttk.Progressbar(self, mode="determinate", value=0)
-        self.progress.pack(fill="x", pady=2)
-        self.settings_frame = frame = ttk.Frame(self)
+        alert_label = wrapped_label(self, textvariable=self.alert, style="Alert.TLabel")
+        self.alert.trace_add("write", lambda *_: alert_label.pack(fill="x", before=self.panel)
+                             if self.alert.get() else alert_label.pack_forget())
+        self.viewport = ScrollForm(self)
+        self.settings_frame = frame = self.viewport.content
         ttk.Label(frame, text="Takip URL'leri (bir satırda bir URL)").pack(anchor="w")
         self.urls = tk.Text(frame, height=3, wrap="none")
         self.urls.pack(fill="x")
+
+        def traverse(event):
+            target = self.urls.tk_focusPrev() if event.state & 1 else self.urls.tk_focusNext()
+            target.focus_set()
+            return "break"
+
+        self.urls.bind("<Tab>", traverse)
+        self.urls.bind("<Shift-Tab>", traverse)
+        if self.tk.call("tk", "windowingsystem") == "x11":
+            self.urls.bind("<ISO_Left_Tab>", traverse)
         ttk.Button(frame, text="Çoklu URL seçimlerini ekle", command=self.add_selected).pack(anchor="w", pady=3)
         controls = ttk.Frame(frame)
         controls.pack(fill="x")
@@ -88,8 +99,11 @@ class TrackingTab(ttk.Frame):
         ttk.Label(metrics, text="CSV filtre adı").pack(side="left")
         ttk.Entry(metrics, textvariable=self.filter_label, width=16).pack(side="left", padx=4)
         ttk.Button(metrics, text="Metrik dönemlerini kaydet", command=self.import_metrics).pack(side="left", padx=4)
+        self.viewport.bind_fields()
+        self.viewport.canvas.configure(height=210)
         self.panel = panel = ttk.Notebook(self)
         panel.pack(fill="both", expand=True)
+        self.progress = BusyProgress(self, fill="x", before=panel)
         graph, log = ttk.Frame(panel), ttk.Frame(panel)
         panel.add(graph, text="Geçmiş grafikleri")
         panel.add(log, text="Son değişimler")
@@ -169,9 +183,9 @@ class TrackingTab(ttk.Frame):
 
     def toggle_settings(self):
         if self.settings_visible.get():
-            self.settings_frame.pack(fill="x", before=self.panel)
+            self.viewport.pack(fill="x", before=self.panel)
         else:
-            self.settings_frame.pack_forget()
+            self.viewport.pack_forget()
 
     @staticmethod
     def table(parent, cols, widths, side="top"):

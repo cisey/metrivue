@@ -951,6 +951,9 @@ def apply_palette(root, theme):
                   foreground=[("disabled", p["disabled"]), ("readonly", p["text"])])
     style.configure("TNotebook", background=p["bg"], borderwidth=0, bordercolor=p["bg"],
                     lightcolor=p["bg"], darkcolor=p["bg"], tabmargins=(0, 2, 0, 3))
+    style.configure("Compact.Shell.TNotebook.Tab", padding=(10, 1))
+    style.configure("Compact.TNotebook.Tab", padding=(8, 1))
+    style.configure("Compact.Treeview.Heading", padding=(8, 1))
     style.configure("TNotebook.Tab", padding=(14, 5), background=p["bg"], foreground=p["muted"])
     style.map("TNotebook.Tab", background=[("selected", p["selected"]), ("active", p["selected"])],
               foreground=[("selected", p["selected_text"]), ("active", p["selected_text"])])

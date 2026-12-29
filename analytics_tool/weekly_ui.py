@@ -192,8 +192,6 @@ class WeeklyWindow(tk.Toplevel):
             self.afc_button = ttk.Button(revenue_header, text="AdSense for Content (AFC)",
                                          command=self.load_afc)
             self.afc_button.pack(side="right", padx=(4, 0))
-            if not self.profile.get("ad_account") or not self.profile.get("ad_domain") or not app.connected:
-                self.afc_button.state(("disabled",))
         self.revenue_note.pack(side="left", fill="x", expand=True)
         revenue_tab.bind("<Configure>", lambda event:
                          self.revenue_note.configure(wraplength=max(250, event.width -
@@ -388,6 +386,7 @@ class WeeklyWindow(tk.Toplevel):
         self.show_revenue()
         self.show_search()
         self.show_scope()
+        self.update_actions()
 
     def show_scope(self, results=None, dates=None):
         if results is not None:
@@ -437,8 +436,31 @@ class WeeklyWindow(tk.Toplevel):
             if self.change_results is not None:
                 text+=" · "+self.tr("GA4 saat dilimi")+": "+(change_comparison.ga_timezone(self.change_results) or self.tr("Bilinmiyor"))
         self.change_status.set(text)
-        if not self.sample and hasattr(self,"fetch") and not getattr(self.app,"busy",False):
-            self.fetch.configure(state="disabled" if plan is not None and not plan.ready() else "normal")
+        self.update_actions()
+
+    def update_actions(self):
+        """A ready period alone cannot authorize a fetch or replace a loaded report."""
+        plan = self.change_plan
+        dates = self.dates_text()
+        ready = plan is None or (plan.ready() and plan.dates == dates)
+        if self.sample:
+            loaded = ready and bool(self._display_results)
+        else:
+            active = self.app.active_profile()
+            connected = bool(active and self.profile and self.app.connected
+                             and self.profile_id == identity(active) and scope(active) == scope(self.profile)
+                             and not getattr(self.app, "busy", False))
+            self.fetch.configure(state="normal" if connected and ready else "disabled")
+            # A closed AFC child skips profile sync when its pending reply arrives.
+            # Restore the action from current eligibility, independent of that child.
+            afc_ready = connected and plan is None and active.get("ad_account") and active.get("ad_domain")
+            self.afc_button.configure(state="normal" if afc_ready else "disabled")
+            results, period = ((self.change_results, self.change_results_dates) if plan else
+                               (self.last_results, self.last_dates))
+            loaded = connected and ready and bool(results) and tuple(period or ()) == dates
+            self.monitor_button.configure(state="normal" if loaded and not plan and self.db else "disabled")
+        for button in (self.export_button, self.ai_brief_button):
+            button.configure(state="normal" if loaded else "disabled")
 
     def change_choice_changed(self,event=None):
         if self.change_plan is not None:
@@ -509,6 +531,7 @@ class WeeklyWindow(tk.Toplevel):
 
     def sync_profile(self):
         active = self.app.active_profile() or {}
+        self.update_actions()
         if self.profile_id != (identity(active) if active else None):
             self.close_afc()
             return False
@@ -519,10 +542,6 @@ class WeeklyWindow(tk.Toplevel):
             self.reload_goals()
         if scope_changed or not self.app.connected:
             self.changed()
-        if hasattr(self, "afc_button"):
-            ready = bool(active.get("ad_account") and active.get("ad_domain") and self.app.connected
-                         and not self.app.busy)
-            self.afc_button.configure(state="normal" if ready else "disabled")
         self.title(self.tr("Haftalık performans") + " · " + active.get("name", "—"))
         return True
 
@@ -599,8 +618,9 @@ class WeeklyWindow(tk.Toplevel):
             self.app._set_busy(False)
             if not self.winfo_exists():
                 return
-            for widget in self.entries + [self.fetch, self.afc_button]:
+            for widget in self.entries:
                 widget.configure(state="normal")
+            self.update_actions()
             if not self.sync_profile() or revision != self.revision:
                 return
             if client is not self.app.client or resources != snapshot_resources(self.app):
@@ -665,8 +685,9 @@ class WeeklyWindow(tk.Toplevel):
             self.app._set_busy(False)
             if not self.winfo_exists():
                 return
-            for widget in self.entries + [self.fetch, self.afc_button]:
+            for widget in self.entries:
                 widget.configure(state="normal")
+            self.update_actions()
             if (self.afc_window is not window or not window.winfo_exists() or not self.sync_profile()
                     or revision != self.revision or scope(profile) != scope(self.profile)
                     or client is not self.app.client or resources != snapshot_resources(self.app)):
@@ -1348,6 +1369,7 @@ class AFCWindow(tk.Toplevel):
                                                 info.configure(wraplength=max(260,event.width-20))))
         self.close_button = ttk.Button(body,text="Kapat",command=self.destroy)
         self.close_button.pack(side="bottom",anchor="e",pady=(6,0))
+        self.bind("<Escape>", lambda _: self.destroy())
         frame = ttk.Frame(body)
         frame.pack(fill="both", expand=True)
         frame.columnconfigure(0, weight=1)
