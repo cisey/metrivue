@@ -59,15 +59,23 @@ def validate_http_url(url):
     return url
 
 
+def encode_http_url(url):
+    """Encode request path/query only; never decode reserved or existing escapes."""
+    validate_http_url(url)
+    parts = urllib.parse.urlsplit(url)
+    path = urllib.parse.quote(parts.path or "/", safe="/%:@!$&'()*+,;=-._~")
+    query = urllib.parse.quote(parts.query, safe="/?%:@!$&'()*+,;=-._~")
+    # Keep the host/port as supplied; do not change the reporting identity.
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, path, query, ""))
+
+
 class HttpOnlyRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        validate_http_url(newurl)
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        return super().redirect_request(req, fp, code, msg, headers, encode_http_url(newurl))
 
 
 def fetch(url, timeout=20):
-    validate_http_url(url)
-    req = urllib.request.Request(url, headers={
+    req = urllib.request.Request(encode_http_url(url), headers={
         "User-Agent": UA,
         "Accept-Encoding": "gzip",
     })
@@ -81,6 +89,7 @@ def fetch(url, timeout=20):
         elapsed = time.perf_counter() - t0
         hdr = r.headers
         final = r.geturl()
+        status = r.getcode()
     enc = (hdr.get("Content-Encoding") or "").strip().lower()
     size_compressed = len(raw)
     if "gzip" in enc:
@@ -97,7 +106,7 @@ def fetch(url, timeout=20):
     except LookupError:
         html = raw.decode("utf-8", "replace")
     return {
-        "html": html, "final": final, "hdr": hdr, "elapsed": elapsed,
+        "html": html, "final": final, "hdr": hdr, "elapsed": elapsed, "status": status,
         "size": len(raw), "size_compressed": size_compressed,
         "gzip": "gzip" in enc,
     }
@@ -309,6 +318,24 @@ def _header_values(hdr, name):
     return [val] if val else []
 
 
+def indexing_signals(page, headers):
+    """Shared raw HTML and HTTP indexing signals (not Google's index decision)."""
+    robots = tuple(
+        f"{a.get('name', '').lower()}: {a.get('content', '')}"
+        for tag, a, _, _ in page.tags
+        if tag == "meta" and a.get("name", "").lower() in ("robots", "googlebot")
+    )
+    canonical = tuple(
+        a.get("href", "") for tag, a, _, _ in page.tags
+        if tag == "link" and "canonical" in a.get("rel", "").lower().split()
+    )
+    return {
+        "robots": robots,
+        "x_robots": tuple(_header_values(headers, "X-Robots-Tag")),
+        "canonical": canonical,
+    }
+
+
 def _parse_ads_txt(text):
     """Parse ads.txt lines into a list of (domain, publisher_id) lowercase tuples."""
     entries = []
@@ -384,7 +411,19 @@ def _robots_blocks_all(text):
 
 
 # ───────────────────────── checks ─────────────────────────
-def check(url, emit, mode="auto"):
+TLS_CONTEXT_HINT = ("TLS verification failed on this connection. Check the device date/time and "
+                    "compare the browser's certificate result on this same device. "
+                    "The cause may be in the local trust store, network, or site certificate chain; "
+                    "the site fault is not confirmed. Verification was not bypassed.")
+
+
+def is_tls_verification_failure(error):
+    """Recognize the actual SSL exception, including urllib's wrapper."""
+    reason = getattr(error, "reason", error)
+    return isinstance(reason, ssl.SSLCertVerificationError)
+
+
+def check(url, emit, mode="auto", evidence=None):
     """
     emit(level, text) — level in {ok,bad,warn,info,section,
                                    meta_speed, meta_is_article,
@@ -394,16 +433,15 @@ def check(url, emit, mode="auto"):
         r = fetch(url)
     except Exception as e:
         emit("bad", "✖ Could not open page: " + str(e))
-        emit("meta_speed", "0")
-        emit("meta_is_article", "0")
-        emit("meta_adsense", "0")
-        emit("meta_effective_mode", "general")
+        if is_tls_verification_failure(e):
+            emit("info", TLS_CONTEXT_HINT)
+        emit("meta_speed", "unknown")
         return
 
     html = r["html"]
     p = urllib.parse.urlparse(r["final"])
     base = p.scheme + "://" + p.netloc
-    is_blogger = "blogspot.com" in p.netloc
+    is_blogger = p.hostname == "blogspot.com" or (p.hostname or "").endswith(".blogspot.com")
 
     P = Page()
     try:
@@ -431,6 +469,10 @@ def check(url, emit, mode="auto"):
     srcs = [a["src"] for t, a, _, _ in tags
             if t == "script" and "adsbygoogle" in a.get("src", "")]
     pubs = sorted(set(re.findall(r"ca-pub-\d{10,}", html)))
+    if evidence is not None:
+        evidence.update(final_url=r["final"], page_status=r.get("status"),
+                        html_publishers=tuple(pub[3:] for pub in pubs),
+                        ads_txt_state="not_checked", ads_txt_publishers=(), ads_txt_url=None)
     ins_units = [
         a for t, a, _, _ in tags
         if t == "ins" and (
@@ -479,7 +521,8 @@ def check(url, emit, mode="auto"):
         if not ssl_info["ok"]:
             err = ssl_info.get("error", "unknown error")
             if "certificate verification failed" in err:
-                emit("bad", "✖ SSL certificate invalid: " + err)
+                emit("bad", "✖ TLS verification failed on this connection: " + err)
+                emit("info", TLS_CONTEXT_HINT)
             else:
                 emit("warn", "SSL certificate could not be read: " + err)
         else:
@@ -561,14 +604,13 @@ def check(url, emit, mode="auto"):
     else:
         emit("warn", "No GA4 / Google tag found (another analytics may be used)")
 
+    signals = indexing_signals(P, r["hdr"])
     noindex_sources = []
-    for a in metas:
-        mname = a.get("name", "").lower()
-        if mname in ("robots", "googlebot"):
-            val = a.get("content", "")
-            if re.search(r"\b(?:noindex|none)\b", val, re.I):
-                noindex_sources.append(f"meta {mname}")
-    for val in _header_values(r["hdr"], "X-Robots-Tag"):
+    for directive in signals["robots"]:
+        name, _, val = directive.partition(":")
+        if re.search(r"\b(?:noindex|none)\b", val, re.I):
+            noindex_sources.append(f"meta {name}")
+    for val in signals["x_robots"]:
         if re.search(r"\b(?:noindex|none)\b", val, re.I):
             noindex_sources.append("X-Robots-Tag header")
     if noindex_sources:
@@ -622,16 +664,34 @@ def check(url, emit, mode="auto"):
     # ── ads.txt (only in adsense mode) ──
     if effective_mode == "adsense":
         if is_blogger:
+            if evidence is not None:
+                evidence["ads_txt_state"] = "blogger_skipped"
             emit("ok", "Blogger subdomain: ads.txt usually not required")
         else:
             try:
-                txt = fetch(base + "/ads.txt", timeout=10)["html"]
+                txt_response = fetch(base + "/ads.txt", timeout=10)
+                txt = txt_response["html"]
+                if evidence is not None:
+                    evidence["ads_txt_url"] = txt_response.get("final")
+                    evidence["ads_txt_state"] = "unreadable"
                 if "<html" in txt[:500].lower():
                     emit("bad", "ads.txt missing (URL returns an HTML page)")
                 else:
                     entries = _parse_ads_txt(txt)
                     google_pubs = {pid for dom, pid in entries
                                    if dom == "google.com"}
+                    if evidence is not None and txt_response.get("status") == 200:
+                        # Preserve only structured evidence; CLI messages/schema remain unchanged.
+                        valid_entries = []
+                        for line in txt.splitlines():
+                            fields = [part.strip().lower() for part in line.split("#", 1)[0].split(",")]
+                            if (len(fields) >= 3 and fields[0] and fields[1]
+                                    and fields[2] in ("direct", "reseller")):
+                                valid_entries.append((fields[0], fields[1]))
+                        evidence["ads_txt_publishers"] = tuple(sorted({
+                            pid for dom, pid in valid_entries
+                            if dom == "google.com" and re.fullmatch(r"pub-\d{10,}", pid)}))
+                        evidence["ads_txt_state"] = "read" if valid_entries else "unverified"
                     if not google_pubs:
                         emit("bad", "ads.txt present but no active google.com line")
                     elif pubs:
@@ -650,11 +710,15 @@ def check(url, emit, mode="auto"):
                         emit("warn", "ads.txt has google.com line but no "
                                      "ca-pub-* ID found on page to match against")
             except urllib.error.HTTPError as e:
+                if evidence is not None:
+                    evidence["ads_txt_state"] = "unreadable"
                 if e.code == 404:
                     emit("bad", "ads.txt not found (404)")
                 else:
                     emit("warn", f"ads.txt could not be read (HTTP {e.code})")
             except Exception:
+                if evidence is not None:
+                    evidence["ads_txt_state"] = "unreadable"
                 emit("warn", "ads.txt could not be read (connection error, retry)")
 
     # ═══════════ SPEED ═══════════
@@ -817,7 +881,7 @@ def check(url, emit, mode="auto"):
         elif not is_article:
             emit("info", "No <h2> on this page (home/list page, normal)")
 
-    if any("canonical" in a.get("rel", "").lower() for a in links):
+    if signals["canonical"]:
         emit("ok", "canonical tag present")
     else:
         emit("warn", "No canonical tag (duplicate-content risk)")
@@ -843,14 +907,18 @@ def check(url, emit, mode="auto"):
 
 
 # ───────────────────────── scoring wrapper ─────────────────────────
-def run_check(url, mode="auto"):
+def run_check(url, mode="auto", evidence=None):
     """Runs checks, returns list of (level, text) with score entries appended."""
     findings = []
 
     def emit(level, text):
         findings.append((level, text))
 
-    check(url, emit, mode=mode)
+    if evidence is None:
+        check(url, emit, mode=mode)
+    else:
+        evidence.clear()
+        check(url, emit, mode=mode, evidence=evidence)
 
     # Extract meta channels
     is_article = False
@@ -869,7 +937,7 @@ def run_check(url, mode="auto"):
             effective_mode = txt
             continue
         if lvl == "meta_speed":
-            speed = int(txt)
+            speed = None if txt == "unknown" else int(txt)
             continue
         cleaned.append((lvl, txt))
     findings = cleaned
@@ -892,6 +960,12 @@ def run_check(url, mode="auto"):
             policy = "MEDIUM"
         else:
             policy = "LOW"
+
+    # An unsuccessful fetch is not evidence of a slow site or absent ads.
+    if speed is None:
+        findings.append(("score_gray", "★ SPEED SCORE: NOT MEASURED — page could not be opened"))
+        findings.append(("score_gray", "★ POLICY RISK: NOT MEASURED — page could not be opened"))
+        return findings
 
     # Speed score line
     if speed >= 80:
@@ -973,10 +1047,131 @@ def cli(argv):
 
 
 # ───────────────────────── GUI ─────────────────────────
-def build_gui(parent=None, on_result=None):
+# Presentation only: preserve original findings for CLI, JSON and analysis.
+_HEALTH_TR = {
+    "── BASIC ──": "── TEMEL KONTROLLER ──",
+    "── SPEED ──": "── HIZ ──",
+    "── POLICY RISK (heuristic, not a verdict) ──": "── POLİTİKA RİSKİ (tahmini, resmî karar değil) ──",
+    "── POLICY RISK ──": "── POLİTİKA RİSKİ ──",
+    "── STRUCTURE / SEO ──": "── YAPI / SEO ──",
+    "Page type: article page": "Sayfa türü: makale",
+    "Page type: looks like a home/list page. Scan an article URL for content checks.": "Sayfa türü: ana sayfa/liste gibi görünüyor. İçerik kontrolleri için makale adresini denetleyin.",
+    "HTTPS in use": "HTTPS kullanılıyor",
+    "Site is not HTTPS": "Site HTTPS kullanmıyor",
+    "No viewport meta tag (broken on mobile)": "Viewport etiketi yok (mobil görünüm bozulabilir)",
+    "viewport correct (width=device-width)": "Viewport doğru (width=device-width)",
+    "html lang attribute missing (a11y/SEO)": "HTML dil etiketi eksik (erişilebilirlik/SEO)",
+    "No GA4 / Google tag found (another analytics may be used)": "Ham HTML'de GA4/Google etiketi bulunamadı; başka ölçüm aracı veya JavaScript kullanılabilir.",
+    "Google Tag Manager present but no GA4 ID (G-...) found": "Google Tag Manager var, ham HTML'de GA4 kimliği (G-...) bulunamadı.",
+    "No noindex": "noindex bulunmadı",
+    "<title> present": "<title> etiketi var",
+    "<title> missing": "<title> etiketi eksik",
+    "meta description present": "Meta açıklama var",
+    "meta description missing": "Meta açıklama eksik",
+    "No Open Graph tags (bad social previews)": "Open Graph etiketleri yok (sosyal medya önizlemeleri)",
+    "JSON-LD structured data present": "JSON-LD yapılandırılmış veri var",
+    "No JSON-LD structured data": "JSON-LD yapılandırılmış veri yok",
+    "All images have alt text": "Tüm görsellerde alternatif metin var",
+    "No images found on page": "Sayfada görsel bulunamadı",
+    "Blogger subdomain: ads.txt usually not required": "Blogger alt alan adı: ads.txt genellikle gerekli değil",
+    "adsbygoogle.js not found (no AdSense script). Fine if the site doesn't use AdSense.": "Ham HTML'de AdSense betiği bulunamadı; dinamik yükleniyor olabilir.",
+    "AdSense script URL looks fine": "AdSense betiğinin adresi uygun görünüyor",
+    "No ad unit (<ins>). Harmless if auto ads are on (they get injected after load).": "Reklam birimi (<ins>) yok; otomatik reklamlar sonradan yüklenebilir.",
+    "AdSense detected but mode is 'general' — skipping AdSense-specific checks.": "AdSense tespit edildi; genel modda AdSense kontrolleri atlanıyor.",
+    "ads.txt present with matching publisher ID": "ads.txt mevcut ve yayıncı kimliği eşleşiyor",
+    "ads.txt missing (URL returns an HTML page)": "ads.txt yok (adres HTML sayfası döndürüyor)",
+    "ads.txt present but no active google.com line": "ads.txt var ancak etkin google.com kaydı yok",
+    "ads.txt not found (404)": "ads.txt bulunamadı (404)",
+    "ads.txt could not be read (connection error, retry)": "ads.txt okunamadı (bağlantı hatası, tekrar deneyin)",
+    "Server does not send gzip (wasted traffic)": "Sunucu gzip sıkıştırması göndermiyor",
+    "Most images lack width/height/srcset (may cause layout shift)": "Çoğu görselde boyut bilgisi yok (yerleşim kayabilir)",
+    "Ad density not computed (no <ins> ad unit visible)": "Reklam yoğunluğu ölçülmedi (görünür <ins> reklam birimi yok)",
+    "Text length and ad density not measured on a home/list page. Scan an article URL.": "Ana sayfa/liste için metin uzunluğu ve reklam yoğunluğu ölçülmedi. Makale adresini denetleyin.",
+    "Skipped — site does not use AdSense (general mode). Use --mode adsense to force.": "Genel mod: AdSense tespit edilmediği için atlandı. İsterseniz AdSense modunu seçin.",
+    TLS_CONTEXT_HINT: ("Bu bağlantıda TLS doğrulaması başarısız. Cihazın tarih/saatini ve aynı cihazdaki tarayıcının "
+                       "sertifika sonucunu kontrol edin. Yerel güven deposu, ağ veya site sertifika zinciri kaynaklı olabilir; "
+                       "site hatası kesinleşmedi. Doğrulama atlanmadı."),
+    "One <h1> heading": "Bir adet <h1> başlığı var",
+    "No <h1> (heading hierarchy looks incomplete)": "<h1> yok (başlık hiyerarşisi eksik görünüyor)",
+    "No <h2> subheadings (SEO/structure)": "<h2> alt başlıkları yok (SEO/yapı)",
+    "No <h2> on this page (home/list page, normal)": "Bu sayfada <h2> yok (ana sayfa/liste için normal)",
+    "canonical tag present": "Canonical etiketi var",
+    "No canonical tag (duplicate-content risk)": "Canonical etiketi yok (yinelenen içerik riski)",
+    "robots.txt blocks Googlebot (Disallow: /)": "robots.txt Googlebot'u engelliyor (Disallow: /)",
+    "robots.txt blocks the whole site (Disallow: /)": "robots.txt tüm siteyi engelliyor (Disallow: /)",
+    "robots.txt does not block the site": "robots.txt tüm siteyi engellemiyor",
+    "robots.txt missing (nothing blocked either)": "robots.txt bulunamadı",
+    "robots.txt could not be read (connection error, retry)": "robots.txt okunamadı (bağlantı hatası, tekrar deneyin)",
+    "★ SPEED SCORE: NOT MEASURED — page could not be opened": "★ HIZ PUANI: ÖLÇÜLEMEDİ — sayfa açılamadı",
+    "★ POLICY RISK: NOT MEASURED — page could not be opened": "★ POLİTİKA RİSKİ: ÖLÇÜLEMEDİ — sayfa açılamadı",
+    "★ POLICY RISK: SKIPPED — general mode": "★ POLİTİKA RİSKİ: ATLANDI — genel mod",
+    "★ POLICY RISK: N/A — no AdSense detected": "★ POLİTİKA RİSKİ: DEĞERLENDİRİLMEDİ — AdSense tespit edilmedi",
+    "★ POLICY RISK: NOT MEASURED — home/list page, scan an article URL": "★ POLİTİKA RİSKİ: ÖLÇÜLMEDİ — makale adresini denetleyin",
+    "★ POLICY RISK: N/A": "★ POLİTİKA RİSKİ: DEĞERLENDİRİLMEDİ",
+    **{f"★ POLICY RISK: {en} (heuristic)": f"★ POLİTİKA RİSKİ: {tr} (tahmini)" for en, tr in (("HIGH", "YÜKSEK"), ("MEDIUM", "ORTA"), ("LOW", "DÜŞÜK"))},
+}
+_HEALTH_PATTERNS = (
+    (r"→ Redirected: (.*)", r"→ Yönlendirildi: \1"),
+    (r"Mode: (.*)", r"Mod: \1"),
+    (r"✖ Could not open page: (.*)", r"✖ Sayfa açılamadı: \1"),
+    (r"✖ Unexpected error: (.*)", r"✖ Beklenmeyen hata: \1"),
+    (r"✖ (?:SSL certificate invalid|TLS verification failed on this connection): (.*)", r"✖ Bu bağlantıda TLS doğrulaması başarısız: \1"),
+    (r"SSL certificate could not be read: (.*)", r"SSL sertifikası okunamadı: \1"),
+    (r"SSL certificate valid until (.*?) \((\d+) days left\)", r"SSL sertifikası \1 tarihine kadar geçerli (\2 gün kaldı)"),
+    (r"SSL issued to: (.*?); issuer: (.*)", r"SSL sahibi: \1; sağlayıcı: \2"),
+    (r"✖ SSL certificate EXPIRED \((\d+) days ago\).*", r"✖ SSL sertifikasının süresi \1 gün önce dolmuş"),
+    (r"(?:✖ )?SSL certificate expires in (\d+) day\(s\) \((.*?)\).*", r"SSL sertifikası \2 tarihinde sona eriyor (\1 gün)"),
+    (r"SSL certificate expires in (\d+) days \((.*?)\).*", r"SSL sertifikası \2 tarihinde sona eriyor (\1 gün)"),
+    (r"html lang attribute present: (.*)", r"HTML dil etiketi: \1"),
+    (r"viewport has fixed width: (.*)", r"Viewport sabit genişlikte: \1"),
+    (r"Publisher ID found: (.*)", r"Yayıncı kimliği bulundu: \1"),
+    (r"GA4 tag present: (.*)", r"GA4 etiketi bulundu: \1"),
+    (r"AdSense script URL broken: (.*)", r"AdSense betik adresi hatalı: \1"),
+    (r"(\d+) ad unit\(s\) found on page", r"Sayfada \1 reklam birimi bulundu"),
+    (r"Page has 'noindex' \((.*?)\) — hidden from Google", r"Sayfada noindex var (\1); indekslemeyi engelleyebilir"),
+    (r"Title too long \((\d+) chars, ~60 recommended\): (.*)", r"Başlık uzun (\1 karakter, yaklaşık 60 önerilir): \2"),
+    (r"Open Graph tags present \((\d+)\)", r"Open Graph etiketleri var (\1)"),
+    (r"(\d+/\d+) images missing alt text.*", r"\1 görselde alternatif metin eksik"),
+    (r"Page download time \(median (.*?)s; samples: (.*?); from your connection, rough estimate\)", r"Sayfa indirme süresi (medyan \1 sn; örnekler: \2; bağlantınızdan yaklaşık ölçüm)"),
+    (r"Compression on: HTML (.*)", r"Sıkıştırma açık: HTML \1"),
+    (r"HTML too large \((.*?)\)", r"HTML çok büyük (\1)"),
+    (r"HTML large \((.*?)\)", r"HTML büyük (\1)"),
+    (r"Page cache setting: (.*?) \(usually fine for HTML\)", r"Sayfa önbellek ayarı: \1 (HTML için genellikle uygun)"),
+    (r"Few render-blocking resources \((\d+)\)", r"Sayfa oluşturmayı engelleyen kaynak az (\1)"),
+    (r"(\d+) render-blocking resources .*", r"\1 oluşturmayı engelleyen kaynak; async/defer değerlendirin"),
+    (r"High request count \((.*?)\)", r"İstek sayısı yüksek (\1)"),
+    (r"Request count a bit high \((.*?)\)", r"İstek sayısı biraz yüksek (\1)"),
+    (r"Request count reasonable \((.*?)\)", r"İstek sayısı makul (\1)"),
+    (r"Few images \((\d+)\), skipping lazy/size checks", r"Görsel sayısı az (\1); yükleme/boyut kontrolleri atlandı"),
+    (r"(\d+/\d+) images lazy-loaded \(first excluded\)", r"\1 görsel gecikmeli yükleniyor (ilk görsel hariç)"),
+    (r"Only (\d+/\d+) images lazy-loaded", r"Yalnız \1 görsel gecikmeli yükleniyor"),
+    (r"No images lazy-loaded except the first \((\d+) images\)", r"İlk görsel dışındaki \1 görselde gecikmeli yükleme yok"),
+    (r"(\d+/\d+) images declare size \(width/height/srcset\)", r"\1 görsel boyut bilgisi içeriyor (width/height/srcset)"),
+    (r"Tracking pixel images not counted as hidden text \((.*)\)", r"Takip pikselleri gizli metin sayılmadı (\1)"),
+    (r"(\d+) <h1> tags \(theme-related, usually harmless\)", r"\1 adet <h1> etiketi (tema nedeniyle olabilir)"),
+    (r"(ads.txt|robots.txt) could not be read \(HTTP (\d+)\)", r"\1 okunamadı (HTTP \2)"),
+    (r"High ad density: (\d+) ads, ~(\d+) words \(~(\d+) words per ad\)", r"Reklam yoğunluğu yüksek: \1 reklam, ~\2 kelime (reklam başına ~\3 kelime)"),
+    (r"Ad density borderline: ~(\d+) words per ad", r"Reklam yoğunluğu sınırda: reklam başına ~\1 kelime"),
+    (r"Ad density reasonable \(~(\d+) words per ad\)", r"Reklam yoğunluğu makul (reklam başına ~\1 kelime)"),
+    (r"★ SPEED SCORE: (\d+/100)", r"★ HIZ PUANI: \1"),
+)
+
+
+def display_finding(text, language):
+    if language != "tr":
+        return text
+    if text in _HEALTH_TR:
+        return _HEALTH_TR[text]
+    for pattern, replacement in _HEALTH_PATTERNS:
+        if re.fullmatch(pattern, text):
+            return re.sub(pattern, replacement, text, count=1)
+    return text
+
+
+def build_gui(parent=None, on_result=None, on_result_evidence=None):
     try:
         import tkinter as tk
-        from tkinter import ttk, scrolledtext, filedialog, messagebox
+        from tkinter import ttk, filedialog, messagebox
     except ImportError as e:
         print(f"GUI unavailable (tkinter could not be imported: {e}). "
               "Pass a URL to use CLI mode.", file=sys.stderr)
@@ -1001,43 +1196,56 @@ def build_gui(parent=None, on_result=None):
     label_url.pack(side="left")
     entry = tk.Entry(top, font=("Segoe UI", 11))
     entry.pack(side="left", fill="x", expand=True, padx=8)
-    btn = tk.Button(top, text="Check")
+    btn = tk.Button(top, text="Check") if standalone else ttk.Button(top, text="Check", style="Primary.TButton")
     btn.pack(side="left")
 
     mode_row = tk.Frame(root)
     mode_row.pack(fill="x", padx=10, pady=(0, 6))
-    tk.Label(mode_row, text="Mode:").pack(side="left")
+    mode_label = tk.Label(mode_row, text="Mode:")
+    mode_label.pack(side="left")
 
     mode_var = tk.StringVar(value="auto")
-    for label, value in [("Auto", "auto"), ("General", "general"),
-                         ("AdSense", "adsense")]:
-        ttk.Radiobutton(mode_row, text=label, variable=mode_var,
-                        value=value, style="Health.TRadiobutton").pack(side="left", padx=4)
+    mode_buttons = []
+    for title, value in [("Auto", "auto"), ("General", "general"), ("AdSense", "adsense")]:
+        radio = ttk.Radiobutton(mode_row, text=title, variable=mode_var,
+                                value=value, style="Health.TRadiobutton")
+        radio.pack(side="left", padx=4)
+        mode_buttons.append(radio)
 
     default_bg = root.cget("bg")
     default_fg = label_url.cget("fg")
     entry_bg = entry.cget("bg")
     entry_fg = entry.cget("fg")
 
-    state = {"last_findings": None, "dark": False, "busy": False}
+    state = {"last_findings": None, "dark": False, "busy": False, "language": "en"}
+    def label(en, tr):
+        return tr if state["language"] == "tr" else en
+
     results = queue.Queue()
 
     def poll_results():
         try:
-            url, mode, findings = results.get_nowait()
+            url, mode, findings, evidence = results.get_nowait()
         except queue.Empty:
             pass
         else:
             show(findings)
             if on_result:
                 on_result(url, mode, findings)
+            if on_result_evidence:
+                on_result_evidence(url, mode, findings, evidence)
         root.after(100, poll_results)
 
-    def set_url(url):
+    def set_url(url, clear_result=False):
         if state["busy"]:
             return False
         entry.delete(0, "end")
         entry.insert(0, url)
+        if clear_result:
+            state["last_findings"] = None
+            box.config(state="normal")
+            box.delete("1.0", "end")
+            box.config(state="disabled")
         return True
 
     def start():
@@ -1048,45 +1256,52 @@ def build_gui(parent=None, on_result=None):
         mode = mode_var.get()
         state["busy"] = True
         state["last_findings"] = None
-        btn.config(state="disabled", text="Checking...")
+        btn.config(state="disabled", text=label("Checking...", "Denetleniyor..."))
         box.config(state="normal")
         box.delete("1.0", "end")
-        box.insert("end", f"Scanning: {url}  (mode={mode})\n")
+        progress.configure(mode="indeterminate", value=0)
+        progress.start(15)
+        box.insert("end", label(f"Scanning: {url}  (mode={mode})\n", f"Denetleniyor: {url}  (mod={mode})\n"))
         box.config(state="disabled")
 
         def worker():
+            evidence = {}
             try:
-                findings = run_check(url, mode=mode)
+                findings = (run_check(url, mode=mode, evidence=evidence) if on_result_evidence
+                            else run_check(url, mode=mode))
             except Exception as e:
+                evidence.clear()
                 findings = [("bad", "✖ Unexpected error: " + str(e))]
-            results.put((url, mode, findings))
+            results.put((url, mode, findings, evidence))
 
         threading.Thread(target=worker, daemon=True).start()
 
     def show(findings):
         state["last_findings"] = findings
         state["busy"] = False
+        progress.stop()
+        progress.configure(mode="determinate", value=0)
         box.config(state="normal")
         box.delete("1.0", "end")
         for lvl, txt in findings:
             if lvl in ("section", "score_green", "score_yellow",
                        "score_red", "score_gray"):
                 box.insert("end", "\n")
-            box.insert("end", txt + "\n", lvl)
+            box.insert("end", display_finding(txt, state["language"]) + "\n", lvl)
         errs = sum(1 for t, _ in findings if t == "bad")
         warns = sum(1 for t, _ in findings if t == "warn")
-        box.insert("end", f"\nSUMMARY: {errs} error(s), {warns} warning(s)\n",
+        box.insert("end", label(f"\nSUMMARY: {errs} error(s), {warns} warning(s)\n", f"\nÖZET: {errs} hata, {warns} uyarı\n"),
                    "title")
         box.config(state="disabled")
-        btn.config(state="normal", text="Check")
+        btn.config(state="normal", text=label("Check", "Denetle"))
 
     def copy_report():
         if not state["last_findings"]:
             return
-        text = "\n".join(m for _, m in state["last_findings"])
+        text = "\n".join(display_finding(m, state["language"]) for _, m in state["last_findings"])
         root.clipboard_clear()
         root.clipboard_append(text)
-        messagebox.showinfo(APP_NAME, "Report copied to clipboard.")
+        messagebox.showinfo(APP_NAME, label("Report copied to clipboard.", "Rapor panoya kopyalandı."))
 
     def save_report():
         if not state["last_findings"]:
@@ -1106,13 +1321,13 @@ def build_gui(parent=None, on_result=None):
         else:
             with open(path, "w", encoding="utf-8") as f:
                 for _, m in state["last_findings"]:
-                    f.write(m + "\n")
-        messagebox.showinfo(APP_NAME, "Saved: " + path)
+                    f.write(display_finding(m, state["language"]) + "\n")
+        messagebox.showinfo(APP_NAME, label("Saved: ", "Kaydedildi: ") + path)
 
-    def toggle_theme():
-        state["dark"] = not state["dark"]
-        bg = "#1e1e1e" if state["dark"] else default_bg
-        fg = "#e0e0e0" if state["dark"] else default_fg
+    def set_theme(dark, palette=None):
+        state["dark"] = bool(dark)
+        bg = palette["bg"] if palette else "#1e1e1e" if dark else default_bg
+        fg = palette["text"] if palette else "#e0e0e0" if dark else default_fg
         root.configure(bg=bg)
         style.configure("Health.TRadiobutton", background=bg, foreground=fg)
         style.map("Health.TRadiobutton",
@@ -1152,21 +1367,52 @@ def build_gui(parent=None, on_result=None):
                 ("score_red", "#c62828"), ("score_gray", "#666666"),
                 ("title", "black"),
             ]
+        if palette:
+            entry.configure(bg=palette["surface"], fg=fg, insertbackground=fg)
+            box.configure(bg=palette["surface"], fg=fg, insertbackground=fg)
+            tag_colors = [(tag, palette[role]) for tag, role in (
+                ("ok", "good"), ("bad", "bad"), ("warn", "warn"), ("info", "muted"),
+                ("section", "text"), ("score_green", "good"), ("score_yellow", "warn"),
+                ("score_red", "bad"), ("score_gray", "muted"), ("title", "text"))]
         for tag, color in tag_colors:
             box.tag_config(tag, foreground=color)
+
+    def toggle_theme():
+        set_theme(not state["dark"])
+
+    def set_language(language):
+        state["language"] = language
+        label_url.config(text=label("Site URL:", "Site adresi:"))
+        mode_label.config(text=label("Mode:", "Mod:"))
+        for radio, en, tr in zip(mode_buttons, ("Auto", "General", "AdSense"), ("Otomatik", "Genel", "AdSense")):
+            radio.config(text=label(en, tr))
+        btn.config(text=label("Checking...", "Denetleniyor...") if state["busy"] else label("Check", "Denetle"))
+        copy_button.config(text=label("Copy report", "Raporu kopyala"))
+        save_button.config(text=label("Save report", "Raporu kaydet"))
+        if state["last_findings"] and not state["busy"]:
+            show(state["last_findings"])
 
     btn.config(command=start)
     entry.bind("<Return>", lambda e: start())
 
     bar = tk.Frame(root)
     bar.pack(fill="x", padx=10)
-    tk.Button(bar, text="Copy report", command=copy_report).pack(side="left")
-    tk.Button(bar, text="Save report", command=save_report).pack(side="left", padx=6)
-    tk.Button(bar, text="Toggle theme", command=toggle_theme).pack(side="left")
+    copy_button = (tk.Button if standalone else ttk.Button)(bar, text="Copy report", command=copy_report)
+    copy_button.pack(side="left")
+    save_button = (tk.Button if standalone else ttk.Button)(bar, text="Save report", command=save_report)
+    save_button.pack(side="left", padx=6)
+    if standalone:
+        tk.Button(bar, text="Toggle theme", command=toggle_theme).pack(side="left")
 
-    box = scrolledtext.ScrolledText(root, font=("Segoe UI", 10), wrap="word",
-                                    spacing1=1, spacing3=1)
-    box.pack(fill="both", expand=True, padx=10, pady=(6, 10))
+    progress = ttk.Progressbar(root, mode="determinate", value=0)
+    progress.pack(fill="x", padx=10, pady=(3, 0))
+    result_frame = ttk.Frame(root)
+    result_frame.pack(fill="both", expand=True, padx=10, pady=(6, 10))
+    box = tk.Text(result_frame, font=("Segoe UI", 10), wrap="word", spacing1=1, spacing3=1)
+    scroll = ttk.Scrollbar(result_frame, orient="vertical", command=box.yview)
+    box.configure(yscrollcommand=scroll.set)
+    scroll.pack(side="right", fill="y")
+    box.pack(side="left", fill="both", expand=True)
 
     box.tag_config("ok", foreground="#1a7f37")
     box.tag_config("bad", foreground="#c62828")
@@ -1188,6 +1434,9 @@ def build_gui(parent=None, on_result=None):
     root.after(100, poll_results)
     if standalone:
         root.mainloop()
+    set_url.is_busy = lambda: state["busy"]
+    set_url.set_theme = set_theme
+    set_url.set_language = set_language
     return set_url
 
 

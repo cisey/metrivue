@@ -2,6 +2,7 @@
 client_secret.json
 token.json
 ayarlar.json
+.ayarlar-*
 
 # Uretilen rapor ciktilari
 ciktilar/
@@ -25,3 +26,18 @@ Thumbs.db
 *.sqlite-shm
 *.sqlite3-wal
 *.sqlite3-shm
+
+# Private site mappings
+site_profiles.json
+.site_profiles-*
+
+# Local appearance and portable package output
+ui_settings.json
+.ui_settings-*
+dist/
+
+# Temporary OAuth import file
+.oauth-*
+
+# Local, bounded diagnostic logs
+diagnostics/

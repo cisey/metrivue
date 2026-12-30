@@ -1,0 +1,22 @@
+TEMSİLİ — Trafik kaybını incele
+Mülk: sc-domain:pilot.example
+Dönemler: 2026-11-01 / 2026-11-07 / 2026-11-08 / 2026-11-14
+Mülk ve tarih aralığı kullanıcı beyanıdır; URL kapsamı kontrol edildi. CSV sayfa raporlarında tarih, arama türü ve filtreler doğrulanamaz. İki dışa aktarım aynı mülk, arama türü ve filtrelerden olmalıdır. Eksik satırlar ve boş tıklamalar bilinmiyor; sıfır değildir.
+URL | Önceki tıklama | Sonraki tıklama | Fark
+https://pilot.example/rehber | 1200 | 700 | -500
+https://pilot.example/kelimeler | 100 | 0 | -100
+https://pilot.example/rehber?lang=en | 70 | 65 | -5
+https://pilot.example/testler | 150 | 180 | 30
+https://pilot.example/eski | 200 | Bilinmiyor | Bilinmiyor
+https://pilot.example/yeni | Bilinmiyor | 45 | Bilinmiyor
+En çok bilinen kayıp: https://pilot.example/rehber
+TEMSİLİ teknik yanıt — canlı tarama yapılmadı.
+Taranan URL: https://pilot.example/rehber
+Tarama zamanı (UTC): 2026-11-15T10:00:00+00:00
+HTTP son yanıt: 200
+Son URL: https://pilot.example/rehber
+Robots meta: robots: noindex
+X-Robots-Tag: noindex
+Canonical (ham): https://pilot.example/rehber
+Geçmiş kayıt yok, yalnız bugünkü durum.
+Tarama zamanı ile trafik düşüşünün çakışması kesin neden değildir.

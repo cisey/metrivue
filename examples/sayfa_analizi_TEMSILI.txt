@@ -1,0 +1,11 @@
+TEMSİLİ — Sayfa analizi (canlı Google veya teknik tarama yapılmadı)
+Örnek dönem: 2026-11-08 – 2026-11-14
+Tam URL eşleşmesi; farklı host, yol, sorgu ve mobil URL'ler ayrı kalır. Bilinmiyor ≠ 0. En fazla 5.000 satır/kaynak alınır; Google tüm satırları döndürmeyebilir. Kaynakların saat dilimi ve güncelliği farklı olabilir. AdSense URL'si canonical olarak dönebilir. Teknik tarama tarihi, metrik döneminden bağımsızdır.
+Tam URL | GSC tıklama | Gösterim | CTR | Ort. sıra | GA4 görüntüleme | AdSense tahmini gelir | HTTP | Tarama UTC
+https://pilot.example/rehber | 700 | 10000 | 7.00% | 5.4 | 1200 | 8.25 USD | 200 | 2026-11-15T10:00:00+00:00
+https://pilot.example/kelimeler | 0 | 100 | 0.00% | 20 | Bilinmiyor | 0.00 USD | Bilinmiyor | Geçmiş yok
+https://pilot.example/rehber?m=1 | Bilinmiyor | Bilinmiyor | Bilinmiyor | Bilinmiyor | 70 | Bilinmiyor | Bilinmiyor | Geçmiş yok
+GA4: TEMSİLİ
+GSC: TEMSİLİ
+AdSense: TEMSİLİ
+Teknik: TEMSİLİ yanıt; canlı tarama yok

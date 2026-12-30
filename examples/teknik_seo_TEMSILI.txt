@@ -1,0 +1,28 @@
+TEMSİLİ — ağ isteği yok
+Yalnız seçili host; dış bağlantılar ve JavaScript taranmaz. robots.txt tarayıcı kuralları standart kütüphane ile yaklaşık değerlendirilir; Google indeks kararı değildir. İstek sınırı, ağ hatası veya robots engeli kırık bağlantı anlamına gelmez.
+Temsili istek: 7
+https://pilot.example/
+HTTP: 200
+Zincir: https://pilot.example/ (200)
+1 | Meta description eksik
+1 | Canonical eksik
+3 | Kırık bağlantı (404): https://pilot.example/yok
+Bağlantı sayısı: 1; HTTP sonucu bilinmeyen: 0
+Bağlantı: https://pilot.example/yok | 404 | 404
+https://pilot.example/eski
+HTTP: 200
+Zincir: https://pilot.example/eski (301) → https://pilot.example/ara (302) → https://pilot.example/rehber (200)
+2 | 2 yönlendirme
+3 | Meta noindex sinyali
+2 | Title eksik
+1 | Meta description eksik
+1 | Canonical eksik
+Bağlantı sayısı: 0; HTTP sonucu bilinmeyen: 0
+https://pilot.example/rehber
+HTTP: 200
+Zincir: https://pilot.example/rehber (200)
+3 | Meta noindex sinyali
+2 | Title eksik
+1 | Meta description eksik
+1 | Canonical eksik
+Bağlantı sayısı: 0; HTTP sonucu bilinmeyen: 0
