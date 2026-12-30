@@ -22,6 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -42,6 +43,31 @@ jobs:
             python -B -X utf8 dpi_layout_check.py $scale
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+      - name: Measure Windows baseline and candidate on the same runner
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          $baseline = Join-Path $env:RUNNER_TEMP 'resize-baseline'
+          $before = Join-Path $env:RUNNER_TEMP 'resize-before-windows.json'
+          $after = Join-Path $env:RUNNER_TEMP 'resize-after-windows.json'
+          git worktree add --detach $baseline $env:BASE_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -X utf8 tools/resize_acceptance.py --source-root $baseline --output $before
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -X utf8 tools/resize_acceptance.py --output $after
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -X utf8 tools/resize_acceptance.py --compare $before $after
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: Windows-resize-performance
+          path: |
+            ${{ runner.temp }}/resize-before-windows.json
+            ${{ runner.temp }}/resize-after-windows.json
+          if-no-files-found: warn
 
   resize-linux:
     if: github.event_name == 'pull_request'

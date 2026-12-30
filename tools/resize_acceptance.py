@@ -99,8 +99,9 @@ def measure(source_root, destination):
         app.apply_appearance()
         app.update()
 
-        report = {"tk": app.tk.call("info", "patchlevel"), "scale": float(app.tk.call("tk", "scaling")),
-                  "requested_sizes": sizes}
+        report = {"platform": sys.platform, "tk": app.tk.call("info", "patchlevel"),
+                  "screen": [app.winfo_screenwidth(), app.winfo_screenheight()],
+                  "scale": float(app.tk.call("tk", "scaling")), "requested_sizes": sizes}
         report["overview_drag"] = record(drag)
         selected = overview.tree.selection()
         report["overview_duplicate"] = record(lambda: duplicate_events(
