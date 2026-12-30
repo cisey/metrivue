@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   windows-tests:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository || !startsWith(github.head_ref, 'codex/pilot-')
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository || !startsWith(github.head_ref, 'codex/pilot-') || contains(github.event.pull_request.title, '[portable-preview]')
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -107,3 +107,78 @@ jobs:
             ${{ runner.temp }}/resize-after.json
             ${{ runner.temp }}/overview-acceptance/
           if-no-files-found: warn
+
+  portable-preview:
+    # Draft QA package only, explicitly requested by the PR title marker.
+    # This job cannot create/update a release and has contents: read.
+    if: github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[portable-preview]')
+    needs: [windows-tests, resize-linux]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: 'x64'
+      - name: Install build dependencies
+        run: python -m pip install -r requirements.txt pyinstaller==6.11.1
+      - name: Two-size Windows pilot layout functional acceptance
+        shell: pwsh
+        run: |
+          python -c "from analytics_tool.app import App; from metrivue import check_pilot_layout; app=App(); check_pilot_layout(app); app.destroy()"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build standalone folder
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --clean Metrivue.spec
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item LICENSE, README.md -Destination dist/Metrivue/
+          Copy-Item docs/PILOT.md -Destination dist/Metrivue/
+          Copy-Item -Recurse examples -Destination dist/Metrivue/
+      - name: Check packaged executable (offline)
+        shell: pwsh
+        run: |
+          $app = (Resolve-Path dist/Metrivue/Metrivue.exe).Path
+          $cli = (Resolve-Path dist/Metrivue/Metrivue-CLI.exe).Path
+          # Validate the PE subsystem flags (2 = GUI, 3 = console).
+          @'
+          import struct
+          from pathlib import Path
+          for name, expected in (("Metrivue.exe", 2), ("Metrivue-CLI.exe", 3)):
+              raw = (Path("dist/Metrivue") / name).read_bytes()
+              pe = struct.unpack_from("<I", raw, 0x3c)[0]
+              assert raw[pe:pe+4] == b"PE\0\0"
+              subsystem = struct.unpack_from("<H", raw, pe + 24 + 68)[0]
+              assert subsystem == expected, (name, subsystem)
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location $env:RUNNER_TEMP
+          try {
+            $process = Start-Process -FilePath $app -ArgumentList '--portable-check' -Wait -PassThru
+            $log = Join-Path (Split-Path $app) 'diagnostics/metrivue.log'
+            if (Test-Path $log) { Get-Content $log }
+            if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+            if (!(Test-Path $log) -or !(Select-String -Path $log -SimpleMatch 'portable.check.ok' -Quiet)) {
+              throw 'Windowed smoke check did not record success'
+            }
+            $demo = & $cli --traffic-demo
+            if ($LASTEXITCODE -ne 0 -or !($demo -match '1200.*700.*-500')) {
+              throw 'CLI smoke check failed'
+            }
+          } finally { Pop-Location }
+          Get-ChildItem dist/Metrivue -File -Recurse | Where-Object { $_.Name -match '^(token|client_secret|ayarlar|ui_settings|site_profiles)\.json$|\.sqlite3?$' } | Remove-Item -Force
+          Get-ChildItem dist/Metrivue -Directory | Where-Object { $_.Name -in @('ciktilar', 'diagnostics') } | Remove-Item -Recurse -Force
+      - name: Record exact build commit
+        shell: pwsh
+        run: git rev-parse HEAD | Out-File -Encoding ascii dist/Metrivue/BUILD_COMMIT.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Metrivue-Windows-x64-DRAFT-${{ github.event.pull_request.head.sha }}
+          path: dist/Metrivue/
+          if-no-files-found: error
+          retention-days: 14
+
