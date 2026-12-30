@@ -8,6 +8,8 @@ Website health, SEO, traffic and publisher revenue in one local desktop applicat
 
 ## Türkçe
 
+**30 Aralık 2026 · Yeni hızlandırılmış Windows pilotu:** [İndir ve sürüm notları](https://github.com/cisey/metrivue/releases/tag/pilot-windows-efb3c5a). Pencere boyutu değişikliğinde gereksiz çizim ve yerleşim işlemleri azaltıldı. Aynı Windows CI makinesinde Genel Bakış 48,59→4,71 sn, Takip 19,74→2,92 sn, Trafik 15,16→3,08 sn (her senaryoda 17 boyut değişikliği; fiziksel cihaz ölçümü değil). İkinci ölçüm de iyileşmeyi doğruladı. 627/627 uygulama testi, SiteHealth 17/17, üç DPI seviyesi ve paketlenmiş çevrimdışı GUI/CLI testi başarılı. Mevcut kurulum ve verilerinizi silmeden ayrı klasörde deneyin.
+
 **29 Aralık 2026 · Dar pencere / yüksek DPI pilotu:** Küçük pencerelerde rapor tabloları ve kontroller artık ölçekle uyumlu kaydırılabilir alanda korunur; yeterli pencere boyutunda kaydırma çubukları gizlenir. Klavyeyle odaklanan kontroller görünür alana alınır. Haftalık performans ekranı da aynı davranışı kullanır. Google API, veri, rapor ve dışa aktarma değişmedi. Bu değişiklik geliştirme pilotuna aittir.
 
 **28 Aralık 2026 · Güncel geliştirme pilotu (PR #49–52):** İlk kullanım ve örnek akışı sadeleştirildi; kaynak kanıtına ve ilgili URL'ye geçiş, veri dönemlerinin ayrımı, teknik araçların kompakt düzeni ve TR/EN arayüzü iyileştirildi. AdSense for Content (AFC) ayrı kapsam olarak karşılaştırılabilir. Windows pilotu `afb66ae` üzerinde 623 test başarılı, 1 ortam atlaması; SiteHealth 17/17. Ayrı yerel Windows paketi hazırlanıp bağlı gerçek hesapta AFC'nin iki dönem kapsamı doğrulandı. Bu bir genel kullanıcı kabulü veya kamuya açık yeni sürüm değildir.
@@ -39,7 +41,7 @@ Geliştirme pilotu `a582220` (PR #25) üzerinden alınmış gerçek Metrivue mas
 
 ### İndir ve başlat
 
-**[Yayımlanmış Windows x64 pilot ZIP — Python gerekmez](https://github.com/cisey/metrivue/releases)**
+**[Güncel Windows x64 pilot ZIP — efb3c5a, Python gerekmez](https://github.com/cisey/metrivue/releases/tag/pilot-windows-efb3c5a)**
 
 Yayımlanmış pilot ön sürümünün Assets bölümünden `Metrivue-Windows-x64.zip` dosyasını indirin. ZIP'in tamamını ayrı bir klasöre çıkarıp `Metrivue.exe` dosyasına çift tıklayın.
 GitHub hesabı veya Python kurulumu gerekmez. `_internal` klasörü EXE'nin yanında kalmalıdır.
@@ -121,7 +123,7 @@ sistemine bağlıdır.
 
 ### Windows pilot paketi
 
-**Python kurulu değilse:** [Windows x64 pilot ön sürümü](https://github.com/cisey/metrivue/releases)
+**Python kurulu değilse:** [Güncel Windows x64 pilot ön sürümü](https://github.com/cisey/metrivue/releases/tag/pilot-windows-efb3c5a)
 sayfasından `Metrivue-Windows-x64.zip` dosyasını indirin; güncel pilot dalındaki her özellik bu eski yayımlanmış pakette olmayabilir. ZIP'in tamamını yazılabilir,
 özel bir klasöre çıkarın; `Metrivue.exe` dosyasına çift tıklayın.
 `_internal` klasörünü silmeyin. Python ve pip kurulumu gerekmez;
@@ -573,6 +575,8 @@ HTTP 400 `INVALID_ARGUMENT` verdi. Daha sonra site filtresiyle HTTP 200/boş PAG
 
 ## English
 
+**30 December 2026 · Faster Windows pilot:** [Download and release notes](https://github.com/cisey/metrivue/releases/tag/pilot-windows-efb3c5a). Same-host Windows CI resize test: Overview 48.59→4.71 s, Tracking 19.74→2.92 s, Traffic 15.16→3.08 s for 17 geometry changes per scenario. 627 application tests, 17 SiteHealth tests, three DPI settings and packaged offline GUI/CLI smoke checks passed. A repeat measurement confirmed the improvement; physical-device acceptance is still pending.
+
 **29 December 2026 · Compact window / high-DPI pilot:** Report tables and controls remain accessible in a scale-aware scrollable viewport on small windows; scrollbars disappear when there is sufficient space. Keyboard focus reveals controls. Weekly performance uses the same behavior. Google APIs, report definitions, data and exports are unchanged. This is a development-pilot change.
 
 **28 December 2026 · Current development pilot (PRs #49–52):** Simplified first-run/demo flow, evidence and exact-URL navigation, displayed vs requested report periods, compact audit tools and TR/EN localization. AdSense for Content (AFC) can be compared as a separate scope. At `afb66ae`, 623 tests passed, one environment-specific test skipped; SiteHealth 17/17. A separate local Windows build was prepared and AFC scope for two periods verified in one connected account. This is not broad user acceptance or a new public release.
@@ -602,7 +606,7 @@ These are actual Metrivue desktop screenshots from development pilot `a582220` (
 
 ### Download and start
 
-- **[Windows x64 pilot releases](https://github.com/cisey/metrivue/releases):** download the published prerelease's `Metrivue-Windows-x64.zip` asset, extract the entire ZIP into a private writable folder and open `Metrivue.exe`. Keep `_internal` beside it. No Python, pip or GitHub sign-in required. The unsigned pilot is not a final production release and may not contain current branch features.
+- **[Latest tested Windows x64 pilot (efb3c5a)](https://github.com/cisey/metrivue/releases/tag/pilot-windows-efb3c5a):** download the published prerelease's `Metrivue-Windows-x64.zip` asset, extract the entire ZIP into a private writable folder and open `Metrivue.exe`. Keep `_internal` beside it. No Python, pip or GitHub sign-in required. The unsigned pilot is not a final production release and may not contain current branch features.
 - **Source:** Python 3.9+ with Tkinter. Run `baslat.bat`, `metrivue.pyw` or `python metrivue.py`. Single-page checks need no extra package, paid API or Google account.
 - `Metrivue-CLI.exe` is the separate console launcher, e.g. `Metrivue-CLI.exe --traffic-demo`. The GUI runs without a console. Local rotating diagnostics: `diagnostics/metrivue.log` (256 KiB, two old copies); no raw API response or OAuth link is logged. Logs are not distributed.
 - Run `python tools/build_pilot.py` for a source-only `dist/Metrivue-pilot.zip` with an explicit source allowlist and SHA256 manifest. Not an executable or installer. [Pilot acceptance and upgrade guide](docs/PILOT.md).
