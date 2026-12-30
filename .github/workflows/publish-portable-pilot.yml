@@ -18,15 +18,20 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      ARTIFACT_ID: '17477744157'
-      BUILD_SHA: fdfeab136b585110a92c38f6d85e009963fac023
-      ZIP_SHA256: ad8e04c232116a5077269b76af429ac347ebaca5c62f312853d796ac9194d536
-      TAG: pilot-windows-fdfeab1
+      RUN_ID: '52719691695'
+      ARTIFACT_ID: '18227558085'
+      BUILD_SHA: efb3c5a515643c4a8dc23b58dc66d0dfcd7a923b
+      ZIP_SHA256: 8a3089c64a1d5450e6e20a53c8d69b9a9b853ad10c0e62212b4147b44fcd48f6
+      TAG: pilot-windows-efb3c5a
     steps:
       - name: Download and verify the existing tested archive
         shell: bash
         run: |
           set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .conclusion)" = success
+          test "$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .head_sha)" = "$BUILD_SHA"
+          test "$(gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID" --jq .workflow_run.id)" = "$RUN_ID"
+          test "$(gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID" --jq .digest)" = "sha256:$ZIP_SHA256"
           curl --fail --silent --show-error --location \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
@@ -34,19 +39,22 @@ jobs:
             --output Metrivue-Windows-x64.zip
           printf '%s  %s\n' "$ZIP_SHA256" Metrivue-Windows-x64.zip | sha256sum --check
           python - <<'PY'
-          import zipfile
+          import os, zipfile
           from pathlib import PurePosixPath
           with zipfile.ZipFile('Metrivue-Windows-x64.zip') as z:
               names = z.namelist()
-              assert 'Metrivue.exe' in names
+              assert z.testzip() is None
+              assert 'Metrivue.exe' in names and 'Metrivue-CLI.exe' in names
+              assert z.read('BUILD_COMMIT.txt').decode('ascii').strip() == os.environ['BUILD_SHA']
               assert any(n.startswith('_internal/') for n in names)
               private = {'token.json', 'client_secret.json', 'ayarlar.json',
                          'ui_settings.json', 'site_profiles.json'}
               for name in names:
                   p = PurePosixPath(name)
-                  assert p.name not in private
-                  assert p.suffix not in {'.sqlite', '.sqlite3', '.db'}
-                  assert 'ciktilar' not in p.parts
+                  assert not p.is_absolute() and '..' not in p.parts
+                  assert p.name.lower() not in private
+                  assert p.suffix.lower() not in {'.sqlite', '.sqlite3', '.db'}
+                  assert not {'ciktilar', 'diagnostics'}.intersection(part.lower() for part in p.parts)
           PY
           printf '%s  %s\n' "$ZIP_SHA256" Metrivue-Windows-x64.zip > SHA256SUMS.txt
       - name: Publish as a prerelease from the tested commit
@@ -55,6 +63,6 @@ jobs:
           set -euo pipefail
           gh release create "$TAG" Metrivue-Windows-x64.zip SHA256SUMS.txt \
             --target "$BUILD_SHA" --prerelease --latest=false \
-            --title "Metrivue Windows x64 — Pilot" \
-            --notes "Python gerektirmeyen taşınabilir Windows x64 pilot ön sürümü. ZIP'in tamamını yazılabilir bir klasöre çıkarın, Metrivue.exe dosyasını açın. _internal klasörünü silmeyin. Google bağlantısı için kendi client_secret.json dosyanız gerekir. Windows derleme ortamında çevrimdışı başlangıç kontrolü başarılı; gerçek kullanıcı ve Google hesabı kabulü bekliyor. Bu paket ana dala birleştirilmedi."
+            --title "Metrivue Windows x64 — Hızlandırılmış Pilot (efb3c5a)" \
+            --notes "Pencere boyutlandırma performansı; mevcut görünüm, raporlar ve kaydırma korunur. Windows CI üzerinde 17 aynı geometri değişimi: Genel Bakış 48,59 sn → 4,71 sn; Takip 19,74 → 2,92 sn; Trafik 15,16 → 3,08 sn. İkinci ölçüm de iyileşmeyi doğruladı. 627/627 uygulama testi, SiteHealth 17/17, 100/125/150% DPI, 840×650 görsel sınır kontrolü, paketlenmiş GUI ve CLI çevrimdışı smoke testleri geçti. Fiziksel kullanıcı bilgisayarında hız kabulü bekliyor. ZIP tamamını yeni, yazılabilir bir klasöre çıkarıp Metrivue.exe dosyasını çalıştırın; _internal klasörünü koruyun. Eski kurulumunuzu, Google bağlantı ayarlarınızı ve yerel verilerinizi silmeyin; özel bilgiler bu pakette bulunmaz. Kaynak: efb3c5a, pilot-onceligi dalına birleştirildi, main değişmedi. SHA256SUMS.txt ile arşivi doğrulayabilirsiniz."
           gh release view "$TAG" --json url,isPrerelease,assets
