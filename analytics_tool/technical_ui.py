@@ -521,7 +521,11 @@ class TechnicalTab(ttk.Frame):
         top.columnconfigure(0, weight=1)
         self.tree.bind("<<TreeviewSelect>>", self.show_detail)
         self.detail = tk.Text(bottom, height=3, wrap="word", state="disabled", takefocus=True)
-        self.bind("<Configure>", lambda e: self.detail.configure(height=2 if e.height < 350 else 3), add="+")
+        def resize_detail(event):
+            height = 2 if event.height < 350 else 3
+            if int(self.detail.cget("height")) != height:
+                self.detail.configure(height=height)
+        self.bind("<Configure>", resize_detail, add="+")
         scroll = ttk.Scrollbar(bottom, command=self.detail.yview)
         self.detail.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")

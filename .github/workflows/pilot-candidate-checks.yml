@@ -42,3 +42,42 @@ jobs:
             python -B -X utf8 dpi_layout_check.py $scale
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+
+  resize-linux:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Tk visual test dependencies
+        run: |
+          if ! command -v xvfb-run >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y xvfb xauth
+          fi
+          python -m pip install pillow==11.3.0
+      - name: Measure baseline and candidate on the same virtual display host
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/resize-baseline" "$BASE_SHA"
+          xvfb-run -a -s "-screen 0 1600x900x24" python -u tools/resize_acceptance.py --source-root "$RUNNER_TEMP/resize-baseline" --output "$RUNNER_TEMP/resize-before.json"
+          xvfb-run -a -s "-screen 0 1600x900x24" python -u tools/resize_acceptance.py --output "$RUNNER_TEMP/resize-after.json"
+          python tools/resize_acceptance.py --compare "$RUNNER_TEMP/resize-before.json" "$RUNNER_TEMP/resize-after.json"
+      - name: Existing visual acceptance at both client sizes
+        run: xvfb-run -a -s "-screen 0 1600x900x24" python -u tools/overview_visual_acceptance.py "$RUNNER_TEMP/overview-acceptance"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Resize-performance-and-visual-evidence
+          path: |
+            ${{ runner.temp }}/resize-before.json
+            ${{ runner.temp }}/resize-after.json
+            ${{ runner.temp }}/overview-acceptance/
+          if-no-files-found: warn

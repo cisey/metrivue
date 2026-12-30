@@ -846,15 +846,33 @@ def rounded_rows(size=18, radius=6):
     return spans
 
 
-def _rounded_image(root, fill, border):
-    size, radius = 24, 9
-    image = tk.PhotoImage(master=root, width=size, height=size)
+SURFACE_LAYOUT_SIZE = 24
+SURFACE_BORDER = 10
+CONTROL_TILE = (96, 40)
+CARD_TILE = (128, 64)
+
+
+def _rounded_image(root, fill, border, tile=CONTROL_TILE):
+    """Same nine-slice pixels, with a larger repeatable fill/edge tile.
+
+    Tk tiles rather than scales the centre and edges. A 24px source with
+    a 10px border leaves only a 4px repeat in each axis: large surfaces
+    require thousands of image blits during interactive resizing.
+    Keep the original 24px corner pixels and enlarge only the flat spans.
+    """
+    size, radius = SURFACE_LAYOUT_SIZE, 9
+    width, height = tile
+    assert width >= size and height >= size
+    image = tk.PhotoImage(master=root, width=width, height=height)
     spans = rounded_rows(size=size, radius=radius)
-    for y, (left, right) in enumerate(spans):
-        image.put(border, to=(left, y, right, y + 1))
-        if 0 < y < size - 1:
-            inside_left = max(left + 1, spans[y-1][0], spans[y+1][0])
-            inside_right = min(right - 1, spans[y-1][1], spans[y+1][1])
+    for y in range(height):
+        original_y = (y if y < SURFACE_BORDER else
+                      size - (height-y) if y >= height-SURFACE_BORDER else SURFACE_BORDER)
+        left, right = spans[original_y]
+        image.put(border, to=(left, y, right + width-size, y + 1))
+        if 0 < original_y < size - 1:
+            inside_left = max(left + 1, spans[original_y-1][0], spans[original_y+1][0])
+            inside_right = min(right - 1, spans[original_y-1][1], spans[original_y+1][1]) + width-size
             if inside_right > inside_left:
                 image.put(fill, to=(inside_left, y, inside_right, y + 1))
     return image
@@ -873,14 +891,17 @@ def _modern_theme(root, style, theme, p):
         style.theme_create(name, parent="clam")
         style.theme_use(name)
         keep = images[name] = []
-        def surface(element, default, states):
+        def surface(element, default, states, tile=CONTROL_TILE):
             def img(colors):
-                value = _rounded_image(owner, *colors)
+                value = _rounded_image(owner, *colors, tile=tile)
                 keep.append(value)
                 return value
             style.element_create(element, "image", img(default),
                                  *((state, img(colors)) for state, colors in states),
-                                 border=10, padding=3, sticky="nsew")
+                                 # The actual source image is larger but its
+                                 # requested element geometry is unchanged.
+                                 width=SURFACE_LAYOUT_SIZE, height=SURFACE_LAYOUT_SIZE,
+                                 border=SURFACE_BORDER, padding=3, sticky="nsew")
         def button_layout(element):
             return [(element, {"sticky": "nsew", "children": [
                 ("Button.padding", {"sticky": "nsew", "children": [
@@ -893,7 +914,7 @@ def _modern_theme(root, style, theme, p):
             ("focus", (p["primary"], p["accent"])), ("active", (p["primary_hover"], p["primary_hover"]))])
         surface("MV.Tab", (p["bg"], p["bg"]), [
             ("selected", (p["selected"], p["selected"])), ("active", (p["surface"], p["border"]))])
-        surface("MV.Card", (p["surface"], p["border"]), [])
+        surface("MV.Card", (p["surface"], p["border"]), [], tile=CARD_TILE)
         surface("MV.Field", (p["surface"], p["input_border"]), [
             ("disabled", (p["bg"], p["border"])),
             ("focus", (p["surface"], p["accent"]))])

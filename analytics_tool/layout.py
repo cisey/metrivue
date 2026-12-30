@@ -25,15 +25,17 @@ def bind_localized_status(label, source):
     return label
 
 
-def wrapped_label(parent, **kwargs):
+def wrapped_label(parent, *, wrap_width=None, **kwargs):
     """Wrap at the actual available width, not a desktop-sized constant."""
     source = kwargs.get("textvariable")
     label = ttk.Label(parent, wraplength=700, **kwargs)
     if isinstance(source, tk.StringVar):
         bind_localized_status(label, source)
     def resize(event):
-        if event.widget is parent:
-            label.configure(wraplength=max(120, event.width - 30))
+        if event.widget is parent and label.winfo_exists():
+            width = wrap_width(event.width) if wrap_width is not None else max(120, event.width - 30)
+            if int(label.cget("wraplength")) != width:
+                label.configure(wraplength=width)
     parent.bind("<Configure>", resize, add="+")
     return label
 
@@ -68,13 +70,36 @@ class ScrollForm(ttk.Frame):
         self.content = ttk.Frame(canvas)
         item = canvas.create_window(0, 0, anchor="nw", window=self.content)
 
+        # Canvas changes also trigger content Configure notifications. Keep
+        # only one queued calculation and avoid writing the same geometry.
+        self._resize_job = None
+        self._content_width = None
+        self._scrollregion = None
+
+        def layout():
+            self._resize_job = None
+            width = canvas.winfo_width()
+            if width != self._content_width:
+                self._content_width = width
+                canvas.itemconfigure(item, width=width)
+            region = canvas.bbox(item)
+            if region != self._scrollregion:
+                self._scrollregion = region
+                canvas.configure(scrollregion=region)
+
         def resize(_):
-            canvas.itemconfigure(item, width=canvas.winfo_width())
-            canvas.configure(scrollregion=canvas.bbox(item))
+            if self._resize_job is None:
+                self._resize_job = self.after_idle(layout)
+
+        def cancel(event):
+            if event.widget is self and self._resize_job is not None:
+                self.after_cancel(self._resize_job)
+                self._resize_job = None
 
         self.content.bind("<Configure>", resize)
         self.content.bind("<Map>", resize)
         canvas.bind("<Configure>", resize)
+        self.bind("<Destroy>", cancel, add="+")
         self.canvas = canvas
 
     def reveal(self, event):
@@ -133,14 +158,30 @@ class AdaptiveViewport(ttk.Frame):
         self.columnconfigure(0, weight=1)
         self.content = ttk.Frame(canvas)
         self.item = canvas.create_window(0, 0, anchor="nw", window=self.content)
+        self._resize_job = None
+        self._layout_size = None
+        self._scrollbars = (False, False)
         self.bind("<Configure>", self.resize, add="+")
         self.content.bind("<Map>", self.resize, add="+")
+        self.bind("<Destroy>", self._cancel_resize, add="+")
         parent.bind("<FocusIn>", self._focus, add="+")
         parent.bind("<MouseWheel>", self._wheel, add="+")
         parent.bind("<Button-4>", self._wheel, add="+")
         parent.bind("<Button-5>", self._wheel, add="+")
 
     def resize(self, event=None):
+        # Tk can deliver several Configure events in one geometry pass.
+        # Coalesce them at idle, then read current (not stale event) size.
+        if self._resize_job is None:
+            self._resize_job = self.after_idle(self._apply_resize)
+
+    def _cancel_resize(self, event):
+        if event.widget is self and self._resize_job is not None:
+            self.after_cancel(self._resize_job)
+            self._resize_job = None
+
+    def _apply_resize(self):
+        self._resize_job = None
         w, h = self.winfo_width(), self.winfo_height()
         if w < 2 or h < 2:
             return
@@ -150,21 +191,29 @@ class AdaptiveViewport(ttk.Frame):
         # Either scrollbar can consume the last few available pixels.
         need_x = need_x or (need_y and w-self.vertical.winfo_reqwidth() < mw)
         need_y = need_y or (need_x and h-self.horizontal.winfo_reqheight() < mh)
-        if need_y:
-            self.vertical.grid(row=0, column=1, sticky="ns")
-        else:
-            self.vertical.grid_remove()
-        if need_x:
-            self.horizontal.grid(row=1, column=0, sticky="ew")
-        else:
-            self.horizontal.grid_remove()
+        old_x, old_y = self._scrollbars
+        if need_y != old_y:
+            if need_y:
+                self.vertical.grid(row=0, column=1, sticky="ns")
+            else:
+                self.vertical.grid_remove()
+        if need_x != old_x:
+            if need_x:
+                self.horizontal.grid(row=1, column=0, sticky="ew")
+            else:
+                self.horizontal.grid_remove()
+        self._scrollbars = need_x, need_y
         width = max(mw, w-(self.vertical.winfo_reqwidth() if need_y else 0))
         height = max(mh, h-(self.horizontal.winfo_reqheight() if need_x else 0))
-        self.canvas.itemconfigure(self.item, width=width, height=height)
-        self.canvas.configure(scrollregion=(0, 0, width, height))
-        if not need_x:
+        size = width, height
+        if size != self._layout_size:
+            self._layout_size = size
+            self.canvas.itemconfigure(self.item, width=width, height=height)
+            self.canvas.configure(scrollregion=(0, 0, width, height))
+        # Returning to a fitting layout must not leave old scroll offsets.
+        if not need_x and (old_x or self.canvas.xview()[0] != 0):
             self.canvas.xview_moveto(0)
-        if not need_y:
+        if not need_y and (old_y or self.canvas.yview()[0] != 0):
             self.canvas.yview_moveto(0)
 
     def _contains(self, widget):

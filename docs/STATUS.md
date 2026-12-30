@@ -1,5 +1,13 @@
 # Durum / Status
 
+## 2026-12-30 — Pencere boyutlandırma performansı · pilot adayı
+
+Taban: `bb4e755a51ed7d3379f3d1dc66916cf63ba431e5`. [Başarısız önceki CI](https://github.com/cisey/metrivue/actions/runs/52575272115) 840×650'de sağ kenar taşmasını raporladı. DPI ölçekli viewport'ta gerçekten gerektiğinde yatay kaydırma vardır; kabul testi, kaydırma yoksa eski sınırı aynen korur, kaydırma varsa her etkileşimli kontrolün tamamının erişilebilir olduğunu sınar.
+
+Önemli performans nedeni: Tk'nin [image element uygulaması](https://github.com/tcltk/tk/blob/core-8-6-branch/generic/ttk/ttkImage.c) orta/kenar parçalarını tekrarlar. Önceki 24×24 resimde 10px kenar 4×4 merkez bırakıyordu. Yeni 96×40 kontrol ve 128×64 kart resimleri aynı köşe, kenar, renk ve 24×24 istek boyutunu korur. 900×450 örnek kartın teorik merkez tekrar sayısı 23.760'tan 90'a iner; bu hesap ölçülmüş UI hızı değildir. Aynı geometri için gereksiz yerleşim, sütun ölçümü ve grafik çizimi engellenir; ölçü değişirse normal güncelleme sürer.
+
+Bulut çevrimdışı test: 627 test çalıştırıldı (562 başarılı, X ekranı olmayan ortamda 65 atlandı), SiteHealth 17/17; eski/yeni tüm tile pikselleri (köşe, şeffaflık, kenar, merkez) eşleşti. Linux gerçek Tk ekranı, eski-yeni resize geri çağırım sayıları ve olay döngüsü zamanları ile mevcut Windows/DPI kabul testleri CI bekliyor. Fiziksel Windows sürükleme hızı veya yeni yayımlanmış EXE henüz doğrulanmadı; main ve yayın değişmedi. Google veri/rapor davranışı değişmedi.
+
 ## 2026-12-29 — Dar pencere / DPI pilot adayı
 
 760×450 istemci alanında 100/125/150% Tk ölçeklerinde bazı veri tabloları okunamaz hale geliyordu. Var olan ekranlar ölçeğe göre yeterli yer sağlanan ve küçük pencerede yatay/dikey kaydırma açan ortak viewport içinde korunuyor. Normal boyutta kaydırma gerekmiyorsa gizlenir; klavyeyle odaklanan kontroller görünür alana gelir. Google bağlantısı, rapor içeriği, veri ve dışa aktarma değişmedi. Ölçek testi Windows Tk üzerinde sentetik veriyle yapılır; işletim sistemi DPI ayarı değiştirilmez.
