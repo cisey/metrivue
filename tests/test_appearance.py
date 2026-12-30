@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 from analytics_tool.appearance import PALETTES, preferences, read_preferences, write_preferences, translate, window_geometry, rounded_rows
@@ -43,6 +44,49 @@ class AppearanceTests(unittest.TestCase):
         self.assertGreater(soft[0][0], spans[0][0])
         self.assertEqual(soft[12], (0, 24))
         self.assertTrue(all(0 <= a < b <= 24 for a,b in soft))
+
+    def test_larger_tiles_keep_every_corner_and_flat_edge_pixel(self):
+        from analytics_tool.appearance import (_rounded_image, CONTROL_TILE, CARD_TILE,
+                                               SURFACE_LAYOUT_SIZE, SURFACE_BORDER)
+        # A pure pixel model of the old 24×24 generator, independent of Tk.
+        size, radius = 24, 9
+        spans = rounded_rows(size, radius)
+        old = [[None] * size for _ in range(size)]
+        for y, (left, right) in enumerate(spans):
+            old[y][left:right] = ["border"] * (right-left)
+            if 0 < y < size-1:
+                a = max(left+1, spans[y-1][0], spans[y+1][0])
+                b = min(right-1, spans[y-1][1], spans[y+1][1])
+                old[y][a:b] = ["fill"] * (b-a)
+
+        class PhotoModel:
+            def __init__(self, master, width, height):
+                self.pixels = [[None] * width for _ in range(height)]
+
+            def put(self, color, to):
+                x1, y1, x2, y2 = to
+                for y in range(y1, y2):
+                    self.pixels[y][x1:x2] = [color] * (x2-x1)
+
+        self.assertEqual((SURFACE_LAYOUT_SIZE, SURFACE_BORDER), (24, 10))
+        for width, height in ((24, 24), CONTROL_TILE, CARD_TILE):
+            with self.subTest(size=(width, height)), patch("analytics_tool.appearance.tk.PhotoImage", PhotoModel):
+                image = _rounded_image(None, "fill", "border", tile=(width, height))
+                def old_coord(pos, length):
+                    if pos < SURFACE_BORDER:
+                        return pos
+                    if pos >= length-SURFACE_BORDER:
+                        return size-(length-pos)
+                    return SURFACE_BORDER+(pos-SURFACE_BORDER) % (size-2*SURFACE_BORDER)
+                expected = [[old[old_coord(y, height)][old_coord(x, width)]
+                             for x in range(width)] for y in range(height)]
+                self.assertEqual(image.pixels, expected)
+        # A Tk card of 900×450 previously tiles the 4×4 centre
+        # 220×108 times. The 108×44 centre of the larger tile uses 9×10.
+        from math import ceil
+        old_tiles = ceil(880 / 4) * ceil(430 / 4)
+        new_tiles = ceil(880 / (CARD_TILE[0]-20)) * ceil(430 / (CARD_TILE[1]-20))
+        self.assertLess(new_tiles, old_tiles/100)
 
     def test_palette_contrast(self):
         def luminance(color):

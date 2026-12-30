@@ -109,10 +109,29 @@ def check_pilot_layout(app, capture=None):
         assert detail.dlineinfo("1.0") and detail.dlineinfo("2.0"), str(detail)
 
     def bounds():
+        viewport = app.viewport
+        canvas = viewport.canvas
+        # In a fitting layout every control must stay within the original
+        # client bounds. A DPI-scaled overflow is acceptable *only* if the
+        # horizontal scrollbar exists and scrolling reveals the entire
+        # control, not merely that its Tk widget is mapped.
+        start_x, start_y = canvas.xview()[0], canvas.yview()[0]
         for widget in walk(app):
             if widget.winfo_ismapped() and isinstance(widget, (ttk.Button, ttk.Checkbutton, ttk.Radiobutton, ttk.Entry)):
                 right = widget.winfo_rootx() - app.winfo_rootx() + widget.winfo_width()
-                assert right <= app.winfo_width(), (str(widget), right, app.winfo_width())
+                if not viewport.horizontal.winfo_ismapped():
+                    assert right <= app.winfo_width(), (str(widget), right, app.winfo_width())
+                else:
+                    assert viewport._contains(widget), str(widget)
+                    assert canvas.xview()[1] - canvas.xview()[0] < 1, "horizontal scrollbar has no range"
+                    viewport.reveal(widget)
+                    app.update_idletasks()
+                    left = widget.winfo_rootx() - canvas.winfo_rootx()
+                    assert left >= -1 and left + widget.winfo_width() <= canvas.winfo_width() + 1, (
+                        "unreachable horizontal control", str(widget), left, widget.winfo_width(), canvas.winfo_width())
+        canvas.xview_moveto(start_x)
+        canvas.yview_moveto(start_y)
+        app.update_idletasks()
 
     check_overview_layout(app, capture)
     for width, height in ((1334, 678), (840, 650)):

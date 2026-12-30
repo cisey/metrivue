@@ -121,7 +121,10 @@ class TrackingTab(ttk.Frame):
         graph_body.pack(fill="both", expand=True)
         self.chart = tk.Canvas(graph_body, background="#fff", width=300, height=110, highlightthickness=0)
         self.chart.pack(side="left", fill="both", expand=True, padx=(0, 6))
-        self.chart.bind("<Configure>", lambda _: self.draw())
+        self._chart_size = None
+        self._chart_resize_job = None
+        self.chart.bind("<Configure>", self.request_chart_resize)
+        self.bind("<Destroy>", self._cancel_chart_resize, add="+")
         self.point_table = self.table(graph_body, ("Dönem başlangıcı / tarama UTC", "Dönem bitişi", "Değer", "Kayıt UTC"), (260, 160, 120, 230), side="left")
         self.change_table = self.table(log, ("URL", "Son tarama UTC", "Durum", "Bulgu"), (380, 200, 150, 500))
         self._mv_relocalize = self.relocalize
@@ -525,8 +528,24 @@ class TrackingTab(ttk.Frame):
             self.comparison.destroy()
         self.comparison = diagnosis_ui.show(self, url, rows, sample, REPORTS)
 
+    def request_chart_resize(self, event):
+        if self._chart_resize_job is None:
+            self._chart_resize_job = self.after_idle(self._draw_resized_chart)
+
+    def _cancel_chart_resize(self, event):
+        if event.widget is self and self._chart_resize_job is not None:
+            self.after_cancel(self._chart_resize_job)
+            self._chart_resize_job = None
+
+    def _draw_resized_chart(self):
+        self._chart_resize_job = None
+        size = self.chart.winfo_width(), self.chart.winfo_height()
+        if self.chart.winfo_ismapped() and size != self._chart_size:
+            self.draw()
+
     def draw(self):
         c = self.chart
+        self._chart_size = c.winfo_width(), c.winfo_height()
         c.delete("all")
         p = self.app.palette
         c.configure(background=p["surface"])

@@ -90,13 +90,20 @@ class OverviewTab(ttk.Frame):
         self.status_row = ttk.Frame(self)
         self.status_row.pack(fill="x", pady=4)
         self.status_row.columnconfigure(0, weight=1)
-        self.status_label = wrapped_label(self.status_row, textvariable=self.status)
+        self.status_label = wrapped_label(self.status_row, textvariable=self.status,
+                                          wrap_width=lambda width: max(150, width - self.next_button.winfo_reqwidth() - 20))
         self.next_button = ttk.Button(self.status_row, command=self.show_next)
         self.next_button.grid(row=0, column=1, padx=3)
         self.status_label.grid(row=0, column=0, sticky="ew")
-        self.status_row.bind("<Configure>", lambda e: self.status_label.configure(
-            wraplength=max(150, e.width - self.next_button.winfo_reqwidth() - 20)), add="+")
+        self._layout_short = None
+        self._heading_width_key = None
+        self._heading_font = tkfont.Font(root=self, family="Segoe UI", size=10, weight="bold")
+        self._chart_fonts = (tkfont.Font(root=self, family="Segoe UI", size=9),
+                             tkfont.Font(root=self, family="Segoe UI", size=9, weight="bold"))
+        self._chart_resize_job = None
+        self._chart_sizes = {}
         self.bind("<Configure>", self.resize_overview)
+        self.bind("<Destroy>", self._cancel_chart_resize, add="+")
         self.notebook = notebook = ttk.Notebook(self)
         notebook.pack(fill="both", expand=True)
         actions = ttk.Frame(notebook)
@@ -145,7 +152,7 @@ class OverviewTab(ttk.Frame):
         self.compact_charts = None
         for i in range(2):
             canvas = tk.Canvas(self.comparison_strip, height=158, width=280, highlightthickness=0)
-            canvas.bind("<Configure>", lambda _: self.draw_comparisons())
+            canvas.bind("<Configure>", self.request_chart_resize)
             self.comparison_charts.append(canvas)
         self.action_body.bind("<Configure>", self.resize_charts)
 
@@ -238,6 +245,7 @@ class OverviewTab(ttk.Frame):
         # Index is canonical; translated display text never controls filtering.
         index = self.filter_box.current()
         self._language = language
+        self.resize_heading_widths(self.winfo_width())
         self.next_button.configure(text="Next SEO check" if language == "en" else "İlk SEO kontrolü")
         if self.app.active_profile() or self.data:
             if not self.next_button.winfo_manager():
@@ -384,30 +392,63 @@ class OverviewTab(ttk.Frame):
         if event.widget is not self:
             return
         short = event.height < 430
-        self.detail.configure(height=2 if short else 4)
-        self.start.configure(padding=(6, 0) if short else (20, 15))
-        self.status_row.pack_configure(pady=0 if short else 4)
-        self.summary_bar.configure(padding=(6, 0) if short else (8, 3))
-        self.guide.configure(wraplength=max(240, event.width - 32))
-        self.filters.grid_configure(pady=0 if short else 4)
-        self.summary_label.configure(style="Card.TLabel" if short else "CardSummary.TLabel")
-        for button in (self.source_button, self.related_button):
-            button.pack_configure(side="left" if short else "top", pady=0 if short or button is self.source_button else (4, 0))
-        for child in self.start.pack_slaves():
-            if short:
-                if not hasattr(child, "_large_pady"):
-                    child._large_pady = child.pack_info()["pady"]
-                child.pack_configure(pady=1)
-            elif hasattr(child, "_large_pady"):
-                child.pack_configure(pady=child._large_pady)
+        if short != self._layout_short:
+            self._layout_short = short
+            self.detail.configure(height=2 if short else 4)
+            self.start.configure(padding=(6, 0) if short else (20, 15))
+            self.status_row.pack_configure(pady=0 if short else 4)
+            self.summary_bar.configure(padding=(6, 0) if short else (8, 3))
+            self.filters.grid_configure(pady=0 if short else 4)
+            self.summary_label.configure(style="Card.TLabel" if short else "CardSummary.TLabel")
+            for button in (self.source_button, self.related_button):
+                button.pack_configure(side="left" if short else "top", pady=0 if short or button is self.source_button else (4, 0))
+            for child in self.start.pack_slaves():
+                if short:
+                    if not hasattr(child, "_large_pady"):
+                        child._large_pady = child.pack_info()["pady"]
+                    child.pack_configure(pady=1)
+                elif hasattr(child, "_large_pady"):
+                    child.pack_configure(pady=child._large_pady)
 
-        self.summary_label.configure(wraplength=max(240, event.width - 310))
-        self.comparison_strip.configure(width=360 if event.width >= 1050 else 290)
-        widths = (76, 135, 175) if event.width < 950 else (84, 168, 225)
-        heading_font = tkfont.Font(root=self, family="Segoe UI", size=10, weight="bold")
-        for col, width in zip(("Öncelik", "Kaynak", "URL"), widths):
-            self.tree.column(col, width=max(width, heading_font.measure(self.app.tr(col))+22))
+        # A height-only Configure must not reset column widths or redraw
+        # charts. Recalculate only values whose inputs actually changed.
+        for label, wrap in ((self.guide, max(240, event.width - 32)),
+                            (self.summary_label, max(240, event.width - 310))):
+            if int(label.cget("wraplength")) != wrap:
+                label.configure(wraplength=wrap)
+        strip_width = 360 if event.width >= 1050 else 290
+        if int(self.comparison_strip.cget("width")) != strip_width:
+            self.comparison_strip.configure(width=strip_width)
+        self.resize_heading_widths(event.width)
         self.resize_charts()
+
+    def resize_heading_widths(self, width):
+        narrow = width < 950
+        key = narrow, self._language, float(self.tk.call("tk", "scaling"))
+        if key == self._heading_width_key:
+            return
+        self._heading_width_key = key
+        widths = (76, 135, 175) if narrow else (84, 168, 225)
+        for col, minimum in zip(("Öncelik", "Kaynak", "URL"), widths):
+            self.tree.column(col, width=max(minimum, self._heading_font.measure(self.app.tr(col))+22))
+
+    def request_chart_resize(self, event):
+        # One resize draw after the geometry settles, not twice per chart
+        # Configure (each event previously redrew both canvases).
+        if self._chart_resize_job is None:
+            self._chart_resize_job = self.after_idle(self._draw_resized_charts)
+
+    def _cancel_chart_resize(self, event):
+        if event.widget is self and self._chart_resize_job is not None:
+            self.after_cancel(self._chart_resize_job)
+            self._chart_resize_job = None
+
+    def _draw_resized_charts(self):
+        self._chart_resize_job = None
+        for canvas in self.comparison_charts:
+            size = canvas.winfo_width(), canvas.winfo_height()
+            if canvas.winfo_ismapped() and self._chart_sizes.get(canvas) != size:
+                self.draw_comparisons(only=canvas)
 
     def resize_charts(self, event=None):
         # Both charts fit vertically only when there is sufficient room;
@@ -636,17 +677,19 @@ class OverviewTab(ttk.Frame):
             self.source_detail.set("")
         self.source_tree.yview_moveto(y)
 
-    def draw_comparisons(self):
+    def draw_comparisons(self, only=None):
         by_title = {m["title"]: m for m in self.data.get("comparisons", [])} if self.data else {}
         palette = self.app.palette
         titles = ("Search Console · eşleşen URL'ler", "AdSense · site geliri")
         for canvas, title in zip(self.comparison_charts, titles):
+            if only is not None and canvas is not only:
+                continue
+            self._chart_sizes[canvas] = canvas.winfo_width(), canvas.winfo_height()
             canvas.delete("all")
             canvas.configure(background=palette["surface"])
             width = max(canvas.winfo_width(), 280)
             height = canvas.winfo_height()
-            normal = tkfont.Font(root=self, family="Segoe UI", size=9)
-            strong = tkfont.Font(root=self, family="Segoe UI", size=9, weight="bold")
+            normal, strong = self._chart_fonts
             line = max(normal.metrics("linespace"), strong.metrics("linespace"))
             header = canvas.create_text(12, 9, text=view.label(title, self._language), anchor="nw", fill=palette["text"],
                                         font=("Segoe UI", 9, "bold"), width=width-24)

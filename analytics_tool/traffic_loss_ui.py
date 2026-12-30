@@ -154,13 +154,21 @@ class TrafficLossTab(ttk.Frame):
         scrollbar.pack(side="right", fill="y")
         self.detail.pack(fill="both", expand=True)
         # Keep the evidence summary scrollable even in short client areas.
+        last_short = None
         def resize(event):
+            nonlocal last_short
             short = event.height < 350
-            self.detail.configure(height=2 if short else 5 if event.width < 1050 else 6)
-            self.tree.column("url", width=max(200, min(650, event.width - 465)))
-            source_bar.pack_configure(pady=0 if short else (0, 5))
-            actions.pack_configure(pady=0 if short else 4)
-            heading.pack_configure(pady=0 if short else (5, 2))
+            detail_height = 2 if short else 5 if event.width < 1050 else 6
+            if int(self.detail.cget("height")) != detail_height:
+                self.detail.configure(height=detail_height)
+            url_width = max(200, min(650, event.width - 465))
+            if self.tree.column("url", "width") != url_width:
+                self.tree.column("url", width=url_width)
+            if short != last_short:
+                last_short = short
+                source_bar.pack_configure(pady=0 if short else (0, 5))
+                actions.pack_configure(pady=0 if short else 4)
+                heading.pack_configure(pady=0 if short else (5, 2))
 
         self.bind("<Configure>", resize, add="+")
         self._mv_relocalize = self.relocalize
