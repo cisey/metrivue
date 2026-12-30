@@ -1,0 +1,187 @@
+name: Metrivue source candidate checks
+
+on:
+  push:
+    branches: ['codex/pilot-*', main]
+  pull_request:
+    branches: [pilot-onceligi, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pilot-candidate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-tests:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository || !startsWith(github.head_ref, 'codex/pilot-') || contains(github.event.pull_request.title, '[portable-preview]')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: 'x64'
+      - name: Install existing test dependencies
+        run: python -m pip install -r requirements.txt
+      - name: SiteHealth tests
+        run: python -B -X utf8 -m unittest test_sitehealth -v
+      - name: Full offline test suite
+        run: python -B -X utf8 -m unittest discover -s tests -v
+      - name: Existing layout checks
+        run: python -B -X utf8 -c "from analytics_tool.app import App; from metrivue import check_overview_layout, check_pilot_layout; app=App(); check_overview_layout(app); check_pilot_layout(app); app.destroy()"
+      - name: 100, 125 and 150 percent DPI compact viewport
+        shell: pwsh
+        run: |
+          foreach ($scale in '1.3333','1.6667','2.0') {
+            python -B -X utf8 dpi_layout_check.py $scale
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Measure Windows baseline and candidate on the same runner
+        if: github.event_name == 'pull_request' && github.base_ref == 'pilot-onceligi'
+        shell: pwsh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          $baseline = Join-Path $env:RUNNER_TEMP 'resize-baseline'
+          $before = Join-Path $env:RUNNER_TEMP 'resize-before-windows.json'
+          $after = Join-Path $env:RUNNER_TEMP 'resize-after-windows.json'
+          git worktree add --detach $baseline $env:BASE_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -X utf8 tools/resize_acceptance.py --source-root $baseline --output $before
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -X utf8 tools/resize_acceptance.py --output $after
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -X utf8 tools/resize_acceptance.py --compare $before $after
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request' && github.base_ref == 'pilot-onceligi'
+        with:
+          name: Windows-resize-performance
+          path: |
+            ${{ runner.temp }}/resize-before-windows.json
+            ${{ runner.temp }}/resize-after-windows.json
+          if-no-files-found: warn
+
+  resize-linux:
+    if: github.event_name == 'pull_request' || github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Tk visual test dependencies
+        run: |
+          if ! command -v xvfb-run >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y xvfb xauth
+          fi
+          python -m pip install pillow==11.3.0
+      - name: Measure baseline and candidate on the same virtual display host
+        if: github.event_name == 'pull_request' && github.base_ref == 'pilot-onceligi'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/resize-baseline" "$BASE_SHA"
+          xvfb-run -a -s "-screen 0 1600x900x24" python -u tools/resize_acceptance.py --source-root "$RUNNER_TEMP/resize-baseline" --output "$RUNNER_TEMP/resize-before.json"
+          xvfb-run -a -s "-screen 0 1600x900x24" python -u tools/resize_acceptance.py --output "$RUNNER_TEMP/resize-after.json"
+          python tools/resize_acceptance.py --compare "$RUNNER_TEMP/resize-before.json" "$RUNNER_TEMP/resize-after.json"
+      - name: Measure integrated source without mismatched historical UI baseline
+        if: github.ref_name == 'main' || github.base_ref == 'main'
+        run: xvfb-run -a -s "-screen 0 1600x900x24" python -u tools/resize_acceptance.py --output "$RUNNER_TEMP/resize-after.json"
+      - name: Existing visual acceptance at both client sizes
+        run: xvfb-run -a -s "-screen 0 1600x900x24" python -u tools/overview_visual_acceptance.py "$RUNNER_TEMP/overview-acceptance"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Resize-performance-and-visual-evidence
+          path: |
+            ${{ runner.temp }}/resize-before.json
+            ${{ runner.temp }}/resize-after.json
+            ${{ runner.temp }}/overview-acceptance/
+          if-no-files-found: warn
+
+  portable-preview:
+    # Draft QA package only, explicitly requested by the PR title marker.
+    # This job cannot create/update a release and has contents: read.
+    if: github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[portable-preview]')
+    needs: [windows-tests, resize-linux]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: 'x64'
+      - name: Install build dependencies
+        run: python -m pip install -r requirements.txt pyinstaller==6.11.1
+      - name: Two-size Windows pilot layout functional acceptance
+        shell: pwsh
+        run: |
+          python -c "from analytics_tool.app import App; from metrivue import check_pilot_layout; app=App(); check_pilot_layout(app); app.destroy()"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build standalone folder
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --clean Metrivue.spec
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item LICENSE, README.md -Destination dist/Metrivue/
+          Copy-Item docs/PILOT.md -Destination dist/Metrivue/
+          Copy-Item -Recurse examples -Destination dist/Metrivue/
+      - name: Check packaged executable (offline)
+        shell: pwsh
+        run: |
+          $app = (Resolve-Path dist/Metrivue/Metrivue.exe).Path
+          $cli = (Resolve-Path dist/Metrivue/Metrivue-CLI.exe).Path
+          # Validate the PE subsystem flags (2 = GUI, 3 = console).
+          @'
+          import struct
+          from pathlib import Path
+          for name, expected in (("Metrivue.exe", 2), ("Metrivue-CLI.exe", 3)):
+              raw = (Path("dist/Metrivue") / name).read_bytes()
+              pe = struct.unpack_from("<I", raw, 0x3c)[0]
+              assert raw[pe:pe+4] == b"PE\0\0"
+              subsystem = struct.unpack_from("<H", raw, pe + 24 + 68)[0]
+              assert subsystem == expected, (name, subsystem)
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location $env:RUNNER_TEMP
+          try {
+            $process = Start-Process -FilePath $app -ArgumentList '--portable-check' -Wait -PassThru
+            $log = Join-Path (Split-Path $app) 'diagnostics/metrivue.log'
+            if (Test-Path $log) { Get-Content $log }
+            if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+            if (!(Test-Path $log) -or !(Select-String -Path $log -SimpleMatch 'portable.check.ok' -Quiet)) {
+              throw 'Windowed smoke check did not record success'
+            }
+            $demo = & $cli --traffic-demo
+            if ($LASTEXITCODE -ne 0 -or !($demo -match '1200.*700.*-500')) {
+              throw 'CLI smoke check failed'
+            }
+          } finally { Pop-Location }
+          Get-ChildItem dist/Metrivue -File -Recurse | Where-Object { $_.Name -match '^(token|client_secret|ayarlar|ui_settings|site_profiles)\.json$|\.sqlite3?$' } | Remove-Item -Force
+          Get-ChildItem dist/Metrivue -Directory | Where-Object { $_.Name -in @('ciktilar', 'diagnostics') } | Remove-Item -Recurse -Force
+      - name: Record exact build commit
+        shell: pwsh
+        run: git rev-parse HEAD | Out-File -Encoding ascii dist/Metrivue/BUILD_COMMIT.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Metrivue-Windows-x64-DRAFT-${{ github.event.pull_request.head.sha }}
+          path: dist/Metrivue/
+          if-no-files-found: error
+          retention-days: 14

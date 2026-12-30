@@ -1,0 +1,11 @@
+TEMSİLİ — yerel takip; ağ isteği veya veri kaydı yok
+Yalnız Metrivue açıkken teknik tarama planı çalışır. Google verileri kullanıcı yüklediğinde kaydedilir. Taranmayan veya erişilemeyen hedef düzelmiş kabul edilmez. Grafikler ayrı gerçek dönemleri gösterir; CSV sayfa tıklamaları site toplamı değildir.
+2026-11-08T09:00:00+00:00 → 2026-11-15T09:00:00+00:00 | https://pilot.example/rehber
+Yeni bulgu: Meta noindex sinyali
+Artık gözlenmedi: Title eksik
+2026-11-15T09:00:00+00:00 → 2026-11-22T09:00:00+00:00 | https://pilot.example/rehber
+Bilinmiyor: İki gözlemden biri erişilemedi; bulgu değişimi doğrulanamadı.
+Teknik bulgu sayısı (bilinmiyor ≠ 0):
+2026-11-08T09:00:00+00:00: 2
+2026-11-15T09:00:00+00:00: 2
+2026-11-22T09:00:00+00:00: Bilinmiyor
