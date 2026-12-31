@@ -8,6 +8,8 @@ Website health, SEO, traffic and publisher revenue in one local desktop applicat
 
 ## English
 
+**31 December 2026 · [Metrivue v1.0.0](https://github.com/cisey/metrivue/releases/tag/v1.0.0)** — first stable Windows x64 release. Smooth edge resizing was accepted on a physical Windows PC; Windows/Linux CI and packaged offline GUI/CLI checks passed. Release tag `3451887`, built from `9c15456` (identical source tree). The package is unsigned; broader real-account and localization validation remains separate.
+
 **30 December 2026 · Faster Windows pilot:** [Download and release notes](https://github.com/cisey/metrivue/releases/tag/pilot-windows-efb3c5a). Same-host Windows CI resize test: Overview 48.59→4.71 s, Tracking 19.74→2.92 s, Traffic 15.16→3.08 s for 17 geometry changes per scenario. 627 application tests, 17 SiteHealth tests, three DPI settings and packaged offline GUI/CLI smoke checks passed. A repeat measurement confirmed the improvement. The exact released executable was also opened and resized on one physical Windows computer with offline sample data; full real-account acceptance remains outstanding.
 
 **29 December 2026 · Compact window / high-DPI pilot:** Report tables and controls remain accessible in a scale-aware scrollable viewport on small windows; scrollbars disappear when there is sufficient space. Keyboard focus reveals controls. Weekly performance uses the same behavior. Google APIs, report definitions, data and exports are unchanged. This is a development-pilot change.
@@ -18,24 +20,36 @@ Website health, SEO, traffic and publisher revenue in one local desktop applicat
 
 Metrivue is an independent Python desktop application for website owners and independent publishers. It originated from the author’s SiteHealth and GMetrics Desk Python projects and combines technical website checks with optional Google Analytics 4, Search Console and AdSense reports. It is not affiliated with Google.
 
-This source contains the development pilot. Its public Windows ZIP remains an unsigned prerelease; a source integration is not a stable release. Locally built executables are not automatically published. Check the release/commit before testing a feature.
+The Python source is integrated into main. The published Windows v1.0.0 ZIP is the stable, unsigned package; future source changes do not automatically update the binary. Check release provenance before testing a feature.
 
-### Pilot screenshots
+### v1.0.0 desktop screenshots
 
-These are actual Metrivue desktop screenshots from development pilot `a582220` (PR #25), using **synthetic sample data**, not real Google account results. The screenshots show a development pilot, not a claim that the default branch or currently published Windows package includes every shown feature. Verify the release/commit before testing. English localization is still in beta.
+Actual Windows Tk captures from the **v1.0.0 source tree** (`3451887`), using synthetic `pilot.example` data only. No real Google account was connected. English remains beta.
 
-![Metrivue dark-theme sample: AdSense earnings change and contributing factors](https://raw.githubusercontent.com/cisey/metrivue/8c2818836d5b36762496a4bc3d735c8f948403fc/docs/assets/pilot-a582220-revenue-attribution-dark-en.png)
+![Overview · dark](docs/assets/v100-overview-dark-en.png)
 
 <details>
-<summary>More pilot screenshots: Search Console and event comparison</summary>
+<summary>More current screenshots</summary>
 
-![Metrivue dark-theme sample: Search Console click change and impression/CTR contributions](https://raw.githubusercontent.com/cisey/metrivue/8c2818836d5b36762496a4bc3d735c8f948403fc/docs/assets/pilot-a582220-search-attribution-dark-en.png)
+**Overview · light**
 
-![Metrivue dark-theme sample: before and after event-period comparison](https://raw.githubusercontent.com/cisey/metrivue/8c2818836d5b36762496a4bc3d735c8f948403fc/docs/assets/pilot-a582220-before-after-dark-en.png)
+![Overview · light](docs/assets/v100-overview-light-en.png)
+
+**Traffic loss**
+
+![Traffic loss](docs/assets/v100-traffic-dark-en.png)
+
+**Revenue breakdowns**
+
+![Revenue breakdowns](docs/assets/v100-revenue-dark-en.png)
+
+**History monitor**
+
+![History monitor](docs/assets/v100-tracking-dark-en.png)
 
 </details>
 
-[View the full bilingual product preview](https://cisey.github.io/metrivue/).
+Earlier pilot evidence: [earnings attribution](docs/assets/pilot-a582220-revenue-attribution-dark-en.png) · [search clicks](docs/assets/pilot-a582220-search-attribution-dark-en.png) · [event comparison](docs/assets/pilot-a582220-before-after-dark-en.png).
 
 ### AI analysis brief (development pilot)
 
@@ -45,7 +59,7 @@ Export already-loaded weekly comparison evidence and a structured analysis rubri
 
 ### Download and start
 
-- **[Latest tested Windows x64 pilot (efb3c5a)](https://github.com/cisey/metrivue/releases/tag/pilot-windows-efb3c5a):** download the published prerelease's `Metrivue-Windows-x64.zip` asset, extract the entire ZIP into a private writable folder and open `Metrivue.exe`. Keep `_internal` beside it. No Python, pip or GitHub sign-in required. The unsigned pilot is not a final production release and may not contain current branch features.
+- **[Windows x64 v1.0.0](https://github.com/cisey/metrivue/releases/tag/v1.0.0):** download `Metrivue-Windows-x64-9c15456.zip`, extract the entire ZIP into a private writable folder and open `Metrivue.exe`. Keep `_internal` beside it. No Python, pip or GitHub sign-in required. The stable package is unsigned.
 - **Source:** Python 3.9+ with Tkinter. Run `baslat.bat`, `metrivue.pyw` or `python metrivue.py`. Single-page checks need no extra package, paid API or Google account.
 - `Metrivue-CLI.exe` is the separate console launcher, e.g. `Metrivue-CLI.exe --traffic-demo`. The GUI runs without a console. Local rotating diagnostics: `diagnostics/metrivue.log` (256 KiB, two old copies); no raw API response or OAuth link is logged. Logs are not distributed.
 - Run `python tools/build_pilot.py` for a source-only `dist/Metrivue-pilot.zip` with an explicit source allowlist and SHA256 manifest. Not an executable or installer. [Pilot acceptance and upgrade guide](docs/PILOT.md).
@@ -239,11 +253,13 @@ python -m unittest discover -s tests -v
 
 ### Verified status and limitations
 
-An earlier Windows pilot (`0caa329`) returned 184 GA4 and 812 GSC URLs and site-level AdSense results for 14–20 December 2026. PAGE_URL returned HTTP 400, then HTTP 200 with no rows under the corrected site filter; populated page-level earnings were not verified. Synthetic weekly CSV was tested in actual Turkish Excel for numeric/date distinction. The released executable has been opened and resized using offline sample data on one physical Windows computer. Broader acceptance, exact reconciliation with official Google panels and live-account validation of the three new analysis packages remain open. Source integration alone does not establish stable-release acceptance. Rust versions are not included.
+An earlier Windows pilot (`0caa329`) returned 184 GA4 and 812 GSC URLs and site-level AdSense results for 14–20 December 2026. PAGE_URL returned HTTP 400, then HTTP 200 with no rows under the corrected site filter; populated page-level earnings were not verified. Synthetic weekly CSV was tested in actual Turkish Excel for numeric/date distinction. The released executable has been opened and resized using offline sample data on one physical Windows computer. Broader acceptance, exact reconciliation with official Google panels and live-account validation of the three new analysis packages remain open. The separate broader live-account validation is not implied by the verified v1.0.0 package. Rust versions are not included.
 
 [Verified status](docs/STATUS.md) · [Roadmap](docs/ROADMAP.md) · [Pilot acceptance](docs/PILOT.md).
 
 ## Türkçe
+
+**31 Aralık 2026 · [Metrivue v1.0.0](https://github.com/cisey/metrivue/releases/tag/v1.0.0)** — ilk kararlı Windows x64 sürümü. Akıcı pencere kenarı sürükleme gerçek Windows bilgisayarında kabul edildi; Windows/Linux CI ve paketlenmiş çevrimdışı GUI/CLI kontrolleri geçti. Sürüm etiketi `3451887`, derleme `9c15456` (aynı kaynak ağacı). Paket imzasızdır; daha geniş gerçek hesap ve yerelleştirme doğrulaması ayrıdır.
 
 **30 Aralık 2026 · Yeni hızlandırılmış Windows pilotu:** [İndir ve sürüm notları](https://github.com/cisey/metrivue/releases/tag/pilot-windows-efb3c5a). Pencere boyutu değişikliğinde gereksiz çizim ve yerleşim işlemleri azaltıldı. Aynı Windows CI makinesinde Genel Bakış 48,59→4,71 sn, Takip 19,74→2,92 sn, Trafik 15,16→3,08 sn (her senaryoda 17 boyut değişikliği; fiziksel cihaz ölçümü değil). İkinci ölçüm de iyileşmeyi doğruladı. 627/627 uygulama testi, SiteHealth 17/17, üç DPI seviyesi ve paketlenmiş çevrimdışı GUI/CLI testi başarılı. Mevcut kurulum ve verilerinizi silmeden ayrı klasörde deneyin.
 
@@ -257,24 +273,36 @@ Metrivue, bağımsız SiteHealth ve GMetrics Desk projelerinin Python sürümler
 başlatılan, geliştirme aşamasındaki masaüstü uygulamasıdır. İnternet sitelerinin
 teknik durumunu ve Google performans/gelir raporlarını aynı pencerede gösterir. Bağımsız bir projedir; Google ile resmî bağlantısı yoktur.
 
-Bu kaynak geliştirme pilotunu içerir. Kamuya açık Windows ZIP imzasız bir ön sürüm olarak kalır; kaynak bütünleşmesi kararlı sürüm değildir. Yerelde üretilen EXE otomatik olarak yayımlanmaz. İndirdiğiniz paketin sürüm/commit bilgisini kontrol edin.
+Python kaynağı ana dala alındı. Yayımlanan Windows v1.0.0 ZIP kararlı ve imzasız pakettir; ilerideki kaynak değişiklikleri EXE’ye otomatik geçmez. Denemeden önce sürüm/commit bilgisini kontrol edin.
 
-### Pilot ekran görüntüleri
+### v1.0.0 masaüstü ekranları
 
-Geliştirme pilotu `a582220` (PR #25) üzerinden alınmış gerçek Metrivue masaüstü ekranlarıdır. **Temsili (sentetik) veriler** kullanılmıştır; gerçek Google hesabı sonuçları değildir. Bu ekranlar geliştirme pilotunu gösterir; main dalının veya yayımlanan Windows paketinin gösterilen tüm özellikleri içerdiği anlamına gelmez. Denemeden önce sürüm/commit bilgisini kontrol edin. İngilizce çeviri henüz beta aşamasındadır.
+**v1.0.0 kaynak ağacından** (`3451887`) gerçek Windows Tk ekranları; yalnız temsili `pilot.example` verileri kullanıldı. Google hesabına bağlanılmadı. İngilizce beta aşamasındadır.
 
-![Metrivue koyu tema temsili ekranı: AdSense gelir farkı ve katkıda bulunan etkenler](https://raw.githubusercontent.com/cisey/metrivue/8c2818836d5b36762496a4bc3d735c8f948403fc/docs/assets/pilot-a582220-revenue-attribution-dark-tr.png)
+![Genel bakış · koyu](docs/assets/v100-overview-dark-tr.png)
 
 <details>
-<summary>Diğer pilot ekranları: Search Console ve olay karşılaştırması</summary>
+<summary>Diğer güncel ekran görüntüleri</summary>
 
-![Metrivue koyu tema temsili ekranı: Search Console tıklama farkı, gösterim ve CTR katkıları](https://raw.githubusercontent.com/cisey/metrivue/8c2818836d5b36762496a4bc3d735c8f948403fc/docs/assets/pilot-a582220-search-attribution-dark-tr.png)
+**Genel bakış · açık**
 
-![Metrivue koyu tema temsili ekranı: olay öncesi ve sonrası dönem karşılaştırması](https://raw.githubusercontent.com/cisey/metrivue/8c2818836d5b36762496a4bc3d735c8f948403fc/docs/assets/pilot-a582220-before-after-dark-tr.png)
+![Genel bakış · açık](docs/assets/v100-overview-light-tr.png)
+
+**Trafik kaybı**
+
+![Trafik kaybı](docs/assets/v100-traffic-dark-tr.png)
+
+**Gelir kırılımları**
+
+![Gelir kırılımları](docs/assets/v100-revenue-dark-tr.png)
+
+**Geçmiş takibi**
+
+![Geçmiş takibi](docs/assets/v100-tracking-dark-tr.png)
 
 </details>
 
-[İki dilde ürün tanıtımının tamamını görüntüleyin](https://cisey.github.io/metrivue/).
+Önceki pilot kanıtları: [gelir katkısı](docs/assets/pilot-a582220-revenue-attribution-dark-tr.png) · [arama tıklamaları](docs/assets/pilot-a582220-search-attribution-dark-tr.png) · [olay karşılaştırması](docs/assets/pilot-a582220-before-after-dark-tr.png).
 
 ### Yapay zekâ analiz dosyası (geliştirme pilotu)
 
@@ -284,16 +312,16 @@ Yüklenmiş haftalık karşılaştırma kanıtlarını, yapılandırılmış ana
 
 ### İndir ve başlat
 
-**[Güncel Windows x64 pilot ZIP — efb3c5a, Python gerekmez](https://github.com/cisey/metrivue/releases/tag/pilot-windows-efb3c5a)**
+**[Kararlı Windows x64 v1.0.0 — Python gerekmez](https://github.com/cisey/metrivue/releases/tag/v1.0.0)**
 
-Yayımlanmış pilot ön sürümünün Assets bölümünden `Metrivue-Windows-x64.zip` dosyasını indirin. ZIP'in tamamını ayrı bir klasöre çıkarıp `Metrivue.exe` dosyasına çift tıklayın.
+v1.0.0 sürümünün Assets bölümünden `Metrivue-Windows-x64-9c15456.zip` dosyasını indirin. ZIP'in tamamını ayrı bir klasöre çıkarıp `Metrivue.exe` dosyasına çift tıklayın.
 GitHub hesabı veya Python kurulumu gerekmez. `_internal` klasörü EXE'nin yanında kalmalıdır.
 Normal `Metrivue.exe` konsolsuz açılır. Komut satırı gerektiğinde aynı klasördeki
 `Metrivue-CLI.exe` kullanılır (ör. `Metrivue-CLI.exe --traffic-demo`).
 Yerel teşhis kaydı: `diagnostics/metrivue.log`; 256 KiB sınırında döner, iki eski
 kopya tutulur. Ham API yanıtları ve OAuth bağlantıları kayda aktarılmaz;
 uygulama dosyayı yazamasa da açılmaya çalışır. Kayıtlar ZIP'e dahil edilmez.
-Bu, henüz gerçek kullanıcı kabulü tamamlanmamış bir pilot ön sürümdür.
+Bu imzasız kararlı Windows paketinin çevrimdışı pencere testi gerçek bilgisayarda kabul edildi; daha geniş gerçek hesap doğrulaması ayrıdır.
 
 **Kaynak koddan çalıştırma:** Python 3.9+ (Tkinter dahil) gerekir. Windows'ta `baslat.bat` (hata mesajını
 gösterir) veya `metrivue.pyw` dosyasına çift tıklayın.
@@ -364,14 +392,14 @@ Ham teknik kanıt, sağlayıcı mesajları, kullanıcı verileri ve bazı rapor 
 eski CLI değişmez. İşletim sistemi dosya/mesaj pencerelerinin teması işletim
 sistemine bağlıdır.
 
-### Windows pilot paketi
+### Windows kararlı paket
 
-**Python kurulu değilse:** [Güncel Windows x64 pilot ön sürümü](https://github.com/cisey/metrivue/releases/tag/pilot-windows-efb3c5a)
-sayfasından `Metrivue-Windows-x64.zip` dosyasını indirin; güncel pilot dalındaki her özellik bu eski yayımlanmış pakette olmayabilir. ZIP'in tamamını yazılabilir,
+**Python kurulu değilse:** [Windows x64 v1.0.0](https://github.com/cisey/metrivue/releases/tag/v1.0.0)
+sayfasından `Metrivue-Windows-x64-9c15456.zip` dosyasını indirin. ZIP'in tamamını yazılabilir,
 özel bir klasöre çıkarın; `Metrivue.exe` dosyasına çift tıklayın.
 `_internal` klasörünü silmeyin. Python ve pip kurulumu gerekmez;
 Google bağlantısında kendi Masaüstü OAuth JSON dosyanızı seçebilir veya EXE yanına koyabilirsiniz.
-Bu imzasız Windows x64 pilot paketidir; gerçek kullanıcı kabulü bekler.
+Bu imzasız Windows x64 kararlı paketidir; gerçek bilgisayarda çevrimdışı pencere testi kabul edildi.
 
 **Python kaynak paketi:**
 
