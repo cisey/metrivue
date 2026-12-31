@@ -166,9 +166,12 @@ class App(tk.Tk):
 
         def size_shell(event):
             nonlocal compact
-            if event.widget is not self or compact == (event.height < 600):
+            if event.widget is not self or self.viewport.detect_native_resize():
                 return
-            compact = event.height < 600
+            short = self.winfo_height() < 600
+            if compact == short:
+                return
+            compact = short
             header.configure(padding=(8, 0) if compact else (12, 6, 12, 4))
             bar.configure(padding=(8, 0) if compact else (12, 2, 12, 4))
             status_bar.configure(padding=(10, 0, 10, 0 if compact else 4))
@@ -184,6 +187,7 @@ class App(tk.Tk):
                 tab.configure(padding=(5, 1) if compact else padding)
 
         self.bind("<Configure>", size_shell, add="+")
+        self.bind("<<MetrivueResizeSettled>>", size_shell, add="+")
         self.set_health_url = build_health_gui(self.health_tab, on_result_evidence=self.on_health_result)
         self.build_ui()
         self.apply_appearance()
