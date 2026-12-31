@@ -1,5 +1,12 @@
 # Durum / Status
 
+## 2026-12-31 - Akıcı Windows köşe sürükleme (kullanıcı kabulü)
+
+Windows'ta pencerenin kenarından/köşesinden sürüklenmesi sırasında native Tk widget ağacının yeniden yerleşimi ve tekrar çizimi gecikme oluşturuyordu. Çözüm yalnız uygulamanın kendi pencere boyutlandırma döngüsünü izler (`WM_ENTERSIZEMOVE`, `WM_SIZING`, `WM_EXITSIZEMOVE`); başlık çubuğuyla taşıma, normal büyütme/geri yükleme, Linux ve macOS davranışları değişmez. Native geri çağrı Tcl/Tk veya görüntü çizimine girmez; sadece durum kaydeder. Tk olay döngüsü yalnız uygulamanın kendi istemci alanını geçici olarak bellekte çizer; disk, ağ, ekranın geri kalanı veya başka pencereler yoktur. Sürükleme sırasında mevcut görünüm korunur, bırakınca canlı yerleşim ve kaydırma geri gelir. Bellek sınırı ve görüntü alınamazsa normal yerleşim bekletme yolu vardır. Tema, raporlar, Google erişimi, kullanıcı verileri ve dışa aktarımlar değişmedi.
+
+Gerçek 1920×1080 Windows PC, Tk 8.6.12, temsili veriler: önceki güncel sürümde 17 boyut değişimi Genel Bakış 5.942 ms, Takip 4.235 ms, Trafik 4.085 ms. İlk prototip 106/128/115 ms elde etti ancak dayanıklılık testinde native geri çağrı içinden çizim çöktüğü için o kod kullanılmadı. Son güvenli adayda üç yeni native test (taşıma, snapshot/son kaydırma, yakalama hatası) başarılı; beş boyut adımı 8–11 ms civarında, 630 uygulama testi (629 başarılı, 1 atlama) ve 17/17 SiteHealth başarılı. Kullanıcı, gerçek masaüstünde iki fiziksel köşe sürüklemesi sonrası 16:18 TSİ'de “MÜKEMMEL” ve “TAMAMDIR” diyerek akıcılığı kabul etti. Bu onay ayrı kaynak prototipine aittir; bu commit'ten üretilen EXE'nin çevrimdışı ve gerçek pencere denemesi ayrıca yapılacaktır. Gerçek hesap verileri bu testte kullanılmadı.
+
+
 ## 2026-12-30 — Pencere boyutlandırma performansı · yayımlanmış Windows pilotu
 
 Taban: `bb4e755a51ed7d3379f3d1dc66916cf63ba431e5`. [Başarısız önceki CI](https://github.com/cisey/metrivue/actions/runs/52575272115) 840×650'de sağ kenar taşmasını raporladı. DPI ölçekli viewport'ta gerçekten gerektiğinde yatay kaydırma vardır; kabul testi, kaydırma yoksa eski sınırı aynen korur, kaydırma varsa her etkileşimli kontrolün tamamının erişilebilir olduğunu sınar.
