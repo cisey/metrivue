@@ -138,63 +138,48 @@ def set_indeterminate(bar, active):
         bar.stop()
         bar.configure(mode="determinate", value=0)
 
-class WindowsSizeMove:
-    """Observe only this Tk top-level's native move/size loop on Windows.
+class WindowsMoveSizeState:
+    """Read the state of our own Windows GUI thread without a native callback.
 
-    No global hooks; all other messages go to the original procedure.
-    The callback is kept alive until the top-level has been destroyed.
+    GUI_INMOVESIZE plus hwndMoveSize identifies the modal loop. The outer
+    rectangle distinguishes sizing from a title-bar move. No global hook,
+    subclass, input polling or cross-process window inspection is installed.
     """
-    def __init__(self, root, begin, end):
+    def __init__(self, root):
         import ctypes as C
         from ctypes import wintypes as W
-        self.root = root
-        self._begin, self._end = begin, end
-        self._active = self._sizing = False
-        self._installed = False
-        api = C.WinDLL("comctl32", use_last_error=True)
-        user = C.WinDLL("user32", use_last_error=True)
-        user.GetAncestor.argtypes = [W.HWND, W.UINT]
-        user.GetAncestor.restype = W.HWND
-        self.hwnd = user.GetAncestor(root.winfo_id(), 2)
-        if not self.hwnd:
-            return
-        proc_type = C.WINFUNCTYPE(C.c_ssize_t, W.HWND, W.UINT, C.c_size_t,
-                                   C.c_ssize_t, C.c_size_t, C.c_size_t)
-        api.SetWindowSubclass.argtypes = [W.HWND, proc_type, C.c_size_t, C.c_size_t]
-        api.SetWindowSubclass.restype = W.BOOL
-        api.RemoveWindowSubclass.argtypes = [W.HWND, proc_type, C.c_size_t]
-        api.RemoveWindowSubclass.restype = W.BOOL
-        api.DefSubclassProc.argtypes = [W.HWND, W.UINT, C.c_size_t, C.c_ssize_t]
-        api.DefSubclassProc.restype = C.c_ssize_t
-        self._api = api
-        # Use our own private subclass ID (not a system/global hook).
-        self._id = id(self)
-        def procedure(hwnd, msg, wp, lp, sid, ref):
-            try:
-                if msg == 0x0231:   # WM_ENTERSIZEMOVE
-                    self._active, self._sizing = True, False
-                elif msg == 0x0214: # WM_SIZING, not a title-bar move
-                    if self._active and not self._sizing:
-                        self._sizing = True
-                        self._begin()
-                elif msg == 0x0232: # WM_EXITSIZEMOVE (also on cancelled drag)
-                    was_sizing = self._sizing
-                    self._active = self._sizing = False
-                    if was_sizing:
-                        self._end()
-                elif msg == 0x0082: # WM_NCDESTROY
-                    api.RemoveWindowSubclass(hwnd, self._proc, self._id)
-                    self._installed = self._active = self._sizing = False
-            except Exception:
-                # Do not allow an exception to escape a native callback.
-                self._active = self._sizing = False
-                try:
-                    self._end()
-                except Exception:
-                    pass
-            return api.DefSubclassProc(hwnd, msg, wp, lp)
-        self._proc = proc_type(procedure)
-        self._installed = bool(api.SetWindowSubclass(self.hwnd, self._proc, self._id, 0))
+        class GUIThreadInfo(C.Structure):
+            _fields_ = [("cbSize", W.DWORD), ("flags", W.DWORD),
+                        ("hwndActive", W.HWND), ("hwndFocus", W.HWND), ("hwndCapture", W.HWND),
+                        ("hwndMenuOwner", W.HWND), ("hwndMoveSize", W.HWND), ("hwndCaret", W.HWND),
+                        ("rcCaret", W.RECT)]
+        api = C.WinDLL("user32", use_last_error=True)
+        api.GetAncestor.argtypes = [W.HWND, W.UINT]
+        api.GetAncestor.restype = W.HWND
+        api.GetWindowThreadProcessId.argtypes = [W.HWND, C.POINTER(W.DWORD)]
+        api.GetWindowThreadProcessId.restype = W.DWORD
+        api.GetGUIThreadInfo.argtypes = [W.DWORD, C.POINTER(GUIThreadInfo)]
+        api.GetGUIThreadInfo.restype = W.BOOL
+        api.GetWindowRect.argtypes = [W.HWND, C.POINTER(W.RECT)]
+        api.GetWindowRect.restype = W.BOOL
+        self._api, self._C, self._info_type, self._rect_type = api, C, GUIThreadInfo, W.RECT
+        self.hwnd = api.GetAncestor(root.winfo_id(), 2)  # GA_ROOT, only this app
+        self.thread = api.GetWindowThreadProcessId(self.hwnd, None) if self.hwnd else 0
+
+    def state(self):
+        """Return (own modal loop active, outer size), or (False, None)."""
+        C, api = self._C, self._api
+        if not self.thread or not self.hwnd:
+            return False, None
+        rect = self._rect_type()
+        if not api.GetWindowRect(self.hwnd, C.byref(rect)):
+            return False, None
+        size = (rect.right-rect.left, rect.bottom-rect.top)
+        info = self._info_type()
+        info.cbSize = C.sizeof(info)
+        active = bool(api.GetGUIThreadInfo(self.thread, C.byref(info))
+                      and info.flags & 0x00000002 and info.hwndMoveSize == self.hwnd)
+        return active, size
 
 
 def own_client_snapshot(root, hwnd, canvas):
@@ -209,7 +194,7 @@ def own_client_snapshot(root, hwnd, canvas):
     import struct
     width, height = root.winfo_width(), root.winfo_height()
     x, y = canvas.winfo_rootx()-root.winfo_rootx(), canvas.winfo_rooty()-root.winfo_rooty()
-    cw, ch = canvas.winfo_width(), canvas.winfo_height()
+    cw, ch = min(canvas.winfo_width(), width-x), min(canvas.winfo_height(), height-y)
     if not (0 < width*height <= 3840*2160 and 0 <= x < width and 0 <= y < height
             and 0 < cw <= width-x and 0 < ch <= height-y):
         return None
@@ -289,7 +274,8 @@ class AdaptiveViewport(ttk.Frame):
         self._layout_size = None
         self._scrollbars = (False, False)
         self.live_resize = False
-        self._native_size_move = None
+        self._native_tracker = None
+        self._last_native_size = None
         self._sizing_photo = None
         self._sizing_image = None
         self._native_poll_job = None
@@ -305,28 +291,46 @@ class AdaptiveViewport(ttk.Frame):
         import sys
         if sys.platform == "win32":
             def install(event):
-                if event.widget is parent and self._native_size_move is None:
-                    try:
-                        self._native_size_move = WindowsSizeMove(parent, self.begin_live_resize,
-                                                                  self.end_live_resize)
-                        if self._native_size_move._installed:
-                            self._native_poll_job = self.after(16, self._poll_native_resize)
-                    except (OSError, AttributeError, tk.TclError):
-                        pass  # normal Tk resize remains available
+                if event.widget is not parent:
+                    return
+                try:
+                    tracker = WindowsMoveSizeState(parent)
+                    if not tracker.thread:
+                        return
+                    self._native_tracker = tracker
+                    _, self._last_native_size = tracker.state()
+                    if self._native_poll_job is None:
+                        self._native_poll_job = self.after(16, self._poll_native_resize)
+                except (OSError, AttributeError, tk.TclError):
+                    pass  # normal Tk resize remains available
             parent.bind("<Map>", install, add="+")
 
-    def begin_live_resize(self):
-        # Native WndProc callback: never enter Tcl/Tk or call PrintWindow here.
-        self.live_resize = True
-        self._settle_pending = True
-
-    def end_live_resize(self):
-        # Native WndProc callback: state only. The Tk timer restores widgets.
-        self.live_resize = False
-        self._settle_pending = True
+    def detect_native_resize(self):
+        """Run only in Tk's event loop; hold layout only during a real size drag."""
+        tracker = self._native_tracker
+        if tracker is None:
+            return self.live_resize
+        try:
+            active, size = tracker.state()
+        except (OSError, AttributeError):
+            active, size = False, None
+        if active and size is not None:
+            if self._last_native_size is not None and size != self._last_native_size:
+                self.live_resize = True
+                self._settle_pending = True
+            # Keep the last stable geometry while the mouse is held.
+            if self._last_native_size is None:
+                self._last_native_size = size
+        else:
+            if self.live_resize:
+                self._settle_pending = True
+            self.live_resize = False
+            self._last_native_size = size
+        return self.live_resize
 
     def _poll_native_resize(self):
         self._native_poll_job = None
+        self.detect_native_resize()
         if self.live_resize:
             if not self._preview_attempted:
                 self._preview_attempted = True
@@ -336,18 +340,18 @@ class AdaptiveViewport(ttk.Frame):
             self._preview_attempted = self._settle_pending = False
             self.resize()
             self.master.event_generate("<<MetrivueResizeSettled>>", when="tail")
-        if self._native_size_move and self._native_size_move._installed:
+        if self._native_tracker:
             self._native_poll_job = self.after(16, self._poll_native_resize)
 
     def _activate_sizing_image(self):
         # Capture only the application's own client window. During the drag,
         # the compositor moves one bitmap rather than repainting the entire
         # native widget tree. The live widgets and selection remain intact.
-        hook = self._native_size_move
-        if not hook or not hook._installed:
+        tracker = self._native_tracker
+        if not tracker or not tracker.hwnd:
             return
         try:
-            photo = own_client_snapshot(self.master, hook.hwnd, self.canvas)
+            photo = own_client_snapshot(self.master, tracker.hwnd, self.canvas)
             if photo is None:
                 return
             self._sizing_photo = photo
@@ -370,7 +374,7 @@ class AdaptiveViewport(ttk.Frame):
     def resize(self, event=None):
         # Tk can deliver several Configure events in one geometry pass.
         # Coalesce them at idle, then read current (not stale event) size.
-        if not self.live_resize and self._resize_job is None:
+        if not self.detect_native_resize() and self._resize_job is None:
             self._resize_job = self.after_idle(self._apply_resize)
 
     def _cancel_resize(self, event):
@@ -384,7 +388,7 @@ class AdaptiveViewport(ttk.Frame):
 
     def _apply_resize(self):
         self._resize_job = None
-        if self.live_resize:
+        if self.detect_native_resize():
             return
         w, h = self.winfo_width(), self.winfo_height()
         if w < 2 or h < 2:

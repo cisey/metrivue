@@ -166,7 +166,7 @@ class App(tk.Tk):
 
         def size_shell(event):
             nonlocal compact
-            if event.widget is not self or self.viewport.live_resize:
+            if event.widget is not self or self.viewport.detect_native_resize():
                 return
             short = self.winfo_height() < 600
             if compact == short:
