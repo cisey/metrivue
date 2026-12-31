@@ -1,10 +1,16 @@
 # Metrivue
 
+**Dil / Language:** [Türkçe](#tr) | [English](#en)
+
+---
+
 **See what changed. Understand why.**
 
 Website health, SEO, traffic and publisher revenue in one local desktop application.
 
-[Product preview / Tanıtım](https://cisey.github.io/metrivue/) · **[English](#english) · [Türkçe](#türkçe) · [Durum / Status](docs/STATUS.md) · [Yol haritası / Roadmap](docs/ROADMAP.md)**
+[Product preview / Tanıtım](https://cisey.github.io/metrivue/) · **[Durum / Status](docs/STATUS.md) · [Yol haritası / Roadmap](docs/ROADMAP.md)**
+
+<a id="en"></a>
 
 ## English
 
@@ -256,6 +262,8 @@ python -m unittest discover -s tests -v
 An earlier Windows pilot (`0caa329`) returned 184 GA4 and 812 GSC URLs and site-level AdSense results for 14–20 December 2026. PAGE_URL returned HTTP 400, then HTTP 200 with no rows under the corrected site filter; populated page-level earnings were not verified. Synthetic weekly CSV was tested in actual Turkish Excel for numeric/date distinction. The released executable has been opened and resized using offline sample data on one physical Windows computer. Broader acceptance, exact reconciliation with official Google panels and live-account validation of the three new analysis packages remain open. The separate broader live-account validation is not implied by the verified v1.0.0 package. Rust versions are not included.
 
 [Verified status](docs/STATUS.md) · [Roadmap](docs/ROADMAP.md) · [Pilot acceptance](docs/PILOT.md).
+
+<a id="tr"></a>
 
 ## Türkçe
 
