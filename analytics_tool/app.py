@@ -32,6 +32,7 @@ from .layout import wrapped_label, notice_button, set_indeterminate, bind_locali
 from .exporters import export_markdown_report, export_table_csv
 from .formatting import fmt, match_site_to_prop, prev_range, resolve_range, sc_safe_range, comparison_is_complete, sanitize_filename, safe_api_error, short_err, sort_report_rows
 from .google_api import GoogleClient, read_desktop_secret, install_desktop_secret, forget_local_token
+from .token_store import TokenStorageError
 from .diagnostics import event as diagnostic_event, failure as diagnostic_failure
 from SiteHealth import build_gui as build_health_gui
 from .integration import scan_snapshot, combined_markdown, sc_row_url
@@ -1032,7 +1033,7 @@ class App(tk.Tk):
             self.q.put(("importerr", str(ex), sys.executable))
         except Exception as ex:
             diagnostic_failure("google.connect.failed", ex)
-            self.q.put(("fatal", str(ex) if isinstance(ex, (TimeoutError, ValueError)) else safe_api_error(ex)))
+            self.q.put(("fatal", str(ex) if isinstance(ex, (TimeoutError, ValueError, TokenStorageError)) else safe_api_error(ex)))
 
     def install_worker(self):
         exe = sys.executable
@@ -1158,7 +1159,7 @@ class App(tk.Tk):
             self.var_status.set("Bağlantı hatası")
             self.connected = False
             self._set_busy(False)
-            messagebox.showerror(self.tr("Bağlantı hatası"), m[1])
+            messagebox.showerror(self.tr("Bağlantı hatası"), self.tr(m[1]))
         elif kind == "progress":
             self.pbar["maximum"] = m[2]
             self.pbar["value"] = m[1]

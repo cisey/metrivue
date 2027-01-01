@@ -1,6 +1,7 @@
 # Gizli kimlik bilgileri, oturum token'lari ve kisisel ayarlar
 client_secret.json
 token.json
+.token-*
 ayarlar.json
 .ayarlar-*
 

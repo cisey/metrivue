@@ -76,21 +76,24 @@ def forget_local_token(path=TOKEN):
 
 def get_creds(secret_path=SECRET, token_path=TOKEN):
     """Google OAuth 2.0 kullanıcı kimlik bilgilerini yükler veya yeniler."""
-    import json
     from google.auth.transport.requests import Request
     from google.oauth2.credentials import Credentials
     from google_auth_oauthlib.flow import InstalledAppFlow
+    from .token_store import load_token, save_token
 
     creds = None
-    if os.path.exists(token_path):
+    info, needs_rewrite = load_token(token_path)
+    if info is not None:
         try:
-            with open(token_path, "r", encoding="utf-8") as f:
-                saved = json.load(f).get("scopes") or []
+            saved = info.get("scopes") or []
             if set(SCOPES) <= set(saved):
-                creds = Credentials.from_authorized_user_file(token_path, SCOPES)
+                creds = Credentials.from_authorized_user_info(info, SCOPES)
         except Exception:
             creds = None
     if creds and creds.valid:
+        if needs_rewrite:
+            # Migrate a verified legacy token; no fallback plaintext write.
+            save_token(token_path, creds.to_json())
         return creds
     if creds and creds.expired and creds.refresh_token:
         try:
@@ -99,11 +102,13 @@ def get_creds(secret_path=SECRET, token_path=TOKEN):
                 kwargs["timeout"] = 30
                 return transport(*args, **kwargs)
             creds.refresh(bounded_request)
-            with open(token_path, "w", encoding="utf-8") as f:
-                f.write(creds.to_json())
-            return creds
         except Exception:
             creds = None
+        else:
+            # Persistence failures are distinct from refresh failures: do not
+            # prompt relogin or overwrite a token when safe storage has failed.
+            save_token(token_path, creds.to_json())
+            return creds
     if not os.path.exists(secret_path):
         raise FileNotFoundError(
             "client_secret.json bulunamadı. Şu klasörde olmalı:\n"
@@ -115,8 +120,7 @@ def get_creds(secret_path=SECRET, token_path=TOKEN):
     except (TimeoutError, AttributeError) as exc:
         # Older supported oauthlib releases can raise AttributeError after callback timeout.
         raise TimeoutError("Google giriş yanıtı alınamadı. Tarayıcı girişini tamamlayıp yeniden deneyin.") from exc
-    with open(token_path, "w", encoding="utf-8") as f:
-        f.write(creds.to_json())
+    save_token(token_path, creds.to_json())
     return creds
 
 
