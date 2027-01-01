@@ -12,13 +12,13 @@ ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     "LICENSE", "README.md", "SiteHealth.py", "metrivue.py", "metrivue.pyw",
     "analytics_analiz.py", "analytics_analiz.pyw", "baslat.bat", "kur.bat", "requirements.txt", "Metrivue.spec",
-    "docs/AI_BRIEF.md", "docs/CHANGE_COMPARISON.md", "docs/SEARCH_CHANGE.md", "docs/SCOPE_QUALITY.md", "docs/PILOT.md", "docs/STATUS.md", "docs/ROADMAP.md", "docs/SOURCES.md",
+    "docs/AI_BRIEF.md", "docs/CHANGE_COMPARISON.md", "docs/SEARCH_CHANGE.md", "docs/SCOPE_QUALITY.md", "docs/PILOT.md", "docs/STATUS.md", "docs/TOKEN_STORAGE.md", "docs/ROADMAP.md", "docs/SOURCES.md",
     "docs/GMETRICS_UPSTREAM.md", "docs/SITEHEALTH_UPSTREAM.md", "docs/SONRAKI-TESLIM.md",
 )
 MODULES = (
     "technical_diff.py", "diagnosis.py", "diagnosis_ui.py", "change_comparison.py",
     "history_signals.py", "content_groups.py", "csv_scenario.py", "content_groups_ui.py", "url_privacy.py", "url_migration.py", "url_migration_ui.py",
-    "__init__.py", "alerts.py", "app.py", "appearance.py", "bulk_seo.py", "link_removal.py", "link_removal_ui.py", "config.py", "cross_signals.py", "diagnostics.py", "exporters.py", "formatting.py", "goals.py", "google_api.py", "language_audit.py",
+    "__init__.py", "alerts.py", "app.py", "appearance.py", "bulk_seo.py", "link_removal.py", "link_removal_ui.py", "config.py", "cross_signals.py", "diagnostics.py", "exporters.py", "formatting.py", "goals.py", "google_api.py", "token_store.py", "language_audit.py",
     "index_inspection.py", "index_inspection_ui.py", "integration.py", "layout.py", "local_transfer.py", "markers.py", "overview.py", "overview_display.py", "overview_ui.py", "page_analysis.py", "page_analysis_ui.py",
     "ad_requests.py", "ad_requests_ui.py", "publisher.py", "publisher_ui.py", "report_display.py", "localized_status.py", "report_scope.py", "query_analysis.py", "query_mix.py", "query_analysis_ui.py", "site_profiles.py", "site_profiles_ui.py", "technical.py", "technical_plan.py", "technical_plan_ui.py", "fragment_audit.py", "noindex_policy.py",
     "weekly.py", "weekly_ui.py", "weekly_report.py", "ai_brief.py", "ai_brief_ui.py", "search_change.py", "search_surfaces.py", "search_surfaces_ui.py", "revenue_change.py",

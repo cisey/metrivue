@@ -77,7 +77,7 @@ Export already-loaded weekly comparison evidence and a structured analysis rubri
 3. Source only: install `python -m pip install -r requirements.txt` or run `kur.bat`. Windows Google dependencies include tzdata for verified IANA timezone names. The portable EXE needs no pip installation.
 4. Click **Connect Google**. Choose a Google property in the site selector or use **Manage sites**; confirm exact GA4, GSC and AdSense account/site mappings before saving. Leave unavailable sources unset.
 
-Settings, tokens, reports and history are local. **Forget local login** removes this folder's token and clears visible Google results, not Google permissions, browser sign-in or existing reports, profiles, history and client JSON. Do not upload private files, credentials or earnings reports to GitHub or AI tools. Old applications are not changed or automatically imported. On a shared computer remove your private files yourself; use the explicit local-transfer procedure in the [pilot guide](docs/PILOT.md) when upgrading.
+Settings, tokens, reports and history are local. In this development candidate, the first successful use of a legacy Windows token migrates `token.json` to user-bound Windows DPAPI encryption, and new/renewed tokens are written atomically in that format. Non-Windows systems use plaintext JSON restricted to file mode `0600`, not encryption. A copied protected file cannot be used by another Windows user; forget the local login and sign in again if necessary. **Forget local login** removes this folder's token and clears visible Google results, not Google permissions, browser sign-in or existing reports, profiles, history and client JSON. Do not upload private files, credentials or earnings reports to GitHub or AI tools. Old applications are not changed or automatically imported. On a shared computer remove your private files yourself; use the explicit local-transfer procedure in the [pilot guide](docs/PILOT.md) when upgrading.
 
 ### Interface and site identity
 
@@ -353,7 +353,7 @@ Google raporları için:
    (veya Windows'ta `kur.bat`) çalıştırın. EXE paketinde gerekmez.
 4. Uygulamadan **Google'a Bağlan** düğmesine basın.
 
-Oturum ve ayarlar yerel dosyalarda tutulur. **Yerel oturumu sil** yalnız bu
+Oturum ve ayarlar yerel dosyalarda tutulur. Bu geliştirme adayında eski Windows oturumu ilk başarılı kullanımda kullanıcıya bağlı Windows DPAPI şifrelemesine geçirilir; yeni ve yenilenen token atomik biçimde aynı formatta kaydedilir. Windows dışı sistemlerde dosya izni `0600` olan düz JSON kullanılır (şifreleme değildir). Başka Windows kullanıcısına kopyalanan oturum açılmaz; gerekirse yerel oturumu silip yeniden giriş yapın. **Yerel oturumu sil** yalnız bu
 klasördeki `token.json` dosyasını ve ekrandaki Google sonuçlarını temizler;
 Google hesabındaki izinleri veya tarayıcı oturumunu kapatmaz. Raporlar, profiller,
 geçmiş ve OAuth istemci JSON'u kalır. Başkasının bilgisayarında işiniz bitince

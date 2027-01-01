@@ -1,5 +1,9 @@
 # Durum / Status
 
+## 2027-01-01 — M-01 Google OAuth yerel token koruması (geliştirme adayı)
+
+Windows `token.json` dosyası artık geçerli kullanıcıya bağlı DPAPI ile korunur; eski geçerli düz JSON ilk kullanıldığında atomik olarak aynı dosyada taşınır. Windows şifreleme veya kayıt hatasında mevcut dosya korunur, düz metne dönüş veya otomatik yeniden giriş yoktur. Windows dışı sistemlerde atomik `0600` düz JSON kullanılır; şifreleme iddiası yoktur. Kullanıcı tarafından açıkça seçilen yerel oturumu unutma ve yeniden giriş davranışı korunur. Salt okunur Google OAuth kapsamları, istemci JSON’u, raporlar/profiller/geçmiş değiştirilmemiştir. Sentetik testler dışında gerçek Google hesabı veya token kullanılmamıştır. Bu aday yayın değildir; gerçek hesap kabulü ayrıca gereklidir.
+
 ## 2026-12-31 - Windows sürükleme: native callback kaldırıldı
 
 PR #58'in ilk Windows CI çalıştırması [52971903964](https://github.com/cisey/metrivue/actions/runs/52971903964), `SendMessageW` testinden `PyEval_RestoreThread` çökmesi verdi. Önceki yerel kullanıcı kabulü tek başına güvenli yayın için yeterli sayılmadı. Tüm native subclass/callback kaldırıldı. Tk kendi olay döngüsünde yalnız kendi pencere GUI thread'inin `GetGUIThreadInfo` (`GUI_INMOVESIZE`, `hwndMoveSize`) ve dış pencere boyutunu okur; başlık çubuğuyla aynı boyutta taşıma görüntü yakalamaz. `PrintWindow` yalnız kendi istemci alanını bellekte kullanmaya devam ediyor; yakalama başarısızsa yerleşim bekletilir, son ölçüye dönülür. Hiçbir global hook/screen capture/disk kaydı veya hesap değişikliği yoktur. Yerel yeni aday: üç özel GUI entegrasyon testi (modal durum deterministik fixture; native normal durum gerçek), 630 uygulama testi (629 başarılı, bir atlama), 17 SiteHealth başarılı. Beş boyut adımı 7,6–9,3 ms ölçüldü. CI ve bu yeni mekanizmanın fiziksel köşe sürükleme denemesi ayrıca doğrulanacak; aşağıdaki kabul, önceki prototipin davranışına aittir.
